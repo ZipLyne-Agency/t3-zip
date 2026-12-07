@@ -50,7 +50,7 @@ export function installConfirmationMessage(
   if (appName !== "T3 Zip") return getDesktopUpdateInstallConfirmationMessage(state);
   const version = state.downloadedVersion ?? state.availableVersion;
   const question = version
-    ? m(msg("Install update {version} and restart T3 Zip?"), { version })
+    ? m(msg`Install update ${{ version }} and restart T3 Zip?`)
     : m(msg("Install update and restart T3 Zip?"));
   return `${question}\n\n${m(RESTART_OUTCOME[continuation])}`;
 }
@@ -60,7 +60,7 @@ export function installConfirmationMessage(
  * says so here, since the button itself has nothing to install.
  */
 export function updateIdleTooltip(
-  state: Pick<DesktopUpdateState, "enabled" | "status" | "message" | "errorContext"> | null,
+  state: DesktopUpdateState | null,
   managedDenial?: string,
   resolve?: MessageResolver,
 ) {

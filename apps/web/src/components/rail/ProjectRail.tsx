@@ -95,6 +95,7 @@ import { firstColumnThread } from "./ThreadColumn";
 import { ALL_PROJECTS_SCOPE, nextThreadAfterRemoval, threadColumnFits } from "./threadColumn.logic";
 import { useThreadColumnScope, useThreadColumnShown, useViewportWidth } from "./useThreadColumn";
 import { useClearFromDone } from "./useClearFromDone";
+import { useSettleFromList } from "./useSettleFromList";
 import { useRailQueue, type RailQueueItem } from "./useRailQueue";
 
 const RAIL_DRAG_DISTANCE = 6;
@@ -120,12 +121,12 @@ function ProjectsHeader(props: {
 }) {
   const gt = useGT();
   const starLabel = props.favoritesOnly
-    ? gt("Show All Projects")
-    : gt("Show Favorites Only ({count})", { count: props.favoriteCount });
+    ? gt`Show All Projects`
+    : gt`Show Favorites Only (${{ count: props.favoriteCount }})`;
   return (
     <div className="flex items-center justify-between gap-1 pt-3 pr-1 pb-1 pl-2">
       <h2 className="min-w-0 flex-1 truncate text-xs font-medium text-sidebar-muted-foreground">
-        {props.favoritesOnly ? gt("Favorites") : gt("Projects")}
+        {props.favoritesOnly ? gt`Favorites` : gt`Projects`}
       </h2>
       {props.onShowThreadList ? (
         <Tooltip>
@@ -134,14 +135,14 @@ function ProjectsHeader(props: {
               <Button
                 variant="ghost-muted"
                 size="icon-xs"
-                aria-label={gt("Show Thread List")}
+                aria-label={gt`Show Thread List`}
                 onClick={props.onShowThreadList}
               />
             }
           >
             <PanelLeftOpenIcon aria-hidden />
           </TooltipTrigger>
-          <TooltipPopup side="bottom">{gt("Show Thread List")}</TooltipPopup>
+          <TooltipPopup side="bottom">{gt`Show Thread List`}</TooltipPopup>
         </Tooltip>
       ) : null}
       <Tooltip>
@@ -166,11 +167,7 @@ function ProjectsHeader(props: {
       <Menu>
         <MenuTrigger
           render={
-            <Button
-              variant="ghost-muted"
-              size="icon-xs"
-              aria-label={gt("Add a project or folder")}
-            />
+            <Button variant="ghost-muted" size="icon-xs" aria-label={gt`Add a project or folder`} />
           }
         >
           <PlusIcon aria-hidden />
@@ -220,6 +217,7 @@ export function ProjectRail() {
   const setFilter = useProjectRailStore((store) => store.setFilter);
   const queue = useRailQueue();
   const clearFromDone = useClearFromDone();
+  const settleFromList = useSettleFromList();
   const column = useThreadColumnScope();
   const columnShown = useThreadColumnShown();
   const tabsSource = useThreadTabsSource();
@@ -227,6 +225,7 @@ export function ProjectRail() {
   const threadColumnOpen = useProjectRailStore((store) => store.threadColumnOpen);
   const setThreadColumnOpen = useProjectRailStore((store) => store.setThreadColumnOpen);
   const viewportWidth = useViewportWidth();
+  const interfaceFontSize = useClientSettings((settings) => settings.fontSizeInterface);
   const setShelvesCollapsed = useProjectRailStore((store) => store.setShelvesCollapsed);
   const hideProject = useProjectRailStore((store) => store.hideProject);
   const showProject = useProjectRailStore((store) => store.showProject);
@@ -293,7 +292,7 @@ export function ProjectRail() {
       toastManager.add(
         stackedThreadToast({
           type: "info",
-          title: m(msg("{name} is back", { name })),
+          title: m(msg`${{ name }} is back`),
           description: m(msg("Its snooze ended, so it is in the sidebar again.")),
         }),
       );
@@ -366,20 +365,27 @@ export function ProjectRail() {
     void navigateToThread(item.tab.ref);
   };
 
-  // Clearing the open thread from Done moves on to the next one, in the order Done shows them.
-  const clearQueueItems = (items: readonly RailQueueItem[]) => {
-    const shown = [
-      ...queue.done.filter((item) => !item.opened),
-      ...queue.done.filter((item) => item.opened),
-    ];
-    const next = nextThreadAfterRemoval(
-      shown,
-      new Set(items.map((item) => item.key)),
+  // Clearing or settling the open thread from Done moves on to the next one, in the order Done
+  // shows them: New, then Opened.
+  const nextDoneItem = (removed: readonly RailQueueItem[]) =>
+    nextThreadAfterRemoval(
+      [...queue.done.filter((item) => !item.opened), ...queue.done.filter((item) => item.opened)],
+      new Set(removed.map((item) => item.key)),
       routeThreadKey,
     );
+  const clearQueueItems = (items: readonly RailQueueItem[]) => {
+    const next = nextDoneItem(items);
     clearFromDone(items.map((item) => ({ tab: item.tab, unread: !item.opened })));
     if (next !== null) openQueueItem(next);
   };
+  const settleQueueItem = (item: RailQueueItem) =>
+    void settleFromList(item.tab, {
+      wasOpen: item.key === routeThreadKey,
+      moveOn: () => {
+        const next = nextDoneItem([item]);
+        if (next !== null) openQueueItem(next);
+      },
+    });
 
   const newScratchThread = () => {
     if (scratchEnvironment !== null) {
@@ -478,7 +484,7 @@ export function ProjectRail() {
       toastManager.add(
         stackedThreadToast({
           type: "success",
-          title: m(msg("Removed {name}", { name: removed.folder.name })),
+          title: m(msg`Removed ${{ name: removed.folder.name }}`),
           description: m(msg("Its projects stay in the list.")),
           actionProps: {
             children: m(msg("Undo")),
@@ -496,7 +502,7 @@ export function ProjectRail() {
       toastManager.add(
         stackedThreadToast({
           type: "success",
-          title: m(msg("Hid {name}", { name })),
+          title: m(msg`Hid ${{ name }}`),
           description: m(msg("Find it under Hidden at the bottom of the sidebar.")),
           actionProps: {
             children: m(msg("Undo")),
@@ -512,10 +518,10 @@ export function ProjectRail() {
       toastManager.add(
         stackedThreadToast({
           type: "success",
-          title: m(msg("Snoozed {name}", { name })),
+          title: m(msg`Snoozed ${{ name }}`),
           description: isIndefiniteSnooze(until)
             ? m(msg("It stays under Snoozed until you wake it."))
-            : m(msg("Back at {time}.", { time: untilLabel(until, timestampFormat) })),
+            : m(msg`Back at ${{ time: untilLabel(until, timestampFormat) }}.`),
           actionProps: {
             children: m(msg("Undo")),
             onClick: () =>
@@ -549,10 +555,10 @@ export function ProjectRail() {
       railProjectAway({ hiddenProjects, snoozedProjects }, projectKey, snoozeNowMs),
     awayLabel: (away: RailProjectAway) =>
       away.kind === "hidden"
-        ? gt("Hidden", { $context: "a project left out of the sidebar" })
+        ? gt({ context: "a project left out of the sidebar" })`Hidden`
         : isIndefiniteSnooze(away.until)
-          ? gt("Snoozed until you wake it")
-          : gt("Snoozed until {time}", { time: untilLabel(away.until, timestampFormat) }),
+          ? gt`Snoozed until you wake it`
+          : gt`Snoozed until ${{ time: untilLabel(away.until, timestampFormat) }}`,
     openProject: (projectKey) => {
       bringIntoRail(projectKey);
       actions.openProject(projectKey);
@@ -755,7 +761,7 @@ export function ProjectRail() {
                 projectScope={
                   // The rail lists every project itself, so its header only adds one.
                   <SidebarHeaderIconButton
-                    label={gt("Add project")}
+                    label={gt`Add project`}
                     onClick={() => openCommandPalette({ open: "add-project" })}
                   >
                     <FolderPlusIcon />
@@ -774,7 +780,7 @@ export function ProjectRail() {
                 searchResultCount={search.resultCount}
                 activeSearchResultIndex={search.activeIndex}
                 onClearSearch={search.clear}
-                searchLabel={gt("Search projects and threads")}
+                searchLabel={gt`Search projects and threads`}
               />
             </SidebarGroup>
             {/* No Project, All Projects and the Projects header stay put; the list scrolls below. */}
@@ -815,7 +821,7 @@ export function ProjectRail() {
                   favoriteCount={favoriteRows.length}
                   onFavoritesOnlyChange={setFavoritesOnly}
                   onShowThreadList={
-                    !threadColumnOpen && threadColumnFits(viewportWidth, false)
+                    !threadColumnOpen && threadColumnFits(viewportWidth, false, interfaceFontSize)
                       ? () => setThreadColumnOpen(true)
                       : null
                   }
@@ -844,6 +850,7 @@ export function ProjectRail() {
               activeKey={routeThreadKey}
               onOpen={openQueueItem}
               onClear={clearQueueItems}
+              onSettle={settleQueueItem}
             />
           </div>
         ) : null}
@@ -879,7 +886,7 @@ export function ProjectRail() {
                   <T>No favorites yet. Right-click a project and choose Add to Favorites.</T>
                 </p>
               ) : (
-                <ul aria-label={gt("Favorite Projects")} className="flex flex-col gap-px pt-1">
+                <ul aria-label={gt`Favorite Projects`} className="flex flex-col gap-px pt-1">
                   {favoriteRows}
                 </ul>
               )
@@ -888,7 +895,7 @@ export function ProjectRail() {
                 <T>No projects yet. Add one with the + above.</T>
               </p>
             ) : (
-              <ul aria-label={gt("Projects")} className="flex flex-col gap-px">
+              <ul aria-label={gt`Projects`} className="flex flex-col gap-px">
                 {rows}
               </ul>
             )}

@@ -20,6 +20,7 @@ export type GuestShareCommand = Extract<
       | "thread.guest-share.open"
       | "thread.guest-share.redeem"
       | "thread.guest-share.close"
+      | "thread.guest-share.auto-send.set"
       | "thread.guest-message.submit"
       | "thread.guest-message.dismiss";
   }
@@ -127,6 +128,25 @@ export function decideGuestShareCommand(input: {
     }
     case "thread.guest-share.close":
       return share === null ? Result.succeed(thread) : withShare(null);
+    case "thread.guest-share.auto-send.set": {
+      if (share === null || share.id !== command.shareId || isExpired(share, now)) {
+        return Result.fail(GUEST_FAILURE.inactive);
+      }
+      if (command.autoSendUntil === null) {
+        return (share.autoSendUntil ?? null) === null
+          ? Result.succeed(thread)
+          : withShare({ ...share, autoSendUntil: null });
+      }
+      // Never past the link itself, which ends the guest's access anyway.
+      const untilMs = Math.min(Date.parse(command.autoSendUntil), Date.parse(share.expiresAt));
+      if (!(untilMs > DateTime.toEpochMillis(now))) {
+        return Result.fail("That auto-send time has already passed.");
+      }
+      return withShare({
+        ...share,
+        autoSendUntil: DateTime.formatIso(DateTime.makeUnsafe(untilMs)),
+      });
+    }
     case "thread.guest-share.redeem": {
       if (share === null || share.id !== command.shareId || isExpired(share, now)) {
         return Result.fail(GUEST_FAILURE.inactive);

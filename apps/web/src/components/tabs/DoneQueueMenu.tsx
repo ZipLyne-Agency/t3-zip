@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { ArrowRightIcon, ChevronDownIcon } from "lucide-react";
-import { T, useGT } from "gt-react";
+import { T, useGT, plural, part } from "gt-react";
 import { useState } from "react";
 
 import { cn } from "~/lib/utils";
@@ -53,10 +53,7 @@ export function DoneQueueMenu(props: {
             className="shrink-0"
             size="xs"
             variant="ghost-muted"
-            aria-label={gt(
-              "Done, {count, plural, one {{count} thread} other {{count} threads}} finished",
-              { count: items.length },
-            )}
+            aria-label={gt`Done, ${plural({ count: items.length }, { one: part`${{ count: items.length }} thread`, other: part`${{ count: items.length }} threads` })} finished`}
           />
         }
       >
@@ -99,7 +96,7 @@ export function DoneQueueMenu(props: {
                     {item.thread.title}
                   </span>
                   <span className="truncate text-muted-foreground text-xs">
-                    {item.projectName ?? gt("Unknown project")}
+                    {item.projectName ?? gt`Unknown project`}
                   </span>
                 </span>
                 <MenuItemDetail>{railQueueAge(item.sinceMs, nowMs)}</MenuItemDetail>

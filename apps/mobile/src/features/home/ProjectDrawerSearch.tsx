@@ -1,15 +1,18 @@
 import type { EnvironmentThreadSearchMatch } from "@t3tools/client-runtime/state/thread-search";
 import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentId } from "@t3tools/contracts";
+import type {
+  EnvironmentProject,
+  EnvironmentThreadShell,
+} from "@t3tools/client-runtime/state/shell";
 import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
-import { useGT, useMessages } from "gt-react-native";
+import { n, part, plural, useGT, useMessages } from "gt-react-native";
 import { View } from "react-native";
 
 import { AppText } from "../../components/ui/AppText";
 import { RowPressable } from "../../components/ui/RowPressable";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { relativeTime } from "../../lib/time";
-import { useThreadSearch } from "../../state/queries";
 import { ThreadSearchMatchExcerpt } from "../threads/thread-search-match";
 import { requestThreadMessageJump } from "../threads/threadMessageJump";
 import { useThreadListSearchMatches } from "../threads/useThreadListSearchMatches";
@@ -27,6 +30,10 @@ import type { ProjectDrawerData } from "./useProjectDrawer";
 // A short query can match hundreds of threads; the heading still counts them all.
 const THREAD_RESULT_LIMIT = 50;
 
+// The drawer matches project names itself, so the thread search only needs thread content.
+const NO_PROJECTS: ReadonlyArray<EnvironmentProject> = [];
+const NO_ENVIRONMENT_LABELS: ReadonlyMap<EnvironmentId, string> = new Map();
+
 /**
  * The drawer's search results: matching projects, hidden and snoozed ones included, then
  * matching threads by title or message. Opening either brings its project back to the list.
@@ -40,8 +47,14 @@ export function DrawerSearchResults(props: {
   const gt = useGT();
   const { drawer, query } = props;
   const threads = drawer.shelves.scopeThreads;
-  const threadSearch = useThreadSearch(drawer.searchEnvironmentIds, query);
-  const matchByKey = useThreadListSearchMatches(threads, threadSearch);
+  const { search: threadSearch, searchMatches: matchByKey } = useThreadListSearchMatches({
+    threads,
+    projects: NO_PROJECTS,
+    environmentLabelsById: NO_ENVIRONMENT_LABELS,
+    environmentIds: drawer.searchEnvironmentIds,
+    projectRefs: null,
+    query,
+  });
 
   const projects = drawerProjectResults({
     model: drawer.model,
@@ -82,7 +95,7 @@ export function DrawerSearchResults(props: {
     if (threadSearch.isPending) return null;
     return (
       <AppText textRole="body" className="px-3 py-4 text-foreground-muted">
-        {gt("No projects or threads found")}
+        {gt`No projects or threads found`}
       </AppText>
     );
   }
@@ -91,7 +104,7 @@ export function DrawerSearchResults(props: {
     <>
       {projects.length > 0 ? (
         <ResultsHeading
-          title={gt("Projects", { $context: "project switcher search: matching projects" })}
+          title={gt({ context: "project switcher search: matching projects" })`Projects`}
           count={projects.length}
         />
       ) : null}
@@ -106,7 +119,7 @@ export function DrawerSearchResults(props: {
       ))}
       {threadResults.length > 0 ? (
         <ResultsHeading
-          title={gt("Threads", { $context: "project switcher search: matching threads" })}
+          title={gt({ context: "project switcher search: matching threads" })`Threads`}
           count={threadResults.length}
         />
       ) : null}
@@ -131,12 +144,10 @@ export function DrawerSearchResults(props: {
       })}
       {moreThreads > 0 ? (
         <AppText textRole="footnote" className="px-3 py-3 text-foreground-muted">
-          {gt(
-            "{count, plural, one {# more thread} other {# more threads}}. Keep typing to narrow the list.",
-            {
-              count: moreThreads,
-            },
-          )}
+          {gt`${plural(
+            { count: moreThreads },
+            { one: part`${n} more thread`, other: part`${n} more threads` },
+          )}. Keep typing to narrow the list.`}
         </AppText>
       ) : null}
     </>
@@ -183,10 +194,10 @@ function ProjectResultRow(props: {
     away === null
       ? undefined
       : away.kind === "hidden"
-        ? gt("Hidden", { $context: "project search result: the project is hidden from the list" })
+        ? gt({ context: "project search result: the project is hidden from the list" })`Hidden`
         : isIndefiniteProjectSnooze(away.until)
-          ? gt("Snoozed until you wake it")
-          : gt("Snoozed until {time}", { time: wakeTime(away.until, props.nowMs) });
+          ? gt`Snoozed until you wake it`
+          : gt`Snoozed until ${{ time: wakeTime(away.until, props.nowMs) }}`;
   return (
     <DrawerRow
       row={props.result.row}

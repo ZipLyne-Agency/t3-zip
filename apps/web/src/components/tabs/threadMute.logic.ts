@@ -1,6 +1,6 @@
 import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
 import { isThreadMuted, threadMuteEndsAt, type ThreadMuteFields } from "@t3tools/shared/threadMute";
-import { msg } from "gt-react";
+import { msg, plural, part } from "gt-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 
@@ -41,16 +41,14 @@ export function muteTimeLeftLabel(
   const minutes = Math.max(1, Math.ceil((untilMs - nowMs) / 60_000));
   if (minutes >= 2 * 24 * 60) {
     return resolve(
-      msg("{days, plural, one {{days} day left} other {{days} days left}}", {
-        days: Math.round(minutes / (24 * 60)),
-      }),
+      msg`${plural({ days: Math.round(minutes / (24 * 60)) }, { one: part`${{ days: Math.round(minutes / (24 * 60)) }} day left`, other: part`${{ days: Math.round(minutes / (24 * 60)) }} days left` })}`,
     );
   }
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  if (hours === 0) return resolve(msg("{rest} min left", { rest }));
-  if (rest === 0) return resolve(msg("{hours} h left", { hours }));
-  return resolve(msg("{hours} h {rest} min left", { hours, rest }));
+  if (hours === 0) return resolve(msg`${{ rest }} min left`);
+  if (rest === 0) return resolve(msg`${{ hours }} h left`);
+  return resolve(msg`${{ hours }} h ${{ rest }} min left`);
 }
 
 export type MuteMenuId = "mute:forever" | `mute:${string}` | "mute:custom";
@@ -115,9 +113,7 @@ export function muteCopy(
 ): MuteCopy {
   if (mute === null) {
     return {
-      button: resolve(
-        msg("Mute", { $context: "verb, button that mutes a thread's notifications" }),
-      ),
+      button: resolve(msg({ context: "verb, button that mutes a thread's notifications" })`Mute`),
       title: resolve(msg("Mute Notifications")),
       subtitle: resolve(msg("No alerts and no Done marker. The tab stays where it is.")),
       banner: null,
@@ -125,7 +121,7 @@ export function muteCopy(
   }
   if (mute.until === null) {
     return {
-      button: resolve(msg("Muted", { $context: "adjective, button label for a muted thread" })),
+      button: resolve(msg({ context: "adjective, button label for a muted thread" })`Muted`),
       title: resolve(msg("Muted until you unmute")),
       subtitle: resolve(msg("Runs finish quietly until you turn alerts back on.")),
       banner: resolve(msg("Muted until you unmute. Runs finish quietly with no Done marker.")),
@@ -134,11 +130,11 @@ export function muteCopy(
   const end = muteEndLabel(mute.until, nowMs, formatTime);
   const left = muteTimeLeftLabel(mute.until, nowMs, resolve);
   return {
-    button: resolve(msg("Muted until {end}", { end })),
-    title: resolve(msg("Muted until {end}", { end })),
-    subtitle: resolve(msg("{left}. Alerts come back on their own.", { left })),
+    button: resolve(msg`Muted until ${{ end }}`),
+    title: resolve(msg`Muted until ${{ end }}`),
+    subtitle: resolve(msg`${{ left }}. Alerts come back on their own.`),
     banner: resolve(
-      msg("Muted until {end} ({left}). Runs finish quietly with no Done marker.", { end, left }),
+      msg`Muted until ${{ end }} (${{ left }}). Runs finish quietly with no Done marker.`,
     ),
   };
 }

@@ -143,6 +143,7 @@ function commandThreadIds(command: OrchestrationV2Command): ReadonlyArray<Thread
     case "thread.unarchive":
     case "thread.delete":
     case "thread.guest-share.close":
+    case "thread.guest-share.auto-send.set":
     case "thread.guest-message.dismiss":
     case "thread.settle":
     case "thread.auto-settle":
@@ -151,11 +152,14 @@ function commandThreadIds(command: OrchestrationV2Command): ReadonlyArray<Thread
     case "thread.unsnooze":
     case "thread.auto-settle.set":
     case "thread.mute.set":
+    case "thread.later.set":
+    case "thread.lock.set":
     case "thread.pin":
     case "thread.unpin":
     case "thread.pin.reorder":
     case "thread.active.reorder":
     case "thread.tag.set":
+    case "thread.tool-overrides.set":
     case "thread.visit":
     case "thread.mark-unread":
     case "thread.done.clear":

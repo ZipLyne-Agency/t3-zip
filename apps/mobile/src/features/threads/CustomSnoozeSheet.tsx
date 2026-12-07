@@ -78,8 +78,8 @@ export function CustomSnoozeSheet(props: {
     if (!snoozedUntil) {
       setError(
         mode === "date"
-          ? gt("Choose a date and time in the future.")
-          : gt("Enter a positive duration."),
+          ? gt`Choose a date and time in the future.`
+          : gt`Enter a positive duration.`,
       );
       return;
     }
@@ -151,7 +151,7 @@ export function CustomSnoozeSheet(props: {
                 ) : (
                   <HStack spacing={0}>
                     <Picker
-                      label={gt("Duration amount")}
+                      label={gt`Duration amount`}
                       selection={amount}
                       onSelectionChange={(value: number) => {
                         setAmount(value);
@@ -174,7 +174,7 @@ export function CustomSnoozeSheet(props: {
                       ))}
                     </Picker>
                     <Picker
-                      label={gt("Duration unit")}
+                      label={gt`Duration unit`}
                       selection={unit}
                       onSelectionChange={(value: typeof unit) => {
                         setUnit(value);

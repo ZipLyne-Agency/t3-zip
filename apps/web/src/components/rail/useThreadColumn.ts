@@ -3,6 +3,7 @@ import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-gro
 import { useSyncExternalStore } from "react";
 
 import { useComposerDraftStore } from "../../composerDraftStore";
+import { useClientSettings } from "../../hooks/useSettings";
 import { useShownThreadRouteTarget } from "../../hooks/useShownThreadRouteTarget";
 import { useSidebarProjectGroups } from "../../hooks/useSidebarProjectGroups";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
@@ -89,5 +90,8 @@ export function useThreadColumnShown(): boolean {
   const open = useProjectRailStore((store) => store.threadColumnOpen);
   const { state, isMobile } = useSidebar();
   const viewportWidth = useViewportWidth();
-  return open && !isMobile && threadColumnFits(viewportWidth, state === "collapsed");
+  const interfaceFontSize = useClientSettings((settings) => settings.fontSizeInterface);
+  return (
+    open && !isMobile && threadColumnFits(viewportWidth, state === "collapsed", interfaceFontSize)
+  );
 }

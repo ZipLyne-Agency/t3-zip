@@ -1,6 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import { DndContext } from "@dnd-kit/core";
-import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { DndContext, useSensor, useSensors } from "@dnd-kit/core";
+import {
+  parseScopedThreadKey,
+  scopedThreadKey,
+  scopeThreadRef,
+} from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
   nextShownOrder,
@@ -13,6 +17,7 @@ import {
   type RailProjectAway,
 } from "@t3tools/client-runtime/state/project-rail";
 import type { ScopedThreadRef } from "@t3tools/contracts";
+import { searchThreadList } from "@t3tools/client-runtime/state/thread-list";
 import { foldSearchQuery, rankMessageMatches } from "@t3tools/shared/paletteSearch";
 import { useGT } from "gt-react";
 import {
@@ -32,8 +37,13 @@ import {
 } from "../../state/environments";
 import { useProjects } from "../../state/entities";
 import { useThreadSearch } from "../../state/queries";
+import {
+  dropThreadContext,
+  endThreadContextDrag,
+  moveThreadContextDrag,
+} from "../chat/threadContextDrag";
 import { findForMessageMatch, openThreadFindOnQuery } from "../chat/threadFindStore";
-import { searchSidebarThreads } from "../Sidebar.logic";
+import { SidebarPointerSensor } from "../Sidebar.pointer";
 import { SidebarSearchResultRow } from "../sidebar/SidebarThreadRow";
 import { TooltipProvider } from "../ui/tooltip";
 import { EMPTY_RAIL_PROVIDER_ENTRIES, railProviderEntriesAtom } from "./railProviderEntries";
@@ -44,6 +54,8 @@ import type { RailProject } from "./useRailModel";
 const resultId = (index: number) => `sidebar-thread-search-result-${index}`;
 const projectResultKey = (projectKey: string) => `project:${projectKey}`;
 const threadResultKey = (threadKey: string) => `thread:${threadKey}`;
+// A press only becomes a drag past this distance, so a click on a result still opens it.
+const RESULT_DRAG_DISTANCE = 6;
 
 type RailSearchResult =
   | { readonly kind: "project"; readonly key: string; readonly project: RailProject }
@@ -93,6 +105,8 @@ export function useRailThreadSearch(input: {
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [highlightKey, setHighlightKey] = useState<string | null>(null);
+  // Only the keys scroll the highlighted result into view; the pointer is already over it.
+  const [scrollToHighlight, setScrollToHighlight] = useState(false);
   const connectedEnvironmentIds = useConnectedEnvironmentIds();
   const threadSearch = useThreadSearch(connectedEnvironmentIds, query);
   const projects = useProjects();
@@ -103,6 +117,30 @@ export function useRailThreadSearch(input: {
   const queuePendingFileDrop = useSidebarPendingFileDropStore((s) => s.queuePendingFileDrop);
   const clearPendingFileDrop = useSidebarPendingFileDropStore((s) => s.clearPendingFileDrop);
   const isSearching = query.trim().length > 0;
+  // A result dragged onto a chat adds that thread as context, as from the classic sidebar.
+  const draggedThreadRef = useRef<{ key: string; title: string } | null>(null);
+  const dndSensors = useSensors(
+    useSensor(SidebarPointerSensor, {
+      distance: RESULT_DRAG_DISTANCE,
+      onAttach: () => {},
+      onFinish: () => {
+        draggedThreadRef.current = null;
+        endThreadContextDrag();
+      },
+      onMove: (point) => {
+        const dragged = draggedThreadRef.current;
+        if (dragged === null) return false;
+        moveThreadContextDrag(point, { title: dragged.title, count: 1 });
+        return true;
+      },
+      onDrop: (point) => {
+        const dragged = draggedThreadRef.current;
+        if (dragged === null) return false;
+        const ref = parseScopedThreadKey(dragged.key);
+        return ref !== null && dropThreadContext(point, [{ ...ref, title: dragged.title }]);
+      },
+    }),
+  );
 
   const projectByKey = new Map(
     projects.map((project) => [`${project.environmentId}:${project.id}`, project] as const),
@@ -151,7 +189,7 @@ export function useRailThreadSearch(input: {
     Number.POSITIVE_INFINITY,
   );
   if (messageOrder !== shownMessageOrder) setShownMessageOrder(messageOrder);
-  const { titleMatches, contentMatches } = searchSidebarThreads(
+  const { titleMatches, contentMatches } = searchThreadList(
     input.searchableThreads,
     query,
     new Set(messageOrder.keys),
@@ -218,6 +256,7 @@ export function useRailThreadSearch(input: {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const step = event.key === "ArrowDown" ? 1 : -1;
+      setScrollToHighlight(true);
       setHighlightKey(resultKeys[(activeIndex + step + results.length) % results.length] ?? null);
       return;
     }
@@ -237,15 +276,26 @@ export function useRailThreadSearch(input: {
 
   const resultsList = !isSearching ? null : results.length > 0 ? (
     <TooltipProvider delay={150} closeDelay={0} timeout={400}>
-      <DndContext autoScroll={false}>
+      <DndContext
+        autoScroll={false}
+        sensors={dndSensors}
+        onDragStart={({ active }) => {
+          const key = String(active.id);
+          const thread = threadResults.find(
+            (candidate) =>
+              scopedThreadKey(scopeThreadRef(candidate.environmentId, candidate.id)) === key,
+          );
+          draggedThreadRef.current = { key, title: thread?.title.trim() || gt`Thread` };
+        }}
+      >
         <div
           id="sidebar-thread-search-results"
           role="listbox"
-          aria-label={gt("Search results")}
+          aria-label={gt`Search results`}
           className="flex flex-col gap-3"
         >
           {projectResults.length > 0 ? (
-            <RailSearchSection title={gt("Projects")} count={projectResults.length}>
+            <RailSearchSection title={gt`Projects`} count={projectResults.length}>
               {projectResults.map((project, index) => {
                 const projectKey = project.group.projectKey;
                 const away = input.projectAway(projectKey);
@@ -266,7 +316,7 @@ export function useRailThreadSearch(input: {
             </RailSearchSection>
           ) : null}
           {threadResults.length > 0 ? (
-            <RailSearchSection title={gt("Threads")} count={threadResults.length}>
+            <RailSearchSection title={gt`Threads`} count={threadResults.length}>
               {threadResults.map((thread, threadIndex) => {
                 const index = projectResults.length + threadIndex;
                 const threadKey = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
@@ -287,6 +337,7 @@ export function useRailThreadSearch(input: {
                       EMPTY_RAIL_PROVIDER_ENTRIES
                     }
                     isHighlighted={activeIndex === index}
+                    scrollIntoView={activeIndex === index && scrollToHighlight}
                     isRouteActive={input.routeThreadKey === threadKey}
                     resultId={resultId(index)}
                     searchMatch={
@@ -299,7 +350,10 @@ export function useRailThreadSearch(input: {
                     }
                     searchQuery={query}
                     searchMatchQuery={threadSearch.query}
-                    onHighlight={() => setHighlightKey(threadResultKey(threadKey))}
+                    onHighlight={() => {
+                      setScrollToHighlight(false);
+                      setHighlightKey(threadResultKey(threadKey));
+                    }}
                     onSelect={() => selectThread(thread)}
                     // The rail has no thread context menu; right-click on a result does nothing here.
                     onContextMenu={() => {}}
@@ -314,9 +368,7 @@ export function useRailThreadSearch(input: {
     </TooltipProvider>
   ) : (
     <p role="status" className="px-2 py-6 text-center text-xs text-sidebar-muted-foreground">
-      {threadSearch.isPending
-        ? gt("Searching thread messages…")
-        : gt("No projects or threads found")}
+      {threadSearch.isPending ? gt`Searching thread messages…` : gt`No projects or threads found`}
     </p>
   );
 

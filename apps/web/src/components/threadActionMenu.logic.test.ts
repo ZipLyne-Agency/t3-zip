@@ -78,14 +78,16 @@ describe("buildThreadActionMenuItems", () => {
     },
   );
 
-  it("disables archive and turning into a project while the thread is running", () => {
+  it("disables archive, moving and turning into a project while the thread is running", () => {
     const items = buildThreadActionMenuItems({
       ...baseState,
       isRunning: true,
       canTurnIntoProject: true,
+      canContinueElsewhere: true,
     });
     expect(items.find((item) => item.id === "archive")?.disabled).toBe(true);
     expect(items.find((item) => item.id === "turn-into-project")?.disabled).toBe(true);
+    expect(items.find((item) => item.id === "continue-elsewhere")?.disabled).toBe(true);
   });
 
   it.each([
@@ -99,5 +101,28 @@ describe("buildThreadActionMenuItems", () => {
   it("disables only rename where no inline title editor exists", () => {
     const items = buildThreadActionMenuItems({ ...baseState, canRename: false });
     expect(items.filter((item) => item.disabled).map((item) => item.id)).toEqual(["rename"]);
+  });
+
+  it("offers Finish later and Lock, and blocks settle and archive while locked", () => {
+    const supports = { ...baseState.supports, later: true, lock: true };
+    const ids = buildThreadActionMenuItems({ ...baseState, supports }).map((item) => item.id);
+    expect(ids).toContain("later");
+    expect(ids).toContain("lock");
+    const locked = buildThreadActionMenuItems({
+      ...baseState,
+      supports,
+      isLater: true,
+      isLocked: true,
+    });
+    const lockedIds = locked.map((item) => item.id);
+    expect(lockedIds).toContain("unlater");
+    expect(lockedIds).toContain("unlock");
+    expect(locked.filter((item) => item.disabled).map((item) => item.id)).toEqual([
+      "settle",
+      "archive",
+    ]);
+    const older = buildThreadActionMenuItems(baseState).map((item) => item.id);
+    expect(older).not.toContain("later");
+    expect(older).not.toContain("lock");
   });
 });

@@ -46,7 +46,7 @@ readonly BUNDLE_ID="${T3ZIP_BUNDLE_ID:-local.t3zip}"
 export T3ZIP_BUNDLE_ID="$BUNDLE_ID"
 readonly APP="/Applications/T3 Zip.app"
 readonly APP_NEW="/Applications/T3 Zip.app.new"
-readonly APP_PROCESS_PATTERN="/Applications/T3 Zip.app/Contents/"
+readonly APP_MAIN_EXECUTABLE="/Applications/T3 Zip.app/Contents/MacOS/T3 Zip"
 readonly CACHE="$HOME/Library/Caches/t3zip"
 readonly BUILD_DIR="$CACHE/build"
 readonly PREVIOUS_DIR="$CACHE/previous"
@@ -237,9 +237,19 @@ acquire_lock() {
 # App and database state
 # ---------------------------------------------------------------------------
 
-# True when any T3 Zip process is running.
+# True when T3 Zip itself is running: its main process, or the server it starts. Agents also run
+# the app's binary as a headless helper (`acp-mcp-bridge`, device tools); those outlive the app,
+# so counting them would make every quit time out.
+# `ps`, since `pgrep -f` leaves out the main process here.
 app_running() {
-  pgrep -f "$APP_PROCESS_PATTERN" >/dev/null 2>&1
+  local args
+  while IFS= read -r args; do
+    if [[ "$args" == "$APP_MAIN_EXECUTABLE" ||
+      ("$args" == "$APP_MAIN_EXECUTABLE "* && "$args" == *" --bootstrap-fd "*) ]]; then
+      return 0
+    fi
+  done < <(ps -axo args= 2>/dev/null)
+  return 1
 }
 
 # Prints "<active runs>|<active subagents>"; fails if the database cannot be read.
@@ -274,6 +284,18 @@ quit_app() {
     waited=$((waited + 2))
   done
   log "T3 Zip exited"
+}
+
+# The app was closed for the swap, so a copy running now was opened meanwhile (from the Dock, a
+# notification or another tool) and runs the old build, which `open` would only bring forward.
+# Quits it so the new build opens in its place.
+quit_app_reopened_during_swap() {
+  app_running || return 0
+  log "T3 Zip was opened again during the update; quitting that copy, which runs the old build"
+  WAS_RUNNING=1
+  if ! quit_app; then
+    notify "t3zip-update-stale" "T3 Zip was opened during the update and did not quit, so it still runs the old build. Quit and reopen it. Log: $LOG"
+  fi
 }
 
 # Reopens the app in the background.
@@ -950,6 +972,7 @@ cmd_install() {
   mv "$APP_NEW" "$APP" || restore_after_failed_copy "rename failed"
   log "installed $tag (${sha:0:7})"
   APP_TOUCHED=0
+  quit_app_reopened_during_swap
 
   if [[ "$WAS_RUNNING" == "1" ]]; then reopen_app; fi
   rm -f "$STAGED" "$ATTENTION"
@@ -1174,6 +1197,7 @@ cmd_rollback() {
   if [[ -d "$SWAP_APP" ]]; then mv "$SWAP_APP" "$PREVIOUS_APP"; fi
   APP_TOUCHED=0
   log "rolled back: previous app restored to $APP"
+  quit_app_reopened_during_swap
   if [[ "$WAS_RUNNING" == "1" ]]; then reopen_app; fi
 
   echo "Rolled back $APP to the previous build."

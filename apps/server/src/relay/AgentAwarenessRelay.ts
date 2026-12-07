@@ -116,11 +116,14 @@ function shouldPublishAgentAwarenessEvent(
     case "thread.snoozed":
     case "thread.unsnoozed":
     case "thread.auto-settle-set":
+    case "thread.later-set":
+    case "thread.lock-set":
     case "thread.pinned":
     case "thread.unpinned":
     case "thread.pin-reordered":
     case "thread.active-reordered":
     case "thread.tags-updated":
+    case "thread.tool-overrides-updated":
     case "thread.visited":
     case "thread.visit-recorded":
     case "thread.marked-unread":
@@ -944,8 +947,10 @@ export const make = Effect.gen(function* () {
     }
     const environmentId = yield* serverEnvironment.getEnvironmentId;
     const projectSnapshot = yield* projects.snapshot;
+    // T3 Zip: one full read, not upstream's completedAfter filter, so a timed mute on an idle
+    // thread still gets its end timer after a restart. Older terminal work is dropped below by
+    // startedAt. Live children aren't listed, but a waiting one makes its top-level thread wait.
     const activitySnapshot = yield* threads.getAgentAwarenessSnapshot();
-    // Live children aren't listed, but a waiting one makes its top-level thread wait.
     const liveChildren = yield* Effect.forEach(
       (yield* threads.listActiveShellIndex()).filter(
         (thread) => thread.lineage.relationshipToParent === "subagent" && thread.mayBeLive,

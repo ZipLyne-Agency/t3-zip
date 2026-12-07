@@ -23,11 +23,10 @@ import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../../state/ol
 import { resolveActiveThreadRouteRef } from "../../threadRoutes";
 import { useUiStateStore } from "../../uiStateStore";
 import {
-  filterSidebarV2VisibleThreads,
+  filterVisibleThreadListThreads,
   firstValidTimestampMs,
-  resolveThreadLastVisitedAt,
-  useSnoozeWakeClock,
-} from "../Sidebar.logic";
+} from "@t3tools/client-runtime/state/thread-list";
+import { resolveThreadLastVisitedAt, useSnoozeWakeClock } from "../Sidebar.logic";
 import {
   countRailStates,
   isRailOpenThread,
@@ -88,8 +87,11 @@ function buildRailProjects(input: {
       groupByMember.set(`${ref.environmentId}:${ref.projectId}`, group);
     }
   }
-  const visible = filterSidebarV2VisibleThreads(input.threads, null, input.delegatedUnderParent);
+  const visible = filterVisibleThreadListThreads(input.threads, {
+    delegatedUnderParent: input.delegatedUnderParent,
+  });
   const openByProject = new Map<string, EnvironmentThreadShell[]>();
+  const later: EnvironmentThreadShell[] = [];
   const snoozed: EnvironmentThreadShell[] = [];
   const settled: EnvironmentThreadShell[] = [];
   for (const shell of visible) {
@@ -110,6 +112,8 @@ function buildRailProjects(input: {
       const list = openByProject.get(group.projectKey);
       if (list) list.push(thread);
       else openByProject.set(group.projectKey, [thread]);
+    } else if (shell.laterAt != null && shell.archivedAt === null) {
+      later.push(shell);
     } else if (configLoaded && effectiveSnoozed(shell, { now: nowIso })) {
       snoozed.push(shell);
     } else if (configLoaded && shell.settledOverride === "settled") {
@@ -160,7 +164,20 @@ function buildRailProjects(input: {
     noProject,
     groupByMember,
     visibleThreads: visible,
-    muted: listed(sortRailMutedThreads(visible, nowMs)),
+    // A thread set aside for later lists only on the Later shelf, muted or not.
+    muted: listed(
+      sortRailMutedThreads(
+        visible.filter((thread) => thread.laterAt == null),
+        nowMs,
+      ),
+    ),
+    // Most recently set aside first.
+    // Each row also carries its live state: a thread set aside still runs and can need you.
+    later: listed(
+      later.toSorted(
+        (left, right) => Date.parse(right.laterAt ?? "") - Date.parse(left.laterAt ?? ""),
+      ),
+    ).map((entry) => ({ ...entry, state: resolveRailThreadState(entry.thread, nowMs) })),
     snoozed: listed(
       snoozed.toSorted(
         (left, right) =>
@@ -237,6 +254,7 @@ export function useRailModel(input: { readonly settledOpen: boolean }) {
     /** The open thread in the route, when it is a saved thread the rail can return to. */
     routeThreadKey: routeThread === undefined ? null : routeThreadKey,
     muted: model.muted,
+    later: model.later,
     snoozed: model.snoozed,
     /** Every thread the rail can list, for thread search. */
     searchableThreads: model.visibleThreads,

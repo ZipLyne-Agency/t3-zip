@@ -1,15 +1,13 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentId } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { msg, plural, part } from "gt-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import type { SidebarThreadSummary } from "../../types";
-import {
-  filterSidebarV2VisibleThreads,
-  type resolveSidebarRowStatus,
-  sortPinnedThreadsForSidebar,
-} from "../Sidebar.logic";
+import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
+import type { resolveThreadListRowStatus } from "@t3tools/client-runtime/state/thread-status";
+import { sortPinnedThreadsForSidebar } from "../Sidebar.logic";
 import {
   buildRailEntries,
   type NoProjectPosition,
@@ -41,11 +39,10 @@ export function selectOpenThreads<T extends SidebarThreadSummary>(input: {
   readonly loadedEnvironmentIds: ReadonlySet<EnvironmentId>;
   readonly nowIso: string;
 }): T[] {
-  return filterSidebarV2VisibleThreads(
-    input.threads,
-    input.projectKeys,
-    input.delegatedUnderParent,
-  ).filter((thread) =>
+  return filterVisibleThreadListThreads(input.threads, {
+    scopedProjectKeys: input.projectKeys,
+    delegatedUnderParent: input.delegatedUnderParent,
+  }).filter((thread) =>
     isRailOpenThread(thread, {
       nowIso: input.nowIso,
       configLoaded: input.loadedEnvironmentIds.has(thread.environmentId),
@@ -88,7 +85,7 @@ export interface ThreadTabIcon {
  * or null when the row shows none (the tab then shows a quiet dot). A muted thread shows no Done.
  */
 export function resolveThreadTabIcon(
-  rowStatus: ReturnType<typeof resolveSidebarRowStatus>,
+  rowStatus: ReturnType<typeof resolveThreadListRowStatus>,
   status: ThreadTabStatus,
   resolve: MessageResolver = m,
 ): ThreadTabIcon | null {
@@ -99,22 +96,35 @@ export function resolveThreadTabIcon(
 }
 
 function rowStatusIcon(
-  rowStatus: ReturnType<typeof resolveSidebarRowStatus>,
+  rowStatus: ReturnType<typeof resolveThreadListRowStatus>,
   status: ThreadTabStatus,
   resolve: MessageResolver,
 ): ThreadTabIcon | null {
   switch (rowStatus) {
+    case "connecting":
+    case "reconnecting":
+    case "offline":
+      return {
+        icon: "connection",
+        className: "text-muted-foreground",
+        label:
+          rowStatus === "connecting"
+            ? resolve(msg("Connecting"))
+            : rowStatus === "reconnecting"
+              ? resolve(msg("Reconnecting"))
+              : resolve(msg("Offline")),
+      };
     case "preparing":
       return {
         icon: "working",
         className: "text-info-foreground",
-        label: resolve(msg("Setting up", { $context: "thread status label" })),
+        label: resolve(msg({ context: "thread status label" })`Setting up`),
       };
     case "working":
       return {
         icon: "working",
         className: "text-info-foreground",
-        label: resolve(msg("Working", { $context: "thread status label" })),
+        label: resolve(msg({ context: "thread status label" })`Working`),
       };
     case "waiting":
       // Waiting on its own subagents or a child thread is still work: it reads as Working, so
@@ -123,49 +133,49 @@ function rowStatusIcon(
         ? {
             icon: "waiting",
             className: "text-info-foreground",
-            label: resolve(msg("Working", { $context: "thread status label" })),
+            label: resolve(msg({ context: "thread status label" })`Working`),
           }
         : {
             icon: "waiting",
             className: "text-muted-foreground",
-            label: resolve(msg("Waiting", { $context: "thread status label" })),
+            label: resolve(msg({ context: "thread status label" })`Waiting`),
           };
     case "approval":
       return {
         icon: "approval",
         className: "text-warning-foreground",
-        label: resolve(msg("Approval", { $context: "thread status label" })),
+        label: resolve(msg({ context: "thread status label" })`Approval`),
       };
     case "input":
       return {
         icon: "input",
         className: "text-indigo-600 dark:text-indigo-300",
-        label: resolve(msg("Input", { $context: "thread status label" })),
+        label: resolve(msg({ context: "thread status label" })`Input`),
       };
     case "request":
       return {
         icon: "request",
         className: "text-guest-foreground",
-        label: resolve(msg("Request", { $context: "thread status label" })),
+        label: resolve(msg({ context: "thread status label" })`Request`),
       };
     case "limited":
       return {
         icon: "failed",
         className: "text-warning-foreground",
-        label: resolve(msg("Limited", { $context: "thread status label" })),
+        label: resolve(msg({ context: "thread status label" })`Limited`),
       };
     case "failed":
       return {
         icon: "failed",
         className: "text-error-foreground",
-        label: resolve(msg("Failed", { $context: "thread status label" })),
+        label: resolve(msg({ context: "thread status label" })`Failed`),
       };
     case "ready":
       return status === "done"
         ? {
             icon: "done",
             className: "text-success-foreground",
-            label: resolve(msg("Done", { $context: "thread status label" })),
+            label: resolve(msg({ context: "thread status label" })`Done`),
           }
         : null;
   }
@@ -219,9 +229,7 @@ export function draftTabTitle(
   if (firstLine.length > 0) return firstLine;
   if (attachmentCount > 0) {
     return resolve(
-      msg("{count, plural, one {{count} Attachment} other {{count} Attachments}}", {
-        count: attachmentCount,
-      }),
+      msg`${plural({ count: attachmentCount }, { one: part`${{ count: attachmentCount }} Attachment`, other: part`${{ count: attachmentCount }} Attachments` })}`,
     );
   }
   return resolve(msg("New Thread"));
@@ -235,12 +243,12 @@ export interface ThreadTabView {
 }
 
 const ALL_TABS_GROUPS = [
-  { id: "needs", label: msg("Needs You", { $context: "tab group heading" }) },
-  { id: "failed", label: msg("Failed", { $context: "tab group heading" }) },
-  { id: "working", label: msg("Working", { $context: "tab group heading" }) },
-  { id: "done", label: msg("Done", { $context: "tab group heading" }) },
-  { id: "idle", label: msg("Idle", { $context: "tab group heading" }) },
-  { id: "muted", label: msg("Muted", { $context: "tab group heading" }) },
+  { id: "needs", label: msg({ context: "tab group heading" })`Needs You` },
+  { id: "failed", label: msg({ context: "tab group heading" })`Failed` },
+  { id: "working", label: msg({ context: "tab group heading" })`Working` },
+  { id: "done", label: msg({ context: "tab group heading" })`Done` },
+  { id: "idle", label: msg({ context: "tab group heading" })`Idle` },
+  { id: "muted", label: msg({ context: "tab group heading" })`Muted` },
 ] as const;
 type AllTabsGroupId = (typeof ALL_TABS_GROUPS)[number]["id"];
 export type AllTabsGroupLabel = string;

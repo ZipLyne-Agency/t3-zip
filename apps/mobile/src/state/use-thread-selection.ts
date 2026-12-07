@@ -108,6 +108,8 @@ function threadDetailToShell(
     mutedAt: thread.mutedAt,
     mutedUntil: thread.mutedUntil,
     unmutedAt: thread.unmutedAt,
+    laterAt: thread.laterAt,
+    lockedAt: thread.lockedAt,
     pinnedAt: thread.pinnedAt,
     pinOrderKey: thread.pinOrderKey,
     snoozedUntil: thread.snoozedUntil ?? null,
@@ -204,6 +206,8 @@ function useResolvedThreadSelection(params: ThreadSelectionRouteParams | undefin
   return {
     selectedThreadRef,
     selectedThread,
+    /** Whether the shell rows hold the thread; `selectedThread` can also come from its detail. */
+    selectedThreadListed: selectedThreadShell !== null,
     selectedThreadCreation,
     selectedThreadDetailRef,
     selectedThreadProject,

@@ -69,6 +69,15 @@ it("searches projects and threads from the rail, threads as the classic sidebar 
   await expect.element(results).not.toBeInTheDocument();
   await expect.element(search).toHaveValue("");
 
+  // A click opens a result too; a press that never moves is not a drag.
+  await userEvent.click(search);
+  await userEvent.fill(search, "thread-a");
+  await userEvent.click(threads.getByText(`Thread ${first.id}`));
+  await vi.waitFor(() =>
+    expect(router.history.location.pathname).toBe(`/${ENVIRONMENT_ID}/${first.id}`),
+  );
+  await expect.element(search).toHaveValue("");
+
   // A project's name lists it under Projects, above the threads.
   await userEvent.click(search);
   await userEvent.fill(search, "render");

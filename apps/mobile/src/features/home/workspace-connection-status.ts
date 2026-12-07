@@ -1,79 +1,28 @@
-import { msg } from "gt-react-native";
+import * as Workspace from "@t3tools/client-runtime/state/workspace";
 
-import { m, type MessageResolver } from "../../i18n/messages";
-import { runtimeConnectionErrorText } from "../connection/environmentStatusText";
+import { m } from "../../i18n/messages";
 import type { WorkspaceState } from "../../state/workspaceModel";
 
-export interface WorkspaceConnectionStatusPresentation {
-  readonly label: string;
-  readonly showsProgress: boolean;
-  /** Offline, reconnecting or failing; false while the shell only loads or syncs threads. */
+export interface WorkspaceConnectionStatusPresentation
+  extends Workspace.WorkspaceConnectionStatusPresentation {
+  /** T3 Zip: offline, reconnecting or failing; false while the shell only loads or syncs threads. */
   readonly connectionTrouble: boolean;
 }
 
-function shouldShowWorkspaceConnectionStatus(state: WorkspaceState): boolean {
-  if (state.networkStatus === "offline") return true;
-  if (state.hasReadyEnvironment) return state.hasSyncingConnectedEnvironment;
-  return (
-    state.connectionError !== null ||
-    state.hasConnectingEnvironment ||
-    state.hasPendingShellSnapshot ||
-    (state.hasLoadedShellSnapshot && !state.hasReadyEnvironment)
-  );
-}
-
-/** Mirrors the label's order: everything but the loading and syncing labels is trouble. */
+/** T3 Zip: mirrors the shared label's order; everything but the loading and syncing labels is trouble. */
 function hasConnectionTrouble(state: WorkspaceState): boolean {
   if (state.networkStatus === "offline") return true;
   if (state.hasReadyEnvironment && state.hasSyncingConnectedEnvironment) return false;
   if (state.connectingEnvironments.length > 0) return true;
-  if (runtimeConnectionErrorText(state, m) !== null) return true;
+  if (state.connectionError !== null) return true;
   return !state.hasPendingShellSnapshot;
-}
-
-function workspaceConnectionStatusLabel(state: WorkspaceState, resolve: MessageResolver): string {
-  if (state.networkStatus === "offline") return resolve(msg("You are offline"));
-  if (state.hasReadyEnvironment && state.hasSyncingConnectedEnvironment) {
-    return state.hasLoadedShellSnapshot
-      ? resolve(msg("Syncing threads..."))
-      : resolve(msg("Loading threads..."));
-  }
-  if (state.connectingEnvironments.length === 1) {
-    return resolve(
-      msg("Reconnecting to {environment}", {
-        environment: state.connectingEnvironments[0]!.environmentLabel,
-      }),
-    );
-  }
-  if (state.connectingEnvironments.length > 1) {
-    return resolve(
-      msg(
-        "{count, plural, one {Reconnecting {count} environment} other {Reconnecting {count} environments}}",
-        { count: state.connectingEnvironments.length },
-      ),
-    );
-  }
-  const connectionError = runtimeConnectionErrorText(state, resolve);
-  if (connectionError !== null) return connectionError;
-  if (state.hasPendingShellSnapshot) {
-    return state.hasLoadedShellSnapshot
-      ? resolve(msg("Syncing threads..."))
-      : resolve(msg("Loading threads..."));
-  }
-  return resolve(msg("Not connected"));
 }
 
 export function workspaceConnectionStatusPresentation(
   state: WorkspaceState,
-  resolve: MessageResolver = m,
+  resolve = m,
 ): WorkspaceConnectionStatusPresentation | null {
-  if (!shouldShowWorkspaceConnectionStatus(state)) return null;
-  return {
-    label: workspaceConnectionStatusLabel(state, resolve),
-    connectionTrouble: hasConnectionTrouble(state),
-    showsProgress:
-      state.networkStatus !== "offline" &&
-      (state.hasReadyEnvironment || state.connectionError === null) &&
-      (state.connectingEnvironments.length > 0 || state.hasPendingShellSnapshot),
-  };
+  const presentation = Workspace.workspaceConnectionStatusPresentation(state, resolve);
+  if (presentation === null) return null;
+  return { ...presentation, connectionTrouble: hasConnectionTrouble(state) };
 }

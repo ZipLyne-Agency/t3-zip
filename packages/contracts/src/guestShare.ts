@@ -49,8 +49,30 @@ export const ThreadGuestShare = Schema.Struct({
   /** Set once, when the guest redeems the link. */
   guestName: Schema.NullOr(TrimmedNonEmptyString),
   messages: Schema.Array(ThreadGuestMessage),
+  /**
+   * Until this time the server sends the guest's messages without waiting for the owner. Set by
+   * the owner, never past `expiresAt`; absent or null means every message waits. Absent on older
+   * shares.
+   */
+  autoSendUntil: Schema.optional(Schema.NullOr(IsoDateTime)),
 });
 export type ThreadGuestShare = typeof ThreadGuestShare.Type;
+
+/** Auto-send windows the owner can pick after sending a guest message. */
+export const GUEST_AUTO_SEND_DURATIONS_MS = [
+  15 * 60 * 1000,
+  60 * 60 * 1000,
+  4 * 60 * 60 * 1000,
+] as const;
+
+/** Whether the guest's messages go out without the owner at `nowMs`. */
+export const guestAutoSendActive = (
+  share: ThreadGuestShare | null | undefined,
+  nowMs: number,
+): boolean =>
+  share?.autoSendUntil != null &&
+  nowMs < Date.parse(share.autoSendUntil) &&
+  nowMs < Date.parse(share.expiresAt);
 
 export const pendingGuestMessageCount = (share: ThreadGuestShare | null | undefined): number =>
   share?.messages.filter((message) => message.status === "pending").length ?? 0;

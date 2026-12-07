@@ -4,18 +4,22 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import {
+  AuthAccessWriteScope,
   AuthOrchestrationOperateScope,
   type ChatAttachment,
+  GUEST_AUTO_SEND_DURATIONS_MS,
   type GuestMessageId,
   type ScopedThreadRef,
   type ThreadGuestShare,
 } from "@t3tools/contracts";
-import { msg, T, useGT } from "gt-react";
-import { CheckIcon, CopyIcon, UserIcon } from "lucide-react";
+import { msg, T, useGT, plural, part } from "gt-react";
+import { CheckIcon, ChevronDownIcon, CopyIcon, UserIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useDeadlinePassed } from "~/hooks/useDeadline";
+import { useClientSettings } from "~/hooks/useSettings";
+import { formatShortTimestamp } from "~/timestampFormat";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useQuietThreadProjection } from "~/state/entities";
 import { serverEnvironment } from "~/state/server";
@@ -35,6 +39,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Input } from "../ui/input";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { useAssetUrls } from "~/assets/assetUrls";
 import { type ChatFileAttachment, isImageAttachment } from "../../types";
 import { buildExpandedImagePreview, type ExpandedImagePreview } from "./ExpandedImagePreview";
@@ -105,7 +110,7 @@ function GuestShareDialog({
     const error = squashAtomCommandFailure(result);
     setState({
       status: "failed",
-      message: error instanceof Error ? error.message : gt("Could not create a guest link."),
+      message: error instanceof Error ? error.message : gt`Could not create a guest link.`,
     });
   };
 
@@ -133,20 +138,20 @@ function GuestShareDialog({
             <div className="flex items-center gap-2">
               <Input
                 readOnly
-                aria-label={gt("Guest link")}
+                aria-label={gt`Guest link`}
                 value={state.url}
                 onFocus={(event) => event.currentTarget.select()}
               />
               <Button size="sm" variant="outline" onClick={() => copyToClipboard(state.url)}>
                 {isCopied ? <CheckIcon /> : <CopyIcon />}
-                {isCopied ? gt("Copied") : gt("Copy", { $context: "verb, copy the link" })}
+                {isCopied ? gt`Copied` : gt({ context: "verb, copy the link" })`Copy`}
               </Button>
             </div>
           ) : (
             <p className="text-muted-foreground text-sm">
               {activeShare !== null
-                ? gt("A new link ends the current one.")
-                : gt("The link works once and expires in 24 hours.")}
+                ? gt`A new link ends the current one.`
+                : gt`The link works once and expires in 24 hours.`}
             </p>
           )}
           {state.status === "failed" ? (
@@ -175,7 +180,7 @@ function GuestShareDialog({
                 onClick={() => void create()}
                 disabled={!canCreate || state.status === "creating"}
               >
-                {state.status === "creating" ? gt("Creating...") : gt("Create link")}
+                {state.status === "creating" ? gt`Creating...` : gt`Create link`}
               </Button>
             </>
           )}
@@ -191,16 +196,18 @@ export function GuestShareIndicator({ threadRef }: { readonly threadRef: ScopedT
   const closeGuestShare = useOrchestrationCommand(threadEnvironment.closeGuestShare, {
     label: "stop guest share",
   });
+  const canOperate = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);
   const [closing, setClosing] = useState(false);
   if (share === null) return null;
   return (
     <div className="flex shrink-0 items-center gap-1 text-muted-foreground text-xs">
       <UserIcon aria-hidden className="size-3.5" />
       <GuestShareStatus share={share} />
+      <GuestAutoSendStatus threadRef={threadRef} share={share} />
       <Button
         size="xs"
         variant="ghost-muted"
-        disabled={closing}
+        disabled={!canOperate || closing}
         onClick={async () => {
           setClosing(true);
           await closeGuestShare({
@@ -213,6 +220,50 @@ export function GuestShareIndicator({ threadRef }: { readonly threadRef: ScopedT
         <T>Stop sharing</T>
       </Button>
     </div>
+  );
+}
+
+/** While the guest's messages go out without the owner: until when, and the way to stop it. */
+function GuestAutoSendStatus({
+  threadRef,
+  share,
+}: {
+  readonly threadRef: ScopedThreadRef;
+  readonly share: ThreadGuestShare;
+}) {
+  const gt = useGT();
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
+  const setGuestAutoSend = useOrchestrationCommand(threadEnvironment.setGuestAutoSend, {
+    label: "stop guest auto-send",
+  });
+  const canOperate = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);
+  const [stopping, setStopping] = useState(false);
+  const untilMs = share.autoSendUntil == null ? null : Date.parse(share.autoSendUntil);
+  const ended = useDeadlinePassed(
+    untilMs === null ? null : Math.min(untilMs, Date.parse(share.expiresAt)),
+  );
+  if (share.autoSendUntil == null || ended) return null;
+  return (
+    <>
+      <span>
+        {gt`Auto-sending until ${{ time: formatShortTimestamp(share.autoSendUntil, timestampFormat) }}`}
+      </span>
+      <Button
+        size="xs"
+        variant="ghost-muted"
+        disabled={!canOperate || stopping}
+        onClick={async () => {
+          setStopping(true);
+          await setGuestAutoSend({
+            environmentId: threadRef.environmentId,
+            input: { threadId: threadRef.threadId, shareId: share.id, autoSendUntil: null },
+          });
+          setStopping(false);
+        }}
+      >
+        <T>Stop auto-send</T>
+      </Button>
+    </>
   );
 }
 
@@ -230,8 +281,8 @@ function GuestShareStatus({ share }: { readonly share: ThreadGuestShare }) {
   return (
     <span>
       {share.guestName !== null
-        ? gt("{guestName} is a guest", { guestName: share.guestName })
-        : gt("Guest link active")}
+        ? gt`${{ guestName: share.guestName }} is a guest`
+        : gt`Guest link active`}
     </span>
   );
 }
@@ -252,10 +303,17 @@ export function GuestPendingMessages({
   const gt = useGT();
   const share = useThreadGuestShare(threadRef);
   const canOperate = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);
+  // Auto-send widens what the link gives the guest, so it takes the scope creating one does.
+  const canAutoSend = useEnvironmentScope(threadRef.environmentId, AuthAccessWriteScope);
   const resolveGuestMessage = useOrchestrationCommand(threadEnvironment.resolveGuestMessage, {
     label: "resolve guest message",
   });
+  const setGuestAutoSend = useOrchestrationCommand(threadEnvironment.setGuestAutoSend, {
+    label: "start guest auto-send",
+  });
   const [busyIds, setBusyIds] = useState<ReadonlySet<GuestMessageId>>(new Set());
+  // Auto-send cannot start on an expired link, though its waiting messages can still be sent.
+  const linkExpired = useDeadlinePassed(share === null ? null : Date.parse(share.expiresAt));
   const pending = share?.messages.filter((message) => message.status === "pending") ?? [];
   // The files are the thread's attachments, which the owner's environment serves like any other.
   const images = pending.flatMap((message) => message.attachments ?? []).filter(isImageAttachment);
@@ -270,7 +328,7 @@ export function GuestPendingMessages({
     }),
   );
   if (share === null || pending.length === 0) return null;
-  const guestName = share.guestName ?? gt("Guest");
+  const guestName = share.guestName ?? gt`Guest`;
   const openImage = (attachment: ChatAttachment) => {
     const preview = buildExpandedImagePreview(
       images.map((image) => ({ ...image, previewUrl: imageUrlById.get(image.id) ?? "" })),
@@ -279,9 +337,13 @@ export function GuestPendingMessages({
     if (preview) onImageExpand(preview);
   };
 
-  const resolve = async (guestMessageId: GuestMessageId, decision: "send" | "dismiss") => {
+  /** Resolves the message and reports whether the host accepted it. */
+  const resolve = async (
+    guestMessageId: GuestMessageId,
+    decision: "send" | "dismiss",
+  ): Promise<boolean> => {
     setBusyIds((ids) => new Set(ids).add(guestMessageId));
-    await resolveGuestMessage({
+    const result = await resolveGuestMessage({
       environmentId: threadRef.environmentId,
       input: { threadId: threadRef.threadId, guestMessageId, decision },
     });
@@ -290,15 +352,40 @@ export function GuestPendingMessages({
       next.delete(guestMessageId);
       return next;
     });
+    return result._tag === "Success";
   };
+
+  /** Sends this message, then sends the guest's next ones without asking until the time. */
+  const sendAndAutoSend = async (guestMessageId: GuestMessageId, durationMs: number | null) => {
+    if (!(await resolve(guestMessageId, "send"))) return;
+    await setGuestAutoSend({
+      environmentId: threadRef.environmentId,
+      input: {
+        threadId: threadRef.threadId,
+        shareId: share.id,
+        autoSendUntil:
+          durationMs === null ? share.expiresAt : new Date(Date.now() + durationMs).toISOString(),
+      },
+    });
+  };
+  const autoSendChoices = [
+    ...GUEST_AUTO_SEND_DURATIONS_MS.map((durationMs) => ({
+      durationMs,
+      label: autoSendLabel(gt, durationMs),
+    })),
+    { durationMs: null, label: gt`Send, then auto-send until the link ends` },
+  ];
 
   return (
     <ol
       className="chat-content-lane flex flex-col gap-4 pb-4"
-      aria-label={gt(
-        "{count, plural, one {{count} guest message waiting} other {{count} guest messages waiting}}",
+      aria-label={gt`${plural(
         { count: pending.length },
-      )}
+        {
+          one: part`${{ count: pending.length }} guest message waiting`,
+          other: part`${{ count: pending.length }} guest messages waiting`,
+        },
+      )}`}
       aria-live="polite"
     >
       {pending.map((message) => {
@@ -330,7 +417,7 @@ export function GuestPendingMessages({
                   size="xs"
                   variant="ghost-muted"
                   disabled={busy}
-                  aria-label={gt("Dismiss message from {guestName}", { guestName })}
+                  aria-label={gt`Dismiss message from ${{ guestName }}`}
                   onClick={() => void resolve(message.id, "dismiss")}
                 >
                   <T>Dismiss</T>
@@ -338,11 +425,36 @@ export function GuestPendingMessages({
                 <Button
                   size="xs"
                   disabled={busy}
-                  aria-label={gt("Send message from {guestName}", { guestName })}
+                  aria-label={gt`Send message from ${{ guestName }}`}
                   onClick={() => void resolve(message.id, "send")}
                 >
                   <T>Send</T>
                 </Button>
+                {canAutoSend && !linkExpired ? (
+                  <Menu>
+                    <MenuTrigger
+                      disabled={busy}
+                      render={
+                        <Button
+                          size="icon-xs"
+                          aria-label={gt`Send and auto-send ${{ guestName }}'s next messages`}
+                        />
+                      }
+                    >
+                      <ChevronDownIcon />
+                    </MenuTrigger>
+                    <MenuPopup side="top" align="end" width="content">
+                      {autoSendChoices.map((choice) => (
+                        <MenuItem
+                          key={choice.durationMs ?? "link"}
+                          onClick={() => void sendAndAutoSend(message.id, choice.durationMs)}
+                        >
+                          {choice.label}
+                        </MenuItem>
+                      ))}
+                    </MenuPopup>
+                  </Menu>
+                ) : null}
               </div>
             ) : null}
           </li>
@@ -350,4 +462,11 @@ export function GuestPendingMessages({
       })}
     </ol>
   );
+}
+
+function autoSendLabel(gt: ReturnType<typeof useGT>, durationMs: number): string {
+  const minutes = Math.round(durationMs / 60_000);
+  return minutes < 60
+    ? gt`Send, then auto-send for ${{ minutes }} minutes`
+    : gt`${plural({ hours: minutes / 60 }, { one: part`Send, then auto-send for ${{ hours: minutes / 60 }} hour`, other: part`Send, then auto-send for ${{ hours: minutes / 60 }} hours` })}`;
 }

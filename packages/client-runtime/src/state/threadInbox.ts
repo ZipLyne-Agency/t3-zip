@@ -13,6 +13,7 @@ type WorkingThreadInput = Pick<
   | "interactionMode"
   | "latestRun"
   | "runtime"
+  | "remoteWorking"
 > &
   Partial<Pick<EnvironmentThreadShell, "mutedAt" | "mutedUntil">>;
 
@@ -29,6 +30,7 @@ export function isThreadWorking(thread: WorkingThreadInput, nowMs = wallClockNow
   if (isThreadMuted(thread, nowMs)) return false;
   if (thread.hasPendingApprovals || thread.hasPendingUserInput) return false;
   if (thread.pendingSubagentRequest != null) return false;
+  if (thread.remoteWorking) return true;
   if (!threadRuntimeIsActive(thread.runtime) && thread.runtime?.status !== "idle") return false;
   const run = thread.latestRun;
   const runSettled =
@@ -165,7 +167,12 @@ export function createInboxReturnTracker() {
   const keyOf = (thread: ThreadKeyInput) => `${thread.environmentId}:${thread.id}`;
   const states = new Map<
     string,
-    { working: boolean; deadline: number | null; placement: string | null }
+    {
+      working: boolean;
+      deadline: number | null;
+      placement: string | null;
+      endedAt: number | null;
+    }
   >();
   const returns = new Map<string, number>();
   const listeners = new Set<() => void>();
@@ -262,7 +269,9 @@ export function createInboxReturnTracker() {
           effectiveSnoozed(thread, { now: observedAt });
         // Only shelf placement is held: execution state and attention requests stay authoritative.
         const endedAt = toSortableTimestamp(thread.latestRun?.completedAt ?? undefined);
-        const endedLongAgo = endedAt !== null && endedAt <= at - STALE_EXIT_MS;
+        // A run end already seen while the thread kept working (background subagents) is not stale.
+        const endedLongAgo =
+          endedAt !== null && endedAt <= at - STALE_EXIT_MS && previous?.endedAt !== endedAt;
         const deadline =
           !actual && previous?.working && !actionable && !moved && !excluded && !endedLongAgo
             ? (previous.deadline ?? at + WORKING_EXIT_GRACE_MS)
@@ -270,7 +279,7 @@ export function createInboxReturnTracker() {
         const working = actual || (deadline !== null && deadline > at);
         // Leaving the shelf because of a mute is not a return, so it does not move the thread up.
         if (previous?.working && !working && !muted) returns.set(key, at);
-        states.set(key, { working, deadline: working ? deadline : null, placement });
+        states.set(key, { working, deadline: working ? deadline : null, placement, endedAt });
       }
       for (const key of states.keys()) {
         if (!present.has(key)) {

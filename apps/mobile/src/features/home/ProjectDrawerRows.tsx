@@ -1,4 +1,4 @@
-import { useGT, useMessages } from "gt-react-native";
+import { n, part, plural, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Platform, View } from "react-native";
 
@@ -31,10 +31,10 @@ const MENU_PLATFORM = Platform.OS === "android" ? "android" : "ios";
 type Translate = ReturnType<typeof useGT>;
 
 export function rowAccessibilityName(gt: Translate, row: ProjectSwitcherRow) {
-  return gt("{name}, {count, plural, =0 {none need you} one {# needs you} other {# need you}}", {
-    name: row.title,
-    count: row.waitingCount,
-  });
+  return gt`${{ name: row.title }}, ${plural(
+    { count: row.waitingCount },
+    { "=0": "none need you", one: part`${n} needs you`, other: part`${n} need you` },
+  )}`;
 }
 
 /** A row of the drawer: No Project, All Projects, or a project, with how many need the user. */
@@ -85,7 +85,7 @@ export function DrawerRow(props: {
             {row.title}
           </AppText>
           {props.favorite ? (
-            <View accessibilityLabel={gt("Favorite")} accessible>
+            <View accessibilityLabel={gt`Favorite`} accessible>
               <SymbolView name="star.fill" size={11} tintColorClassName="accent-foreground-muted" />
             </View>
           ) : null}
@@ -214,9 +214,9 @@ export function DrawerProjectRow(props: {
         return;
       case "rename":
         Dialog.prompt({
-          title: gt("Rename Project"),
+          title: gt`Rename Project`,
           initialValue: row.title,
-          confirmText: gt("Rename", { $context: "verb, confirms renaming a project" }),
+          confirmText: gt({ context: "verb, confirms renaming a project" })`Rename`,
           onConfirm: (title) => drawer.renameProject(row, title),
         });
         return;
@@ -230,7 +230,7 @@ export function DrawerProjectRow(props: {
         drawer.apply({ kind: "set-folder", projectKey, folderId: action.folderId });
         return;
       case "new-folder":
-        promptFolderName(gt("New Folder"), "", gt("Create"), (name) =>
+        promptFolderName(gt`New Folder`, "", gt`Create`, (name) =>
           drawer.newFolder(projectKey, name),
         );
         return;
@@ -250,8 +250,8 @@ export function DrawerProjectRow(props: {
         if (selection._tag === "selected") snooze(selection.preset.snoozedUntil);
         else if (selection._tag === "expired") {
           Dialog.alert(
-            gt("Could not snooze project"),
-            gt("That snooze time has passed. Choose another time."),
+            gt`Could not snooze project`,
+            gt`That snooze time has passed. Choose another time.`,
           );
         }
         return;
@@ -317,7 +317,7 @@ export function DrawerFolderRow(props: {
     if (action === null) return;
     switch (action.kind) {
       case "rename":
-        promptFolderName(gt("Rename Folder"), item.name, gt("Rename"), (name) =>
+        promptFolderName(gt`Rename Folder`, item.name, gt`Rename`, (name) =>
           drawer.apply({ kind: "rename-folder", folderId: item.folderId, name }),
         );
         return;
@@ -333,10 +333,10 @@ export function DrawerFolderRow(props: {
     <RowPressable
       accessibilityRole="button"
       accessibilityState={{ expanded }}
-      accessibilityLabel={gt(
-        "{name}, folder, {count, plural, one {# project} other {# projects}}",
-        { name: item.name, count: item.projectCount },
-      )}
+      accessibilityLabel={gt`${{ name: item.name }}, folder, ${plural(
+        { count: item.projectCount },
+        { one: part`${n} project`, other: part`${n} projects` },
+      )}`}
       onPress={() => drawer.toggleFolder(item.folderId)}
       className="min-h-11 flex-row items-center gap-2 rounded-xl px-3"
     >

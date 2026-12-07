@@ -1,11 +1,10 @@
 /**
- * Applies `migrations/postgres` to the external Postgres named by RELAY_EXTERNAL_DATABASE_URL
- * (see `src/db.ts`). It uses the same Alchemy migration runner and `relay_migrations` table as
- * the PlanetScale path, so either database can later take over the other's history.
- *
- *   RELAY_EXTERNAL_DATABASE_URL=postgresql://... node scripts/migrate-external-database.ts
+ * Applies `migrations/postgres` to RELAY_MIGRATION_DATABASE_URL, else RELAY_EXTERNAL_DATABASE_URL,
+ * with the same `relay_migrations` history as the PlanetScale path. Through a local tunnel,
+ * RELAY_DATABASE_TLS_HOSTNAME names the real server so its certificate is still verified.
  */
 import * as NodeModule from "node:module";
+import * as NodeTls from "node:tls";
 import * as NodeURL from "node:url";
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
@@ -14,6 +13,7 @@ import * as Config from "effect/Config";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
@@ -74,7 +74,18 @@ const withoutSslParams = (url: string) => {
 
 const main = Effect.gen(function* () {
   const path = yield* Path.Path;
-  const url = yield* Config.Redacted("RELAY_EXTERNAL_DATABASE_URL");
+  const url = yield* Config.Redacted("RELAY_MIGRATION_DATABASE_URL").pipe(
+    Config.orElse(() => Config.Redacted("RELAY_EXTERNAL_DATABASE_URL")),
+  );
+  const tlsHostname = yield* Config.String("RELAY_DATABASE_TLS_HOSTNAME").pipe(Config.option);
+  const ssl = Option.match(tlsHostname, {
+    onNone: () => ({ rejectUnauthorized: true }),
+    onSome: (hostname) => ({
+      rejectUnauthorized: true,
+      checkServerIdentity: (_host: string, certificate: NodeTls.PeerCertificate) =>
+        NodeTls.checkServerIdentity(hostname, certificate),
+    }),
+  });
   const dir = path.join(
     yield* path.fromFileUrl(new URL("..", import.meta.url)),
     "migrations",
@@ -89,7 +100,7 @@ const main = Effect.gen(function* () {
         migrations.withPgExecutor(
           {
             connectionString: withoutSslParams(Redacted.value(url)),
-            ssl: { rejectUnauthorized: true },
+            ssl,
           },
           apply,
         ),

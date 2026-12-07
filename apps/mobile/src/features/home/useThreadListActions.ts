@@ -23,6 +23,7 @@ import { readEnvironmentScope, readEnvironmentScopeDenied } from "../../state/se
 import { clearComposerDraft } from "../../state/use-composer-drafts";
 import {
   environmentThreadShells,
+  showLatestThreadRows,
   steadyNavigationThreadShellsAtom,
   steadyShellsHoldingAtom,
   threadEnvironment,
@@ -109,9 +110,9 @@ function checkThreadOperationPermission(
 }
 
 /**
- * The live row of a thread that a list passes to an action. A list holds its rows while an
- * environment synchronizes (`steadyNavigationThreadShellsAtom`), so its row can be older than
- * the client's data: an undo plan or a guard read from it would use replaced state.
+ * The live row of a thread that a list passes to an action. A list can hold its rows back
+ * from the server (`steadyNavigationThreadShellsAtom`), so its row can be older than the
+ * client's data: an undo plan or a guard read from it would use replaced state.
  */
 function liveThread(thread: EnvironmentThreadShell): EnvironmentThreadShell {
   return (
@@ -161,6 +162,13 @@ function useThreadActionExecutor(
               "This environment's server does not support settling yet. Update the server to use Settle.",
             ),
           ),
+        );
+        return false;
+      }
+      if ((action === "settle" || action === "archive") && thread.lockedAt != null) {
+        Dialog.alert(
+          actionFailureTitle(action),
+          m(msg("This thread is locked. Unlock it first, then try again.")),
         );
         return false;
       }
@@ -231,14 +239,12 @@ function confirmThreadDeletion(
   if (!checkThreadOperationPermission(thread, actionFailureTitle("delete"))) return;
   const title = m(msg("Delete thread?"));
   const message = m(
-    msg("“{title}” will be permanently deleted, including its terminal history.", {
-      title: thread.title,
-    }),
+    msg`“${{ title: thread.title }}” will be permanently deleted, including its terminal history.`,
   );
   Dialog.confirm({
     title,
     message,
-    confirmText: m(msg("Delete", { $context: "verb, confirms deleting a thread" })),
+    confirmText: m(msg({ context: "verb, confirms deleting a thread" })`Delete`),
     destructive: true,
     onConfirm: () => {
       void executeAction("delete", thread);
@@ -265,9 +271,12 @@ export function useThreadListActions(): {
     muted: boolean,
     mutedUntil?: string,
   ) => Promise<boolean>;
+  readonly setThreadLater: (thread: EnvironmentThreadShell, later: boolean) => Promise<boolean>;
+  readonly setThreadLocked: (thread: EnvironmentThreadShell, locked: boolean) => Promise<boolean>;
   readonly moveThread: (
     thread: EnvironmentThreadShell,
     direction: ThreadMoveDestination,
+    options?: { readonly skipActiveReorder?: boolean },
   ) => Promise<boolean>;
   readonly renameThread: (thread: EnvironmentThreadShell) => void;
   readonly regenerateThreadTitle: (thread: EnvironmentThreadShell) => Promise<boolean>;
@@ -281,6 +290,8 @@ export function useThreadListActions(): {
     reportFailure: false,
   });
   const setMutedMutation = useAtomCommand(threadEnvironment.setMuted, { reportFailure: false });
+  const setLaterMutation = useAtomCommand(threadEnvironment.setLater, { reportFailure: false });
+  const setLockedMutation = useAtomCommand(threadEnvironment.setLocked, { reportFailure: false });
   const updateThreadMetadata = useAtomCommand(threadEnvironment.updateMetadata, {
     reportFailure: false,
   });
@@ -519,7 +530,7 @@ export function useThreadListActions(): {
     onSucceeded?: (value: unknown) => void,
   ) =>
     (await executeAction("unsettle", thread, undefined, restoreUnsettledAt, onSucceeded)) === true;
-  const pinThread = async (thread: EnvironmentThreadShell, restoreOrderKey?: string) => {
+  const pinThread = async (thread: EnvironmentThreadShell, restoreOrderKey?: string | null) => {
     if (!checkThreadOperationPermission(thread, m(msg("Could not pin thread")))) return false;
     if (!environmentConfigLoaded(thread.environmentId)) {
       Dialog.alert(
@@ -539,7 +550,10 @@ export function useThreadListActions(): {
       if (shell.pinnedAt == null || shell.pinOrderKey == null) continue;
       if (firstKey === null || shell.pinOrderKey < firstKey) firstKey = shell.pinOrderKey;
     }
-    const orderKey = restoreOrderKey ?? pinOrderKeyBetween(null, firstKey) ?? undefined;
+    const orderKey =
+      restoreOrderKey === undefined
+        ? (pinOrderKeyBetween(null, firstKey) ?? undefined)
+        : (restoreOrderKey ?? undefined);
     ThreadUndo.invalidate("pin", scopedThreadKey(thread.environmentId, thread.id));
     // Pinning clears snooze, so older Settled or Snoozed undos would fight this pin.
     ThreadUndo.invalidate("settle", scopedThreadKey(thread.environmentId, thread.id));
@@ -660,6 +674,38 @@ export function useThreadListActions(): {
     }
     return true;
   };
+  const setThreadLater = async (thread: EnvironmentThreadShell, later: boolean) => {
+    const title = later
+      ? m(msg("Could not set thread aside"))
+      : m(msg("Could not bring thread back"));
+    if (!checkThreadOperationPermission(thread, title)) return false;
+    selectionHaptic();
+    const result = await setLaterMutation({
+      environmentId: thread.environmentId,
+      input: { threadId: thread.id, later },
+    });
+    if (result._tag === "Failure") {
+      const error = Cause.squash(result.cause);
+      Dialog.alert(title, error instanceof Error ? error.message : m(msg("Try again.")));
+      return false;
+    }
+    return true;
+  };
+  const setThreadLocked = async (thread: EnvironmentThreadShell, locked: boolean) => {
+    const title = locked ? m(msg("Could not lock thread")) : m(msg("Could not unlock thread"));
+    if (!checkThreadOperationPermission(thread, title)) return false;
+    selectionHaptic();
+    const result = await setLockedMutation({
+      environmentId: thread.environmentId,
+      input: { threadId: thread.id, locked },
+    });
+    if (result._tag === "Failure") {
+      const error = Cause.squash(result.cause);
+      Dialog.alert(title, error instanceof Error ? error.message : m(msg("Try again.")));
+      return false;
+    }
+    return true;
+  };
   const regenerateThreadTitle = async (thread: EnvironmentThreadShell) => {
     if (!checkThreadOperationPermission(thread, m(msg("Could not regenerate title")))) return false;
     const key = scopedThreadKey(thread.environmentId, thread.id);
@@ -734,7 +780,7 @@ export function useThreadListActions(): {
     Dialog.prompt({
       title: m(msg("Rename thread")),
       initialValue: thread.title,
-      confirmText: m(msg("Rename", { $context: "verb, confirms renaming a thread" })),
+      confirmText: m(msg({ context: "verb, confirms renaming a thread" })`Rename`),
       onConfirm: commit,
     });
   };
@@ -746,11 +792,16 @@ export function useThreadListActions(): {
   const reorderActiveMutation = useAtomCommand(threadEnvironment.reorderActive, {
     reportFailure: false,
   });
-  const moveThread = async (thread: EnvironmentThreadShell, direction: ThreadMoveDestination) => {
+  const moveThread = async (
+    thread: EnvironmentThreadShell,
+    direction: ThreadMoveDestination,
+    options?: { readonly skipActiveReorder?: boolean },
+  ) => {
     if (!checkThreadOperationPermission(thread, m(msg("Could not move thread")))) return false;
     if (getPendingThreadOrder() !== null || appAtomRegistry.get(threadDropBusyAtom)) return false;
-    // The rows on screen can be older than the server's while they wait to show. A move
-    // planned from them could act on a pin or an order key that the server has replaced.
+    // Held rows could carry a pin or an order key that the server has replaced, so a move
+    // first shows the latest rows. A replay still holds rows until it is live; then it waits.
+    if (appAtomRegistry.get(steadyShellsHoldingAtom)) showLatestThreadRows();
     if (appAtomRegistry.get(steadyShellsHoldingAtom)) return false;
     const shells = appAtomRegistry.get(steadyNavigationThreadShellsAtom);
     const current = shells.find(
@@ -777,6 +828,18 @@ export function useThreadListActions(): {
       const settled = await settleThread(thread, { automationsConfirmed: true });
       appAtomRegistry.set(threadDropBusyAtom, false);
       return settled;
+    }
+    if (section === "active" && options?.skipActiveReorder === true) {
+      if (!environmentConfigLoaded(thread.environmentId)) return false;
+      const lifecycle = threadDropLifecycle(thread, "active", new Date().toISOString());
+      if (!lifecycle.unpin && !lifecycle.unsettle && !lifecycle.unsnooze) return false;
+      appAtomRegistry.set(threadDropBusyAtom, true);
+      const moved =
+        (!lifecycle.unpin || (await unpinThread(thread))) &&
+        (!lifecycle.unsettle || (await unsettleThread(thread))) &&
+        (!lifecycle.unsnooze || (await unsnoozeThread(thread)));
+      appAtomRegistry.set(threadDropBusyAtom, false);
+      return moved;
     }
     const configs = appAtomRegistry.get(environmentServerConfigsAtom);
     const connectedEnvironmentIds = new Set(appAtomRegistry.get(connectedEnvironmentIdsAtom));
@@ -931,6 +994,12 @@ export function useThreadListActions(): {
     setThreadMuted: useStableCallback(
       (thread: EnvironmentThreadShell, muted: boolean, mutedUntil?: string) =>
         setThreadMuted(liveThread(thread), muted, mutedUntil),
+    ),
+    setThreadLater: useStableCallback((thread: EnvironmentThreadShell, later: boolean) =>
+      setThreadLater(liveThread(thread), later),
+    ),
+    setThreadLocked: useStableCallback((thread: EnvironmentThreadShell, locked: boolean) =>
+      setThreadLocked(liveThread(thread), locked),
     ),
     moveThread: useStableCallback(moveThread),
     renameThread: useStableCallback((thread: EnvironmentThreadShell) =>

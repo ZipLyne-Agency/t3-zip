@@ -108,7 +108,7 @@ export function WorkspaceConnectionTroubleIcon(props: { readonly onPress: () => 
   return (
     <StatusFadeIn animate={status.fadeIn}>
       <Pressable
-        accessibilityHint={gt("Opens environment settings")}
+        accessibilityHint={gt`Opens environment settings`}
         accessibilityLabel={status.label}
         accessibilityRole="button"
         onPress={props.onPress}
@@ -158,7 +158,7 @@ export function WorkspaceConnectionTitle(props: {
   return (
     <StatusFadeIn animate={status.fadeIn} grow={props.grow} maxWidth={props.maxWidth}>
       <Pressable
-        accessibilityHint={gt("Opens environment settings")}
+        accessibilityHint={gt`Opens environment settings`}
         accessibilityLabel={status.label}
         accessibilityRole="button"
         disabled={props.onPress === undefined}

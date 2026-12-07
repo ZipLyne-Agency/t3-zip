@@ -4,13 +4,15 @@ import {
   threadStatusFilters,
   type ThreadStatusFilter,
 } from "@t3tools/client-runtime/state/thread-status-filter";
-import { msg, useGT, useMessages } from "gt-react";
+import { msg, useGT, useMessages, plural, part, type Msg } from "gt-react";
 import { useShallow } from "zustand/react/shallow";
+import * as Schema from "effect/Schema";
 import {
   BellOffIcon,
-  CheckCheckIcon,
-  CheckIcon,
+  BookmarkIcon,
+  ChevronDownIcon,
   LayoutGridIcon,
+  LockIcon,
   PanelLeftCloseIcon,
   PinIcon,
   SquarePenIcon,
@@ -21,7 +23,7 @@ import { Fragment, useState, type MouseEvent as ReactMouseEvent, type ReactNode 
 import { openCommandPalette } from "../../commandPaletteBus";
 import { threadHasUnsentDraft, useComposerDraftStore } from "../../composerDraftStore";
 import { isElectron } from "../../env";
-import { m } from "../../i18n/messages";
+import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { useScratchProject } from "../../hooks/useScratchProject";
 import { shortcutLabelForCommand } from "../../keybindings";
@@ -33,10 +35,10 @@ import { ProjectFavicon } from "../ProjectFavicon";
 import { draftPenClassName, TopStatusIcon } from "../sidebar/SidebarThreadRow";
 import { TabActionMenu, TabRenameInput, type MenuRequest } from "../tabs/ThreadTabStrip";
 import { muteCopy } from "../tabs/threadMute.logic";
-import { groupMemberKeys } from "../tabs/threadTabs.logic";
-import { reportThreadActionFailure, useThreadMuteActions } from "../tabs/useThreadMuteActions";
-import { useThreadActions } from "../../hooks/useThreadActions";
+import { groupMemberKeys, orderGroupsByRail } from "../tabs/threadTabs.logic";
+import { useThreadMuteActions } from "../tabs/useThreadMuteActions";
 import {
+  buildLaterThreadTabEntries,
   buildThreadTabEntries,
   useDraftTabs,
   useOpenTab,
@@ -69,13 +71,16 @@ import {
   nextThreadAfterRemoval,
   resolveColumnDraftedKeys,
   resolveThreadColumnFilter,
+  shownWorkingDoneSections,
   THREAD_COLUMN_WIDTH,
   threadColumnAge,
   type ThreadColumnItem,
   type OpenThreadDraftLatch,
   type ThreadColumnSection,
 } from "./threadColumn.logic";
+import { RowHoverActions } from "./RowHoverActions";
 import { useClearFromDone } from "./useClearFromDone";
+import { useSettleFromList } from "./useSettleFromList";
 import { useSnoozedProjectKeys } from "./useProjectSnooze";
 import { useThreadColumnScope, useThreadColumnShown } from "./useThreadColumn";
 import "./projectRailDepth.css";
@@ -93,9 +98,11 @@ type ColumnEntry = ThreadColumnItem & {
 const DRAFT_PROJECT_KEY = "draft";
 
 /** The combined tab's half headings. */
-const HALF_HEADING: Record<"working" | "done", string> = {
-  working: msg("Working", { $context: "heading of the running threads in the combined tab" }),
-  done: msg("Done", { $context: "heading of the finished threads in the combined tab" }),
+const WORKING_COLLAPSED_STORAGE_KEY = "t3zip:rail:working-collapsed:v1";
+
+const HALF_HEADING: Record<"working" | "done", string | Msg> = {
+  working: msg({ context: "heading of the running threads in the combined tab" })`Working`,
+  done: msg({ context: "heading of the finished threads in the combined tab" })`Done`,
 };
 
 function parseMs(value: string | null | undefined): number {
@@ -170,7 +177,7 @@ export function firstColumnThread(
 }
 
 function groupName(group: SidebarProjectSnapshot, gt: ReturnType<typeof useGT>): string {
-  return group.isScratch ? gt("No Project") : group.displayName;
+  return group.isScratch ? gt`No Project` : group.displayName;
 }
 
 /** A project's heading inside a section when the column lists every project. */
@@ -179,7 +186,7 @@ function ProjectSubheader(props: {
   readonly count: number;
 }) {
   const gt = useGT();
-  const name = props.group === null ? gt("Unknown Project") : groupName(props.group, gt);
+  const name = props.group === null ? gt`Unknown Project` : groupName(props.group, gt);
   return (
     <h4 className="flex items-center gap-1.5 px-2 pt-1.5 pb-0.5 text-2xs font-medium text-sidebar-muted-foreground">
       {props.group === null ? null : props.group.isScratch ? (
@@ -241,14 +248,6 @@ function HeaderButton(props: {
   );
 }
 
-/** The row's one hover action, over its time: Settle, or Clear under Done. */
-/** The hover actions sit over the end of the title, so `row-action-opaque` keeps them solid. */
-const HOVER_ACTION_CLASS_NAME =
-  "row-action-opaque absolute top-1.5 right-1.5 inline-flex h-5 cursor-pointer items-center gap-1 rounded-md px-1.5 text-xs text-sidebar-muted-foreground opacity-0 outline-none transition-opacity duration-100 hover:text-sidebar-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset group-hover/column-row:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100";
-/** Clear from Done is green, like the Done chip and the phone app, so it never reads as Settle. */
-const CLEAR_ACTION_CLASS_NAME =
-  "row-action-opaque absolute top-1.5 right-1.5 inline-flex h-5 cursor-pointer items-center gap-1 rounded-md px-1.5 text-xs text-success-foreground opacity-0 outline-none transition-opacity duration-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset group-hover/column-row:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100";
-
 function ColumnRow(props: {
   readonly entry: ColumnEntry;
   readonly active: boolean;
@@ -260,7 +259,7 @@ function ColumnRow(props: {
   readonly onOpen: () => void;
   /** Settles the thread; undone with mod+z or the sidebar's Undo. Null for drafts. */
   readonly onSettle: (() => void) | null;
-  /** Clears the thread from Done, which then offers this in place of Settle. */
+  /** Clears the thread from Done; Done rows offer it beside Settle. */
   readonly onClear: (() => void) | null;
   readonly onContextMenu: (event: ReactMouseEvent) => void;
   readonly onRenameDone: () => void;
@@ -271,18 +270,19 @@ function ColumnRow(props: {
   const tab = entry.tab;
   const projectName = props.showProject && entry.group !== null ? groupName(entry.group, gt) : null;
   const icon = tab.kind === "thread" ? tab.icon : null;
+  const locked = tab.kind === "thread" && tab.thread.lockedAt != null;
   const shortAge = railQueueAge(entry.sinceMs, props.nowMs);
   const age = threadColumnAge(shortAge, resolve);
   const status =
     tab.kind === "draft"
-      ? gt("Draft", { $context: "unsent thread" })
+      ? gt({ context: "unsent thread" })`Draft`
       : icon
-        ? gt("{label} {age}", { label: icon.label, age: age.toLowerCase() })
+        ? gt`${{ label: icon.label }} ${{ age: age.toLowerCase() }}`
         : age;
   // Working already says the thread is busy; otherwise name what is still running.
   const running =
     tab.kind === "thread" && entry.status !== "working" ? backgroundRunningCount(tab.thread) : 0;
-  const runningLabel = running > 0 ? gt("{count} running in background", { count: running }) : null;
+  const runningLabel = running > 0 ? gt`${{ count: running }} running in background` : null;
   const leading = (
     <span className="flex h-5 w-4 shrink-0 items-center justify-center">
       {tab.kind === "draft" ? (
@@ -312,7 +312,7 @@ function ColumnRow(props: {
   if (tab.kind === "draft") {
     detailParts.push({
       key: "draft",
-      node: <span className="shrink-0">{gt("Draft", { $context: "unsent thread" })}</span>,
+      node: <span className="shrink-0">{gt({ context: "unsent thread" })`Draft`}</span>,
     });
   } else if (icon) {
     detailParts.push({ key: "status", node: <span className="shrink-0">{icon.label}</span> });
@@ -323,7 +323,7 @@ function ColumnRow(props: {
       node: (
         <span className="flex shrink-0 items-center gap-1 text-info-foreground">
           <SquareTerminalIcon aria-hidden className="size-3" />
-          {gt("{count} running", { count: running })}
+          {gt`${{ count: running }} running`}
         </span>
       ),
     });
@@ -339,8 +339,9 @@ function ColumnRow(props: {
     status,
     runningLabel,
     projectName,
-    entry.draftPen ? gt("Unsent draft") : null,
-    entry.pinned ? gt("Pinned") : null,
+    entry.draftPen ? gt`Unsent draft` : null,
+    entry.pinned ? gt`Pinned` : null,
+    locked ? gt`Locked` : null,
     props.muteLabel,
   ]
     .filter((part) => part !== null)
@@ -377,7 +378,7 @@ function ColumnRow(props: {
             <span
               className={cn(
                 "flex h-5 shrink-0 items-center gap-1.5 text-xs text-sidebar-muted-foreground",
-                // The Settle button takes this spot on hover.
+                // The Settle and Clear buttons take this spot on hover.
                 (props.onSettle !== null || props.onClear !== null) &&
                   "group-hover/column-row:invisible group-focus-within/column-row:invisible",
               )}
@@ -385,20 +386,21 @@ function ColumnRow(props: {
               {entry.draftPen ? (
                 <SquarePenIcon
                   role="img"
-                  aria-label={gt("Unsent draft")}
+                  aria-label={gt`Unsent draft`}
                   className={draftPenClassName}
                 />
               ) : null}
               {entry.pinned ? (
-                <PinIcon role="img" aria-label={gt("Pinned")} className="size-3" />
+                <PinIcon role="img" aria-label={gt`Pinned`} className="size-3" />
               ) : null}
+              {locked ? <LockIcon role="img" aria-label={gt`Locked`} className="size-3" /> : null}
               {props.muteLabel !== null ? (
                 <BellOffIcon role="img" aria-label={props.muteLabel} className="size-3" />
               ) : null}
               {tab.kind === "thread" ? (
                 <span className="tabular-nums">
                   {shortAge === "now"
-                    ? gt("Now", { $context: "age of a thread that just finished" })
+                    ? gt({ context: "age of a thread that just finished" })`Now`
                     : shortAge}
                 </span>
               ) : null}
@@ -417,44 +419,13 @@ function ColumnRow(props: {
           ) : null}
         </span>
       </button>
-      {props.onClear !== null ? (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <button
-                type="button"
-                aria-label={gt("Clear {title}", { title: tab.title })}
-                onClick={props.onClear}
-                data-tone="success"
-                data-row-active={active ? "" : undefined}
-                className={CLEAR_ACTION_CLASS_NAME}
-              />
-            }
-          >
-            <CheckCheckIcon aria-hidden className="size-3" />
-            {gt("Clear", { $context: "button that clears a thread from Done" })}
-          </TooltipTrigger>
-          <TooltipPopup side="top">{gt("Clear from Done")}</TooltipPopup>
-        </Tooltip>
-      ) : props.onSettle !== null ? (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <button
-                type="button"
-                aria-label={gt("Settle {title}", { title: tab.title })}
-                onClick={props.onSettle}
-                data-row-active={active ? "" : undefined}
-                className={HOVER_ACTION_CLASS_NAME}
-              />
-            }
-          >
-            <CheckIcon aria-hidden className="size-3" />
-            {gt("Settle", { $context: "button that settles a thread" })}
-          </TooltipTrigger>
-          <TooltipPopup side="top">{gt("Settle Thread")}</TooltipPopup>
-        </Tooltip>
-      ) : null}
+      <RowHoverActions
+        title={tab.title}
+        active={active}
+        revealClassName="group-hover/column-row:opacity-100 group-focus-within/column-row:opacity-100"
+        onClear={props.onClear}
+        onSettle={props.onSettle}
+      />
     </li>
   );
 }
@@ -484,14 +455,23 @@ function ThreadColumnPanel() {
   }>({ scope: column.scope, filter: "all" });
   const setFilter = (next: ThreadStatusFilter) => setPicked({ scope: column.scope, filter: next });
   const setThreadColumnOpen = useProjectRailStore((store) => store.setThreadColumnOpen);
+  const railLayout = useProjectRailStore((store) => store.layout);
+  const noProjectPosition = useProjectRailStore((store) => store.noProjectPosition);
   const handleNewThread = useNewThreadHandler();
   const { scratchEnvironmentId, startScratchThread } = useScratchProject();
   const { formatTime } = useThreadMuteActions();
-  const { settleThread, confirmSettle } = useThreadActions();
+  const settleFromList = useSettleFromList();
   const [menuRequest, setMenuRequest] = useState<MenuRequest | null>(null);
   const [renamingKey, setRenamingKey] = useState<string | null>(null);
   // T3 Zip: the scope's muted threads sit in a bar at the bottom, closed until you open it.
   const [mutedOpen, setMutedOpen] = useState(false);
+  const [laterOpen, setLaterOpen] = useState(false);
+  // Remembered, so a Working half put away stays put away.
+  const [workingCollapsed, setWorkingCollapsed] = useLocalStorage(
+    WORKING_COLLAPSED_STORAGE_KEY,
+    false,
+    Schema.Boolean,
+  );
   const clearedAtById = useUiStateStore((state) => state.threadDoneClearedAtById);
   const doneReviewSince = useUiStateStore((state) => state.doneReviewSince);
   const clearFromDone = useClearFromDone();
@@ -516,6 +496,10 @@ function ThreadColumnPanel() {
   // Every scope, All Projects and No Project too, combines Working and Done into one tab.
   const filter = resolveThreadColumnFilter({ picked, scope: column.scope });
   const filterTabs = threadStatusFilters(true).filter((value) => !allScope || value !== "all");
+  // Every project's threads list under it in the rail's project order, so projects stay put.
+  const projectOrder = orderGroupsByRail(column.groups, railLayout, noProjectPosition).map(
+    (member) => member.projectKey,
+  );
   const groupByMember = new Map<string, SidebarProjectSnapshot>();
   for (const member of column.groups) {
     for (const key of groupMemberKeys(member)) groupByMember.set(key, member);
@@ -551,6 +535,25 @@ function ThreadColumnPanel() {
       })),
     source.nowMs,
   ).map((thread) => thread.entry);
+  // T3 Zip: threads set aside to finish later list only in the Later bar at the bottom.
+  const laterEntries = buildLaterThreadTabEntries(source, allScope ? null : memberKeys, resolve)
+    .filter(
+      (tab) =>
+        !(
+          allScope &&
+          snoozedProjectKeys.has(
+            groupByMember.get(`${tab.thread.environmentId}:${tab.thread.projectId}`)?.projectKey ??
+              "",
+          )
+        ),
+    )
+    .map((tab) =>
+      threadEntry(
+        tab,
+        groupByMember.get(`${tab.thread.environmentId}:${tab.thread.projectId}`) ?? null,
+        false,
+      ),
+    );
   const drafts = useDraftTabs(memberKeys, column.routeDraftId);
   const unsentKeys = new Set(
     useComposerDraftStore(
@@ -597,8 +600,9 @@ function ThreadColumnPanel() {
   let sections: ThreadColumnSection<ColumnEntry>[];
   if (filter === "workingDone") {
     halves = buildWorkingDoneHalves(entries, source.nowMs);
-    // Top to bottom as it shows, so Settle and Clear move on to the right thread.
-    sections = [...halves.done, ...halves.working];
+    // Top to bottom as it shows, so Settle and Clear move on to the right thread and never into
+    // a folded Working half. The halves render from `halves`, and the counts from `entries`.
+    sections = shownWorkingDoneSections(halves, workingCollapsed);
   } else {
     sections = buildThreadColumnSections(entries, filter, source.nowMs);
   }
@@ -617,7 +621,11 @@ function ThreadColumnPanel() {
       }
       renaming={renamingKey === entry.key}
       onOpen={() => open(entry)}
-      onSettle={entry.tab.kind === "thread" ? () => void settle(entry) : null}
+      onSettle={
+        entry.tab.kind === "thread" && entry.tab.thread.lockedAt == null
+          ? () => void settle(entry)
+          : null
+      }
       onClear={
         (filter === "done" || filter === "workingDone") && entry.doneSection !== null
           ? () => clear([entry])
@@ -629,14 +637,12 @@ function ThreadColumnPanel() {
   );
   const openCount = threadTabs.length;
 
-  const title = group === null ? gt("All Projects") : groupName(group, gt);
+  const title = group === null ? gt`All Projects` : groupName(group, gt);
   const summary = [
     counts.waiting > 0
-      ? gt("{count, plural, one {{count} needs you} other {{count} need you}}", {
-          count: counts.waiting,
-        })
+      ? gt`${plural({ count: counts.waiting }, { one: part`${{ count: counts.waiting }} needs you`, other: part`${{ count: counts.waiting }} need you` })}`
       : null,
-    counts.working > 0 ? gt("{count} working", { count: counts.working }) : null,
+    counts.working > 0 ? gt`${{ count: counts.working }} working` : null,
   ]
     .filter((part) => part !== null)
     .join(" · ");
@@ -644,10 +650,8 @@ function ThreadColumnPanel() {
     summary !== ""
       ? summary
       : openCount === 0
-        ? gt("No open threads")
-        : gt("{count, plural, one {{count} open thread} other {{count} open threads}}", {
-            count: openCount,
-          });
+        ? gt`No open threads`
+        : gt`${plural({ count: openCount }, { one: part`${{ count: openCount }} open thread`, other: part`${{ count: openCount }} open threads` })}`;
 
   const newThread = () => {
     if (group === null) {
@@ -671,7 +675,7 @@ function ThreadColumnPanel() {
     sections
       .flatMap((section) =>
         allScope && section.id !== "drafts"
-          ? groupThreadColumnItemsByProject(section.items).flatMap(
+          ? groupThreadColumnItemsByProject(section.items, projectOrder).flatMap(
               (projectGroup) => projectGroup.items,
             )
           : section.items,
@@ -680,17 +684,14 @@ function ThreadColumnPanel() {
 
   const settle = async (entry: ColumnEntry) => {
     if (entry.tab.kind !== "thread") return;
-    const tab = entry.tab;
-    // Ask before moving to the next thread, so Cancel leaves you where you were.
-    if (!(await confirmSettle([tab.ref]))) return;
-    const wasOpen = entry.key === column.routeKey;
-    // Move to the next thread in the list, as closing a tab does.
-    const next = nextThreadAfterRemoval(shownOrder(), new Set([entry.key]), column.routeKey);
-    if (next !== null) open(next);
-    void settleThread(tab.ref, {
-      automationsConfirmed: true,
-      ...(wasOpen ? { onUndone: () => void openTab(tab) } : {}),
-    }).then((result) => reportThreadActionFailure(m(msg("Failed to settle thread")), result));
+    await settleFromList(entry.tab, {
+      wasOpen: entry.key === column.routeKey,
+      // Move to the next thread in the list, as closing a tab does.
+      moveOn: () => {
+        const next = nextThreadAfterRemoval(shownOrder(), new Set([entry.key]), column.routeKey);
+        if (next !== null) open(next);
+      },
+    });
   };
 
   const clear = (cleared: readonly ColumnEntry[]) => {
@@ -727,8 +728,8 @@ function ThreadColumnPanel() {
   const emptyCopy =
     filter === "all" || filter === "workingDone"
       ? group === null
-        ? gt("No open threads in any project.")
-        : gt("No open threads in this project.")
+        ? gt`No open threads in any project.`
+        : gt`No open threads in this project.`
       : resolve(RAIL_FILTER_EMPTY_COPY[filter]);
 
   /** One section's heading and rows; `showLabel` is off where the half's heading names it. */
@@ -750,7 +751,7 @@ function ThreadColumnPanel() {
       ) : null}
       {allScope && section.id !== "drafts" ? (
         // Every project is listed, so each section splits by project under its own heading.
-        groupThreadColumnItemsByProject(section.items).map((projectGroup) => (
+        groupThreadColumnItemsByProject(section.items, projectOrder).map((projectGroup) => (
           <section
             key={projectGroup.projectKey}
             aria-label={
@@ -783,29 +784,62 @@ function ThreadColumnPanel() {
     halfSections: readonly ThreadColumnSection<ColumnEntry>[],
   ) => {
     const label = resolve(HALF_HEADING[kind]);
+    // Working folds away like Later and Muted; Done then takes the column.
+    const collapsible = kind === "working";
+    const collapsed = collapsible && workingCollapsed;
     return (
       <section aria-label={label} className="flex min-h-0 min-w-0 flex-col">
-        <h3 className="flex h-7 shrink-0 items-center justify-between gap-2 px-4 pt-1 text-xs font-semibold text-sidebar-foreground">
-          <span>{label}</span>
-          <span className="tabular-nums text-sidebar-muted-foreground">{counts[kind]}</span>
-        </h3>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {halfSections.length === 0 ? (
-            <p className="px-2 py-2 text-xs text-sidebar-muted-foreground">
-              {resolve(RAIL_FILTER_EMPTY_COPY[kind])}
-            </p>
-          ) : (
-            // The running threads sit under the half's own Working heading, not a second one.
-            halfSections.map((section) => renderSection(section, section.id !== "working"))
-          )}
-        </div>
+        {collapsible ? (
+          // Folded, the heading is the column's last row, so it keeps the same space below it.
+          <h3 className={cn("shrink-0 px-2 pt-1", collapsed && "pb-1")}>
+            <button
+              type="button"
+              aria-expanded={!collapsed}
+              onClick={() => setWorkingCollapsed(!collapsed)}
+              className="flex h-7 w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 text-xs font-semibold text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+            >
+              <span>{label}</span>
+              <span className="flex items-center gap-2 text-sidebar-muted-foreground">
+                {/* Folded away, the heading still shows something is running in there. */}
+                {collapsed && counts[kind] > 0 ? (
+                  <TopStatusIcon
+                    icon="working"
+                    className="size-3.5 animate-spin text-info-foreground motion-reduce:animate-none"
+                  />
+                ) : null}
+                <span className="tabular-nums">{counts[kind]}</span>
+                <ChevronDownIcon
+                  aria-hidden
+                  className={cn("size-3 shrink-0 transition-transform", collapsed && "-rotate-90")}
+                />
+              </span>
+            </button>
+          </h3>
+        ) : (
+          <h3 className="flex h-7 shrink-0 items-center justify-between gap-2 px-4 pt-1 text-xs font-semibold text-sidebar-foreground">
+            <span>{label}</span>
+            <span className="tabular-nums text-sidebar-muted-foreground">{counts[kind]}</span>
+          </h3>
+        )}
+        {collapsed ? null : (
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {halfSections.length === 0 ? (
+              <p className="px-2 py-2 text-xs text-sidebar-muted-foreground">
+                {resolve(RAIL_FILTER_EMPTY_COPY[kind])}
+              </p>
+            ) : (
+              // The running threads sit under the half's own Working heading, not a second one.
+              halfSections.map((section) => renderSection(section, section.id !== "working"))
+            )}
+          </div>
+        )}
       </section>
     );
   };
 
   return (
     <aside
-      {...workspaceAreaProps("thread-column", 1, gt("Thread List"))}
+      {...workspaceAreaProps("thread-column", 1, gt`Thread List`)}
       data-thread-column=""
       style={{ width: THREAD_COLUMN_WIDTH }}
       className="flex h-dvh min-h-0 shrink-0 flex-col bg-sidebar surface-grain text-sidebar-foreground outline-none"
@@ -822,13 +856,13 @@ function ThreadColumnPanel() {
           <p className="truncate text-2xs leading-4 text-sidebar-muted-foreground">{detail}</p>
         </div>
         <HeaderButton
-          label={gt("New Thread")}
+          label={gt`New Thread`}
           shortcut={shortcutLabelForCommand(keybindings, "chat.new")}
           onClick={newThread}
         >
           <SquarePenIcon aria-hidden />
         </HeaderButton>
-        <HeaderButton label={gt("Hide Thread List")} onClick={() => setThreadColumnOpen(false)}>
+        <HeaderButton label={gt`Hide Thread List`} onClick={() => setThreadColumnOpen(false)}>
           <PanelLeftCloseIcon aria-hidden />
         </HeaderButton>
       </header>
@@ -836,7 +870,12 @@ function ThreadColumnPanel() {
         <RailFilterBar filters={filterTabs} filter={filter} onChange={setFilter} counts={counts} />
       </div>
       {halves !== null ? (
-        <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-2 divide-y divide-(--rail-divider,var(--sidebar-border))">
+        <div
+          className={cn(
+            "grid min-h-0 flex-1 grid-cols-1 divide-y divide-(--rail-divider,var(--sidebar-border))",
+            workingCollapsed ? "grid-rows-[minmax(0,1fr)_auto]" : "grid-rows-2",
+          )}
+        >
           {renderHalf("done", halves.done)}
           {renderHalf("working", halves.working)}
         </div>
@@ -848,7 +887,7 @@ function ThreadColumnPanel() {
               {filter === "all" ? (
                 <Button variant="outline" size="xs" onClick={newThread}>
                   <SquarePenIcon aria-hidden />
-                  {gt("New Thread")}
+                  {gt`New Thread`}
                 </Button>
               ) : null}
             </div>
@@ -857,9 +896,33 @@ function ThreadColumnPanel() {
           )}
         </div>
       )}
+      {laterEntries.length > 0 ? (
+        <section
+          aria-label={gt({ context: "threads set aside to finish later" })`Later`}
+          className="shrink-0 border-t border-(--rail-divider,var(--sidebar-border)) px-2 py-1"
+        >
+          <CollapsibleSectionHeader
+            expanded={laterOpen}
+            onClick={() => setLaterOpen((open) => !open)}
+            accessory={
+              <span className="flex shrink-0 items-center gap-1.5 tabular-nums">
+                <BookmarkIcon aria-hidden className="size-3" />
+                {laterEntries.length}
+              </span>
+            }
+          >
+            {gt({ context: "threads set aside to finish later" })`Later`}
+          </CollapsibleSectionHeader>
+          {laterOpen ? (
+            <ul className="flex max-h-56 flex-col gap-px overflow-y-auto overscroll-contain pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {laterEntries.map((entry) => renderRow(entry, allScope))}
+            </ul>
+          ) : null}
+        </section>
+      ) : null}
       {mutedEntries.length > 0 ? (
         <section
-          aria-label={gt("Muted")}
+          aria-label={gt`Muted`}
           className="shrink-0 border-t border-(--rail-divider,var(--sidebar-border)) px-2 py-1"
         >
           <CollapsibleSectionHeader
@@ -872,7 +935,7 @@ function ThreadColumnPanel() {
               </span>
             }
           >
-            {gt("Muted")}
+            {gt`Muted`}
           </CollapsibleSectionHeader>
           {mutedOpen ? (
             // Stays short so the lists above keep their room; it scrolls past a handful.

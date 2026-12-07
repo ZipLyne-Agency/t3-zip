@@ -1,5 +1,5 @@
 import { threadStatusSinceMs } from "@t3tools/client-runtime/state/thread-status-filter";
-import { msg } from "gt-react";
+import { msg, type Msg } from "gt-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 
@@ -12,12 +12,12 @@ export type RailQueueState = "needs" | "failed" | "working" | "done";
 const RAIL_WAITING_REASONS = ["approval", "input", "request", "limited", "failed"] as const;
 export type RailWaitingReason = (typeof RAIL_WAITING_REASONS)[number];
 
-const RAIL_WAITING_REASON_LABELS: Record<RailWaitingReason, string> = {
+const RAIL_WAITING_REASON_LABELS: Record<RailWaitingReason, string | Msg> = {
   approval: msg("Approvals"),
   input: msg("Questions"),
   request: msg("Requests"),
   limited: msg("Usage Limits"),
-  failed: msg("Failed", { $context: "section of failed threads" }),
+  failed: msg({ context: "section of failed threads" })`Failed`,
 };
 
 export interface RailQueueEntry<T> {

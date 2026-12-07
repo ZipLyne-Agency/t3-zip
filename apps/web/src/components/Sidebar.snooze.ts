@@ -14,7 +14,11 @@ import { appAtomRegistry } from "../rpc/atomRegistry";
 import { serverEnvironment } from "../state/server";
 import { formatShortTimestamp } from "../timestampFormat";
 import { requestCustomSnooze } from "./CustomSnoozeDialog";
-import { INDEFINITE_SNOOZE_PRESET, isIndefiniteSnooze } from "./indefiniteSnooze";
+import {
+  INDEFINITE_SNOOZE_PRESET,
+  isIndefiniteSnooze,
+  UPSTREAM_INDEFINITE_SNOOZE_ID,
+} from "./indefiniteSnooze";
 import { toastManager } from "./ui/toast";
 
 export { type SnoozePreset };
@@ -42,7 +46,12 @@ export function resolveSnoozePresets(
 ): ReadonlyArray<SnoozePreset> {
   return [
     { ...INDEFINITE_SNOOZE_PRESET, label: resolve(INDEFINITE_SNOOZE_PRESET.label) },
-    ...resolveSharedSnoozePresets(now, snoozeOptions(timestampFormat, environmentId), resolve),
+    // The shared list now ends with upstream's own "Indefinitely"; ours already leads the menu.
+    ...resolveSharedSnoozePresets(
+      now,
+      snoozeOptions(timestampFormat, environmentId),
+      resolve,
+    ).filter((preset) => preset.id !== UPSTREAM_INDEFINITE_SNOOZE_ID),
   ];
 }
 

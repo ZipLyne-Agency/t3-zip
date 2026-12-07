@@ -6,26 +6,31 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import {
+  AuthAccessWriteScope,
   AuthOrchestrationOperateScope,
   type ChatAttachment,
+  GUEST_AUTO_SEND_DURATIONS_MS,
   type ScopedThreadRef,
   type ThreadGuestMessage,
   type ThreadGuestShare,
 } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
-import { msg, useGT } from "gt-react-native";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { View } from "react-native";
+import { msg, n, part, plural, useGT } from "gt-react-native";
+import { type ReactNode, useMemo, useState } from "react";
+import { Pressable, View } from "react-native";
 
 import { Button } from "../../components/ui/Button";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import * as Dialog from "../../components/ui/Dialog";
+import { Menu } from "../../components/ui/Menu";
 import { m } from "../../i18n/messages";
+import { useDeadlinePassed } from "../../lib/clock";
 import { useEnvironmentScope } from "../../state/session";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { GUEST_PENDING_BUBBLE_CLASS_NAME, GuestMessageName } from "./guestMessageStyle";
+import { formatMessageTimestamp } from "@t3tools/shared/messageTimestamp";
 
 const NO_GUEST_SHARE_ATOM = Atom.make<ThreadGuestShare | null>(null);
 
@@ -68,29 +73,24 @@ export function ThreadGuestShareBar(props: {
   const gt = useGT();
   const share = useThreadGuestShare(threadRef);
   const closeGuestShare = useAtomCommand(threadEnvironment.closeGuestShare, "stop guest sharing");
+  const setGuestAutoSend = useAtomCommand(
+    threadEnvironment.setGuestAutoSend,
+    "stop guest auto-send",
+  );
   const [busy, setBusy] = useState(false);
+  const autoSendUntil = share?.autoSendUntil ?? null;
   // The server keeps an expired link so waiting messages stay resolvable; the label flips when
-  // it expires.
-  // Keyed by the expiry, so a replaced link (even one already expired) gets its own timer.
-  const [expiredAt, setExpiredAt] = useState<string | null>(null);
-  const expiresAt = share?.expiresAt;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- arms a timer that flips the share label when the guest link expires
-  useEffect(() => {
-    if (expiresAt === undefined) return;
-    const timer = setTimeout(
-      () => setExpiredAt(expiresAt),
-      Math.max(0, Date.parse(expiresAt) - Date.now()),
-    );
-    return () => clearTimeout(timer);
-  }, [expiresAt]);
+  // it expires. Both read right on the first render, so a deadline already past never flashes.
+  const linkExpired = useDeadlinePassed(deadlineMs(share?.expiresAt ?? null));
+  const autoSendEnded = useDeadlinePassed(deadlineMs(autoSendUntil));
   if (threadRef === null || !share) return null;
 
   const disabled = busy || !props.canOperateThread;
   const stopSharing = () =>
     Dialog.confirm({
-      title: gt("Stop sharing?"),
-      message: gt("The guest loses access and the link stops working."),
-      confirmText: gt("Stop sharing"),
+      title: gt`Stop sharing?`,
+      message: gt`The guest loses access and the link stops working.`,
+      confirmText: gt`Stop sharing`,
       destructive: true,
       onConfirm: () => {
         if (disabled) return;
@@ -100,22 +100,51 @@ export function ThreadGuestShareBar(props: {
           input: { threadId: threadRef.threadId },
         }).then((result) => {
           setBusy(false);
-          alertOnFailure(gt("Could not stop sharing"), result);
+          alertOnFailure(gt`Could not stop sharing`, result);
         });
       },
     });
 
+  const autoSending = autoSendUntil !== null && !autoSendEnded && !linkExpired;
+  const stopAutoSend = () => {
+    if (disabled) return;
+    setBusy(true);
+    void setGuestAutoSend({
+      environmentId: threadRef.environmentId,
+      input: { threadId: threadRef.threadId, shareId: share.id, autoSendUntil: null },
+    }).then((result) => {
+      setBusy(false);
+      alertOnFailure(gt`Could not stop auto-send`, result);
+    });
+  };
+
   return (
-    <View className="flex-row items-center gap-2 px-4 pb-2">
-      <SymbolView name="person.2" size={12} tintColorClassName="accent-foreground-muted" />
-      <Text className="min-w-0 flex-1 text-xs text-foreground-muted" numberOfLines={1}>
-        {expiredAt === share.expiresAt
-          ? gt("Guest link expired")
-          : share.guestName === null
-            ? gt("Guest link active")
-            : gt("{guestName} is a guest", { guestName: share.guestName })}
-      </Text>
-      <Button label={gt("Stop sharing")} tone="text" disabled={disabled} onPress={stopSharing} />
+    <View className="px-4 pb-2">
+      <View className="flex-row items-center gap-2">
+        <SymbolView name="person.2" size={12} tintColorClassName="accent-foreground-muted" />
+        <Text className="min-w-0 flex-1 text-xs text-foreground-muted" numberOfLines={1}>
+          {linkExpired
+            ? gt`Guest link expired`
+            : share.guestName === null
+              ? gt`Guest link active`
+              : gt`${{ guestName: share.guestName }} is a guest`}
+        </Text>
+        <Button label={gt`Stop sharing`} tone="text" disabled={disabled} onPress={stopSharing} />
+      </View>
+      {autoSending ? (
+        <View className="flex-row items-center gap-2">
+          <SymbolView name="clock" size={12} tintColorClassName="accent-foreground-muted" />
+          <Text className="min-w-0 flex-1 text-xs text-foreground-muted" numberOfLines={1}>
+            {gt`Auto-sending until ${{ time: formatMessageTimestamp(autoSendUntil) }}`}
+          </Text>
+          <Button
+            label={gt`Stop auto-send`}
+            tone="text"
+            disabled={disabled}
+            onPress={stopAutoSend}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -135,15 +164,24 @@ export function ThreadGuestPendingMessage(props: {
   const { threadRef, guestName, message } = props;
   const gt = useGT();
   const canOperate = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);
+  // Auto-send widens what the link gives the guest, so it takes the scope creating one does.
+  const canAutoSend = useEnvironmentScope(threadRef.environmentId, AuthAccessWriteScope);
+  const share = useThreadGuestShare(threadRef);
+  // Auto-send needs a live link; the server refuses it once the link has expired.
+  const linkExpired = useDeadlinePassed(deadlineMs(share?.expiresAt ?? null));
   const resolveGuestMessage = useAtomCommand(
     threadEnvironment.resolveGuestMessage,
     "resolve guest message",
+  );
+  const setGuestAutoSend = useAtomCommand(
+    threadEnvironment.setGuestAutoSend,
+    "start guest auto-send",
   );
   // One request at a time: a second tap while the first is in flight would double-send.
   const [busy, setBusy] = useState(false);
 
   const resolve = async (decision: "send" | "dismiss") => {
-    if (busy) return;
+    if (busy) return false;
     setBusy(true);
     const result = await resolveGuestMessage({
       environmentId: threadRef.environmentId,
@@ -156,12 +194,38 @@ export function ThreadGuestPendingMessage(props: {
     });
     setBusy(false);
     alertOnFailure(
-      decision === "send"
-        ? gt("Could not send guest message")
-        : gt("Could not dismiss guest message"),
+      decision === "send" ? gt`Could not send guest message` : gt`Could not dismiss guest message`,
       result,
     );
+    return result._tag === "Success";
   };
+
+  /** Sends this message, then the guest's next ones go out without asking until the time. */
+  const sendAndAutoSend = async (choiceId: string) => {
+    if (share === null) return;
+    const durationMs = GUEST_AUTO_SEND_DURATIONS_MS.find((ms) => String(ms) === choiceId);
+    if (choiceId !== "link" && durationMs === undefined) return;
+    if (!(await resolve("send"))) return;
+    const result = await setGuestAutoSend({
+      environmentId: threadRef.environmentId,
+      input: {
+        threadId: threadRef.threadId,
+        shareId: share.id,
+        autoSendUntil:
+          durationMs === undefined
+            ? share.expiresAt
+            : new Date(Date.now() + durationMs).toISOString(),
+      },
+    });
+    alertOnFailure(gt`Could not turn on auto-send`, result);
+  };
+  const autoSendActions = [
+    ...GUEST_AUTO_SEND_DURATIONS_MS.map((durationMs) => ({
+      id: String(durationMs),
+      title: autoSendTitle(gt, durationMs),
+    })),
+    { id: "link", title: gt`Until the link ends` },
+  ];
 
   return (
     <View className="items-end pb-5">
@@ -177,21 +241,57 @@ export function ThreadGuestPendingMessage(props: {
       {canOperate ? (
         <View className="mt-1.5 flex-row gap-2">
           <Button
-            label={gt("Dismiss")}
+            label={gt`Dismiss`}
             tone="secondary"
-            accessibilityLabel={gt("Dismiss message from {guestName}", { guestName })}
+            accessibilityLabel={gt`Dismiss message from ${{ guestName }}`}
             disabled={busy}
             onPress={() => void resolve("dismiss")}
           />
           <Button
-            label={gt("Send", { $context: "verb, button" })}
+            label={gt({ context: "verb, button" })`Send`}
             tone="primary"
-            accessibilityLabel={gt("Send message from {guestName}", { guestName })}
+            accessibilityLabel={gt`Send message from ${{ guestName }}`}
             disabled={busy}
             onPress={() => void resolve("send")}
           />
+          {canAutoSend && share !== null && !linkExpired ? (
+            <Menu
+              title={gt`Send, then auto-send for`}
+              actions={autoSendActions}
+              onPressAction={({ nativeEvent }) => void sendAndAutoSend(nativeEvent.event)}
+            >
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={gt`Send and auto-send ${{ guestName }}'s next messages`}
+                accessibilityState={{ disabled: busy }}
+                disabled={busy}
+                className="min-h-[44px] flex-row items-center justify-center gap-1.5 self-start rounded-full bg-secondary px-5 active:opacity-70 android:min-h-[48px]"
+              >
+                <Text className="font-t3-medium text-secondary-foreground">
+                  {gt({ context: "button that sends now and keeps sending" })`Auto-send`}
+                </Text>
+                <SymbolView
+                  name="chevron.down"
+                  size={12}
+                  tintColorClassName="accent-secondary-foreground"
+                />
+              </Pressable>
+            </Menu>
+          ) : null}
         </View>
       ) : null}
     </View>
   );
+}
+
+/** Epoch ms for an ISO deadline; `null` (and an unparseable time) never passes. */
+function deadlineMs(iso: string | null): number | null {
+  return iso === null ? null : Date.parse(iso);
+}
+
+function autoSendTitle(gt: ReturnType<typeof useGT>, durationMs: number): string {
+  const minutes = Math.round(durationMs / 60_000);
+  return minutes < 60
+    ? gt`${{ minutes }} minutes`
+    : gt`${plural({ hours: minutes / 60 }, { one: part`${n} hour`, other: part`${n} hours` })}`;
 }

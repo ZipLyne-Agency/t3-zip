@@ -39,33 +39,45 @@ export class RelayTransactions extends Context.Service<
 }
 
 /**
- * An externally managed Postgres (for example Neon) used in place of PlanetScale when
- * `RELAY_EXTERNAL_DATABASE_URL` is set. The stack then creates no database resources: the
- * migrations in `migrations/postgres` are applied by `scripts/migrate-external-database.ts`
- * before deploy, and Hyperdrive connects straight to this origin.
+ * External Postgres used instead of PlanetScale when `RELAY_EXTERNAL_DATABASE_URL` is set; its
+ * migrations run from `scripts/migrate-external-database.ts`. With
+ * `RELAY_EXTERNAL_DATABASE_VPC_SERVICE_ID`, Hyperdrive reaches it through that Workers VPC
+ * service and the URL's host and port are ignored.
  */
 const ExternalDatabaseUrl = Config.Redacted("RELAY_EXTERNAL_DATABASE_URL").pipe(Config.option);
+const ExternalDatabaseVpcServiceId = Config.String("RELAY_EXTERNAL_DATABASE_VPC_SERVICE_ID").pipe(
+  Config.option,
+);
 
-export const externalDatabaseOrigin = (url: Redacted.Redacted<string>) => {
+export const externalDatabaseOrigin = (
+  url: Redacted.Redacted<string>,
+  vpcServiceId: Option.Option<string> = Option.none(),
+): Cloudflare.Hyperdrive.Origin => {
   const parsed = new URL(Redacted.value(url));
   const scheme = parsed.protocol.replace(/:$/, "");
   if (scheme !== "postgres" && scheme !== "postgresql") {
     throw new Error(`RELAY_EXTERNAL_DATABASE_URL must be a postgres URL, got "${scheme}:"`);
   }
-  return {
+  const credentials = {
     scheme: scheme as "postgres" | "postgresql",
-    host: parsed.hostname,
-    ...(parsed.port ? { port: Number(parsed.port) } : {}),
     database: decodeURIComponent(parsed.pathname.replace(/^\//, "")),
     user: decodeURIComponent(parsed.username),
     password: Redacted.make(decodeURIComponent(parsed.password)),
+  };
+  if (Option.isSome(vpcServiceId)) {
+    return { ...credentials, serviceId: vpcServiceId.value };
+  }
+  return {
+    ...credentials,
+    host: parsed.hostname,
+    ...(parsed.port ? { port: Number(parsed.port) } : {}),
   };
 };
 
 export const PlanetscaleDatabase = Effect.gen(function* () {
   const external = yield* ExternalDatabaseUrl;
   if (Option.isSome(external)) {
-    const origin = externalDatabaseOrigin(external.value);
+    const origin = externalDatabaseOrigin(external.value, yield* ExternalDatabaseVpcServiceId);
     return {
       branch: undefined,
       database: { name: origin.database },
@@ -109,6 +121,15 @@ export const PlanetscaleDatabase = Effect.gen(function* () {
   return { branch, database, runtimeRole };
 });
 
+/**
+ * Hyperdrive's cap on connections to the origin. A shared server sets
+ * `RELAY_EXTERNAL_DATABASE_CONNECTION_LIMIT` below the runtime role's own connection limit, so
+ * Hyperdrive never opens more than the server lets that role hold.
+ */
+const OriginConnectionLimit = Config.Int("RELAY_EXTERNAL_DATABASE_CONNECTION_LIMIT").pipe(
+  Config.withDefault(40),
+);
+
 export const RelayHyperdrive = Effect.gen(function* () {
   const { runtimeRole } = yield* PlanetscaleDatabase;
   return yield* Cloudflare.Hyperdrive.Connection("RelayHyperdrive", {
@@ -116,6 +137,6 @@ export const RelayHyperdrive = Effect.gen(function* () {
     caching: {
       disabled: true,
     },
-    originConnectionLimit: 40,
+    originConnectionLimit: yield* OriginConnectionLimit,
   });
 });

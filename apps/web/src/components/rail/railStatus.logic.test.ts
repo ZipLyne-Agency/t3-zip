@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   backgroundRunningCount,
   isAwaitingClear,
+  isRailOpenThread,
   resolveDoneSection,
   railStatusDots,
   countRailStates,
@@ -116,6 +117,24 @@ describe("summarizeRailFolder", () => {
     [3, ["failed", "needs"], "3 projects · 1 failed"],
   ] as const)("summarizes %i projects with %j", (projects, states, expected) => {
     expect(summarizeRailFolder(projects, countRailStates(states))).toBe(expected);
+  });
+});
+
+describe("isRailOpenThread", () => {
+  const open = {
+    archivedAt: null,
+    settledOverride: null,
+    laterAt: null,
+    snoozedUntil: null,
+    snoozedAt: null,
+  } as unknown as Parameters<typeof isRailOpenThread>[0];
+  const input = { nowIso: new Date(NOW).toISOString(), configLoaded: true };
+
+  it("keeps a thread set aside for later out of the open lists, even before config loads", () => {
+    expect(isRailOpenThread(open, input)).toBe(true);
+    const later = { ...open, laterAt: "2026-11-16T13:00:00.000Z" };
+    expect(isRailOpenThread(later, input)).toBe(false);
+    expect(isRailOpenThread(later, { ...input, configLoaded: false })).toBe(false);
   });
 });
 

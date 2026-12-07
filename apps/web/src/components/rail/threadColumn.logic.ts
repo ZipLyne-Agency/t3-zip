@@ -53,8 +53,15 @@ export function resolveThreadColumnScope(input: {
  * Whether the column fits: the rail at its narrowest (or folded), the column, and the chat at
  * its minimum. A window narrower than that keeps the rail alone, as before the column existed.
  */
-export function threadColumnFits(viewportWidth: number, railFolded: boolean): boolean {
-  const rail = railFolded ? FOLDED_RAIL_WIDTH : resolveThreadSidebarMinimumWidth(0);
+export function threadColumnFits(
+  viewportWidth: number,
+  railFolded: boolean,
+  interfaceFontSize: number,
+): boolean {
+  // The open rail's narrowest width grows with the interface font size.
+  const rail = railFolded
+    ? FOLDED_RAIL_WIDTH
+    : resolveThreadSidebarMinimumWidth(0, interfaceFontSize);
   return viewportWidth >= rail + THREAD_COLUMN_WIDTH + THREAD_MAIN_CONTENT_MIN_WIDTH;
 }
 
@@ -207,6 +214,20 @@ export function buildWorkingDoneHalves<T extends ThreadColumnItem>(
   };
 }
 
+/**
+ * The combined tab's sections as they show, top to bottom: Done, then Working unless it is folded
+ * away. Settle and Clear move on through these, so they never land in a hidden Working thread.
+ */
+export function shownWorkingDoneSections<T>(
+  halves: {
+    readonly done: readonly ThreadColumnSection<T>[];
+    readonly working: readonly ThreadColumnSection<T>[];
+  },
+  workingCollapsed: boolean,
+): ThreadColumnSection<T>[] {
+  return workingCollapsed ? [...halves.done] : [...halves.done, ...halves.working];
+}
+
 export interface ThreadColumnProjectGroup<T> {
   readonly projectKey: string;
   readonly items: T[];
@@ -214,10 +235,13 @@ export interface ThreadColumnProjectGroup<T> {
 
 /**
  * One section's items split by project, for the column when it lists every project. Projects
- * keep the order of their first item, so the project that has waited longest stays on top.
+ * follow `projectOrder` (the rail's order), so a project never jumps when one of its threads
+ * changes; threads keep their order inside each project. Projects missing from `projectOrder`
+ * go last, in the order of their first item.
  */
 export function groupThreadColumnItemsByProject<T extends { readonly projectKey: string }>(
   items: readonly T[],
+  projectOrder: readonly string[] = [],
 ): ThreadColumnProjectGroup<T>[] {
   const groups = new Map<string, T[]>();
   for (const item of items) {
@@ -225,7 +249,14 @@ export function groupThreadColumnItemsByProject<T extends { readonly projectKey:
     if (list) list.push(item);
     else groups.set(item.projectKey, [item]);
   }
-  return [...groups].map(([projectKey, list]) => ({ projectKey, items: list }));
+  const rank = new Map(projectOrder.map((key, index) => [key, index]));
+  return [...groups]
+    .map(([projectKey, list]) => ({ projectKey, items: list }))
+    .toSorted(
+      (left, right) =>
+        (rank.get(left.projectKey) ?? Number.MAX_SAFE_INTEGER) -
+        (rank.get(right.projectKey) ?? Number.MAX_SAFE_INTEGER),
+    );
 }
 
 /** Whether the open thread listed under Drafts when it was opened. */
@@ -260,8 +291,8 @@ export function resolveColumnDraftedKeys(
 /** "now", "5m", "3h", "2d" read as a time: "Now", "5m ago". */
 export function threadColumnAge(age: string, resolve: MessageResolver = m): string {
   return age === "now"
-    ? resolve(msg("Now", { $context: "age of a thread that just finished" }))
-    : resolve(msg("{age} ago", { age }));
+    ? resolve(msg({ context: "age of a thread that just finished" })`Now`)
+    : resolve(msg`${{ age }} ago`);
 }
 
 /**

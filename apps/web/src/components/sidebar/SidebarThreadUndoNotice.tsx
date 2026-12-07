@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { msg, useMessages } from "gt-react";
+import { msg, useMessages, plural, part } from "gt-react";
 import { Undo2Icon } from "lucide-react";
 import { useState } from "react";
 
@@ -15,15 +15,79 @@ import { InlineButton } from "../ui/button";
 import { SidebarMenuItem } from "../ui/sidebar";
 
 const SHORT_SUMMARY = {
-  Settled: msg("{count, plural, =1 {Settled,} other {Settled {count},}}"),
-  Snoozed: msg("{count, plural, =1 {Snoozed,} other {Snoozed {count},}}"),
-  Unpinned: msg("{count, plural, =1 {Unpinned,} other {Unpinned {count},}}"),
-  Archived: msg("{count, plural, =1 {Archived,} other {Archived {count},}}"),
-  Discarded: msg("{count, plural, =1 {Discarded,} other {Discarded {count},}}"),
-  Cleared: msg("{count, plural, =1 {Cleared,} other {Cleared {count},}}"),
-  Muted: msg("{count, plural, =1 {Muted,} other {Muted {count},}}"),
-  Unmuted: msg("{count, plural, =1 {Unmuted,} other {Unmuted {count},}}"),
-} satisfies Record<ThreadUndoAction, string>;
+  Settled: ({ count }: { count: number }) =>
+    msg`${plural(
+      { count },
+      {
+        "=1": "Settled,",
+        other: part`Settled ${{ count }},`,
+      },
+    )}`,
+  Snoozed: ({ count }: { count: number }) =>
+    msg`${plural(
+      { count },
+      {
+        "=1": "Snoozed,",
+        other: part`Snoozed ${{ count }},`,
+      },
+    )}`,
+  Unpinned: ({ count }: { count: number }) =>
+    msg`${plural(
+      { count },
+      {
+        "=1": "Unpinned,",
+        other: part`Unpinned ${{ count }},`,
+      },
+    )}`,
+  Archived: ({ count }: { count: number }) =>
+    msg`${plural(
+      { count },
+      {
+        "=1": "Archived,",
+        other: part`Archived ${{ count }},`,
+      },
+    )}`,
+  Discarded: ({ count }: { count: number }) =>
+    msg`${plural(
+      { count },
+      {
+        "=1": "Discarded,",
+        other: part`Discarded ${{ count }},`,
+      },
+    )}`,
+  Cleared: ({ count }: { count: number }) =>
+    msg`${plural(
+      { count },
+      {
+        "=1": "Cleared,",
+        other: part`Cleared ${{ count }},`,
+      },
+    )}`,
+  Muted: ({ count }: { count: number }) =>
+    msg`${plural(
+      { count },
+      {
+        "=1": "Muted,",
+        other: part`Muted ${{ count }},`,
+      },
+    )}`,
+  Unmuted: ({ count }: { count: number }) =>
+    msg`${plural(
+      { count },
+      {
+        "=1": "Unmuted,",
+        other: part`Unmuted ${{ count }},`,
+      },
+    )}`,
+  Later: ({ count }: { count: number }) =>
+    msg`${plural(
+      { count },
+      {
+        "=1": "Moved to Later,",
+        other: part`Moved ${{ count }} to Later,`,
+      },
+    )}`,
+} satisfies Record<ThreadUndoAction, (values: { count: number }) => unknown>;
 
 /** Fills the free space in the sidebar footer's utility row, so it never moves or covers the list. */
 export function SidebarThreadUndoNotice() {
@@ -31,7 +95,7 @@ export function SidebarThreadUndoNotice() {
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const m = useMessages();
   // Short enough to fit beside the utility icons; screen readers hear the full summary.
-  const summary = notice ? m(SHORT_SUMMARY[notice.action], { count: notice.count }) : null;
+  const summary = notice ? m(SHORT_SUMMARY[notice.action]({ count: notice.count })) : null;
 
   // Keeps the last text on screen while it fades out, then unmounts on transitionend.
   const [shownSummary, setShownSummary] = useState(summary);

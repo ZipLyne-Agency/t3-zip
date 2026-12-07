@@ -7,8 +7,8 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { isThreadMuted, type ThreadMuteFields } from "@t3tools/shared/threadMute";
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, part, plural } from "gt-i18n";
+import type { M } from "gt-i18n";
 import { AsyncResult, type Atom, type AtomRegistry } from "effect/reactivity";
 
 import { formatConjunctionList } from "../listFormat.ts";
@@ -47,17 +47,16 @@ interface SettleAutomationsWarning {
   readonly confirmLabel: string;
 }
 
-function namedList(names: ReadonlyArray<string>, locale: string, resolve: MFunctionType): string {
+function namedList(names: ReadonlyArray<string>, locale: string, resolve: M): string {
   const quoted = names.map((name) => `“${name}”`);
   const shown =
     quoted.length > NAMED_LIMIT
       ? [
           ...quoted.slice(0, NAMED_LIMIT),
           resolve(
-            msg("{count} more", {
+            msg({ context: "ends a list of names that was cut short" })`${{
               count: quoted.length - NAMED_LIMIT,
-              $context: "ends a list of names that was cut short",
-            }),
+            }} more`,
           ),
         ]
       : quoted;
@@ -71,9 +70,9 @@ function namedList(names: ReadonlyArray<string>, locale: string, resolve: MFunct
 export function settleAutomationsWarning(
   input: { readonly threads: ReadonlyArray<AutomatedThread>; readonly settleCount: number },
   locale: string,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): SettleAutomationsWarning {
-  const confirmLabel = resolve(msg("Settle Anyway", { $context: "confirms settling a thread" }));
+  const confirmLabel = resolve(msg({ context: "confirms settling a thread" })`Settle Anyway`);
   const only = input.threads.length === 1 && input.settleCount === 1 ? input.threads[0] : null;
   if (only) {
     const count = only.automations.length;
@@ -82,23 +81,32 @@ export function settleAutomationsWarning(
       title: resolve(msg("Settle Thread?")),
       message: [
         resolve(
-          msg(
-            "{count, plural, one {This thread has 1 automation: {names}.} other {This thread has {count} automations: {names}.}}",
-            { count, names },
-          ),
+          msg`${plural(
+            { count },
+            {
+              one: part`This thread has 1 automation: ${{ names }}.`,
+              other: part`This thread has ${{ count }} automations: ${{ names }}.`,
+            },
+          )}`,
         ),
         only.muted
           ? resolve(
-              msg(
-                "{count, plural, one {Settling doesn't pause it. It still posts here, and the thread stays settled while muted.} other {Settling doesn't pause them. They still post here, and the thread stays settled while muted.}}",
+              msg`${plural(
                 { count },
-              ),
+                {
+                  one: part`Settling doesn't pause it. It still posts here, and the thread stays settled while muted.`,
+                  other: part`Settling doesn't pause them. They still post here, and the thread stays settled while muted.`,
+                },
+              )}`,
             )
           : resolve(
-              msg(
-                "{count, plural, one {Settling doesn't pause it. Its next run posts here and makes the thread active again.} other {Settling doesn't pause them. Their next run posts here and makes the thread active again.}}",
+              msg`${plural(
                 { count },
-              ),
+                {
+                  one: part`Settling doesn't pause it. Its next run posts here and makes the thread active again.`,
+                  other: part`Settling doesn't pause them. Their next run posts here and makes the thread active again.`,
+                },
+              )}`,
             ),
       ].join("\n"),
       confirmLabel,
@@ -114,25 +122,32 @@ export function settleAutomationsWarning(
   const consequence =
     muted === count
       ? resolve(
-          msg(
-            "{count, plural, one {Settling doesn't pause them. Runs still post into that thread, and it stays settled while muted.} other {Settling doesn't pause them. Runs still post into those threads, and they stay settled while muted.}}",
+          msg`${plural(
             { count },
-          ),
+            {
+              one: part`Settling doesn't pause them. Runs still post into that thread, and it stays settled while muted.`,
+              other: part`Settling doesn't pause them. Runs still post into those threads, and they stay settled while muted.`,
+            },
+          )}`,
         )
       : resolve(
-          msg(
-            "{count, plural, one {Settling doesn't pause them. The next run posts into that thread and makes it active again.} other {Settling doesn't pause them. The next run in each thread posts there and makes it active again.}}",
+          msg`${plural(
             { count },
-          ),
+            {
+              one: part`Settling doesn't pause them. The next run posts into that thread and makes it active again.`,
+              other: part`Settling doesn't pause them. The next run in each thread posts there and makes it active again.`,
+            },
+          )}`,
         );
   return {
     title: resolve(
-      msg("{count, plural, one {Settle Thread?} other {Settle {count} Threads?}}", {
-        count: input.settleCount,
-      }),
+      msg`${plural(
+        { count: input.settleCount },
+        { one: part`Settle Thread?`, other: part`Settle ${{ count: input.settleCount }} Threads?` },
+      )}`,
     ),
     message: [
-      resolve(msg("Automations run in {names}.", { names })),
+      resolve(msg`Automations run in ${{ names }}.`),
       muted > 0 && muted < count
         ? `${consequence} ${resolve(msg("Muted threads stay settled."))}`
         : consequence,

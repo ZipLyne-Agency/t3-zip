@@ -23,7 +23,9 @@ import {
 import { buildThreadRouteParams } from "../../threadRoutes";
 import type { SidebarThreadSummary } from "../../types";
 import { useUiStateStore } from "../../uiStateStore";
-import { resolveSidebarRowStatus, resolveThreadLastVisitedAt } from "../Sidebar.logic";
+import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
+import { resolveThreadListRowStatus } from "@t3tools/client-runtime/state/thread-status";
+import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
 import { activeMute } from "./threadMute.logic";
 import {
   type DraftTabSource,
@@ -96,29 +98,47 @@ export function buildThreadTabEntries(
   const { tabs, pinnedCount } = orderThreadTabs(open);
   return {
     pinnedCount,
-    tabs: tabs.map((thread) => {
-      const key = threadTabKey(thread);
-      const mute = activeMute(thread, source.nowMs);
-      const visited = {
-        ...thread,
-        lastVisitedAt: resolveThreadLastVisitedAt(
-          thread.lastVisitedAt,
-          source.lastVisitedById[key],
-        ),
-      };
-      const status = resolveOpenThreadStatus(visited, mute !== null);
-      return {
-        kind: "thread" as const,
-        key,
-        ref: scopeThreadRef(thread.environmentId, thread.id),
-        thread,
-        title: thread.title,
-        pinned: thread.pinnedAt != null,
-        mute,
-        status,
-        icon: resolveThreadTabIcon(resolveSidebarRowStatus(visited), status, resolve),
-      };
-    }),
+    tabs: tabs.map((thread) => threadTabEntry(source, thread, resolve)),
+  };
+}
+
+/** T3 Zip: the threads of the given projects set aside on the Later shelf, newest first. */
+export function buildLaterThreadTabEntries(
+  source: ThreadTabsSource,
+  projectKeys: ReadonlySet<string> | null,
+  resolve: MessageResolver = m,
+) {
+  return filterVisibleThreadListThreads(source.threads, {
+    scopedProjectKeys: projectKeys,
+    delegatedUnderParent: source.delegatedUnderParent,
+  })
+    .filter((thread) => thread.laterAt != null && thread.archivedAt === null)
+    .toSorted((left, right) => Date.parse(right.laterAt ?? "") - Date.parse(left.laterAt ?? ""))
+    .map((thread) => threadTabEntry(source, thread, resolve));
+}
+
+function threadTabEntry(
+  source: ThreadTabsSource,
+  thread: ThreadTabsSource["threads"][number],
+  resolve: MessageResolver,
+) {
+  const key = threadTabKey(thread);
+  const mute = activeMute(thread, source.nowMs);
+  const visited = {
+    ...thread,
+    lastVisitedAt: resolveThreadLastVisitedAt(thread.lastVisitedAt, source.lastVisitedById[key]),
+  };
+  const status = resolveOpenThreadStatus(visited, mute !== null);
+  return {
+    kind: "thread" as const,
+    key,
+    ref: scopeThreadRef(thread.environmentId, thread.id),
+    thread,
+    title: thread.title,
+    pinned: thread.pinnedAt != null,
+    mute,
+    status,
+    icon: resolveThreadTabIcon(resolveThreadListRowStatus(visited), status, resolve),
   };
 }
 

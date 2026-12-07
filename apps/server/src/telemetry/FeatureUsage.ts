@@ -45,6 +45,8 @@ const COMMAND_FEATURES: {
   "queued-message.promote-to-steer": () => ({ feature: "queue.steer" }),
   "queued-run.edit": () => ({ feature: "queue.edit" }),
   "thread.guest-share.close": () => ({ feature: "guest_share.close" }),
+  "thread.guest-share.auto-send.set": (command) =>
+    use("guest_share.auto_send", command.autoSendUntil === null ? "off" : "on"),
   "thread.guest-message.dismiss": () => ({ feature: "guest_message.dismiss" }),
 };
 

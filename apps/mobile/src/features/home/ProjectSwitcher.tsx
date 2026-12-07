@@ -130,9 +130,7 @@ export function ProjectSwitcherButton(props: {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={gt("Switch Project, {scope}", {
-        scope: rowAccessibilityName(gt, row),
-      })}
+      accessibilityLabel={gt`Switch Project, ${{ scope: rowAccessibilityName(gt, row) }}`}
       accessibilityState={{ expanded: props.open }}
       onPress={props.onPress}
       className="min-w-0 shrink active:opacity-70"
@@ -278,7 +276,7 @@ function DrawerBody(
         <Pressable
           className="flex-1 bg-backdrop"
           accessibilityRole="button"
-          accessibilityLabel={gt("Close Projects")}
+          accessibilityLabel={gt`Close Projects`}
           onPress={close}
         />
       </Animated.View>
@@ -309,7 +307,7 @@ function DrawerBody(
               {panel === null ? null : (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={gt("Back to Projects")}
+                  accessibilityLabel={gt`Back to Projects`}
                   onPress={() => props.onPanelChange(null)}
                   className="h-11 w-11 items-center justify-center rounded-full active:opacity-60"
                 >
@@ -331,8 +329,8 @@ function DrawerBody(
                 {panel !== null
                   ? shelfTitles[panel].panel
                   : favoritesOnly
-                    ? gt("Favorites", { $context: "project switcher drawer title: favorites only" })
-                    : gt("Projects", { $context: "project switcher drawer title" })}
+                    ? gt({ context: "project switcher drawer title: favorites only" })`Favorites`
+                    : gt({ context: "project switcher drawer title" })`Projects`}
               </AppText>
               {/* Only a shared layout has favorites; the title takes the space, so nothing moves. */}
               {panel === null && drawer.model.shared ? (
@@ -345,7 +343,7 @@ function DrawerBody(
               {panel === null ? (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={gt("Close")}
+                  accessibilityLabel={gt`Close`}
                   onPress={close}
                   className="h-11 w-11 items-center justify-center rounded-full active:opacity-60"
                 >
@@ -368,9 +366,9 @@ function DrawerBody(
                   <SearchField
                     autoFocus={false}
                     inputRef={searchRef}
-                    accessibilityLabel={gt("Search projects and threads")}
-                    clearAccessibilityLabel={gt("Clear search")}
-                    placeholder={gt("Search", { $context: "search field placeholder" })}
+                    accessibilityLabel={gt`Search projects and threads`}
+                    clearAccessibilityLabel={gt`Clear search`}
+                    placeholder={gt({ context: "search field placeholder" })`Search`}
                     value={query}
                     onChangeText={setQuery}
                   />
@@ -416,9 +414,7 @@ function DrawerBody(
                             numberOfLines={1}
                             className="px-3 pb-1.5 pt-3.5 font-t3-medium text-foreground-muted"
                           >
-                            {gt("Recent", {
-                              $context: "project switcher: projects by last activity",
-                            })}
+                            {gt({ context: "project switcher: projects by last activity" })`Recent`}
                           </AppText>
                         ) : null}
                         {items.map((item) =>
@@ -442,7 +438,7 @@ function DrawerBody(
                         )}
                         {favoritesOnly && items.length === 0 ? (
                           <AppText textRole="body" className="px-3 py-4 text-foreground-muted">
-                            {gt("No favorites yet. Hold a project and choose Add to Favorites.")}
+                            {gt`No favorites yet. Hold a project and choose Add to Favorites.`}
                           </AppText>
                         ) : null}
                       </>
@@ -491,8 +487,8 @@ function FavoritesOnlyButton(props: {
       accessibilityState={{ selected: props.on }}
       accessibilityLabel={
         props.on
-          ? gt("Show All Projects")
-          : gt("Show Favorites Only ({count})", { count: props.favoriteCount })
+          ? gt`Show All Projects`
+          : gt`Show Favorites Only (${{ count: props.favoriteCount }})`
       }
       onPress={() => props.onChange(!props.on)}
       className={cn(
@@ -514,7 +510,7 @@ function ClearEnvironmentFilterRow(props: { readonly onPress: () => void }) {
   return (
     <RowPressable
       accessibilityRole="button"
-      accessibilityLabel={gt("Clear Environment Filter")}
+      accessibilityLabel={gt`Clear Environment Filter`}
       onPress={props.onPress}
       className="min-h-[52px] flex-row items-center gap-3 rounded-xl px-3"
     >
@@ -535,7 +531,7 @@ function ClearEnvironmentFilterRow(props: { readonly onPress: () => void }) {
         minimumFontScale={0.8}
         className="flex-1 font-t3-medium text-foreground"
       >
-        {gt("Clear Environment Filter")}
+        {gt`Clear Environment Filter`}
       </AppText>
     </RowPressable>
   );

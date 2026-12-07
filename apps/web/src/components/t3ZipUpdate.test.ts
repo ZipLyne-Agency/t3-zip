@@ -1,3 +1,4 @@
+import type { DesktopUpdateState } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { installConfirmationMessage, restartContinuation, updateIdleTooltip } from "./t3ZipUpdate";
@@ -41,10 +42,29 @@ describe("restartContinuation", () => {
 });
 
 describe("updateIdleTooltip", () => {
+  const idle: DesktopUpdateState = {
+    enabled: true,
+    status: "idle",
+    channel: "latest",
+    currentVersion: "1.0.0",
+    hostArch: "arm64",
+    appArch: "arm64",
+    runningUnderArm64Translation: false,
+    availableVersion: null,
+    downloadedVersion: null,
+    releaseNotes: [],
+    omittedReleaseCount: 0,
+    downloadPercent: null,
+    checkedAt: null,
+    message: null,
+    errorContext: null,
+    canRetry: false,
+  };
+
   it("names the problem that stopped the last update", () => {
     expect(
       updateIdleTooltip({
-        enabled: true,
+        ...idle,
         status: "error",
         errorContext: "check",
         message: "Merging v0.1.11 conflicts in: apps/web/src/a.ts. Nothing changed.",
@@ -56,8 +76,9 @@ describe("updateIdleTooltip", () => {
   });
 
   it("offers a check otherwise", () => {
-    expect(
-      updateIdleTooltip({ enabled: true, status: "up-to-date", errorContext: null, message: null }),
-    ).toEqual({ title: "Check for updates", detail: null });
+    expect(updateIdleTooltip({ ...idle, status: "up-to-date" })).toEqual({
+      title: "Check for updates",
+      detail: null,
+    });
   });
 });

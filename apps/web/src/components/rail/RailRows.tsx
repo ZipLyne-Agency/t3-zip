@@ -17,7 +17,7 @@ import {
   StarOffIcon,
 } from "lucide-react";
 import type { EnvironmentId } from "@t3tools/contracts";
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT, useMessages, plural, part } from "gt-react";
 import { useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
@@ -224,23 +224,20 @@ function RailStats(props: {
         icon="failed"
         count={counts.failed}
         className="text-error-foreground"
-        label={gt("{count} failed", { count: counts.failed })}
+        label={gt`${{ count: counts.failed }} failed`}
       />
       <RailStat
         icon="working"
         count={counts.working}
         className="text-info-foreground"
-        label={gt("{count} working", { count: counts.working })}
+        label={gt`${{ count: counts.working }} working`}
       />
       {props.running > 0 ? (
         <span className="inline-flex items-center gap-0.5 text-xs font-medium tabular-nums text-info-foreground transition-opacity duration-150 ease-out starting:opacity-0 motion-reduce:transition-none">
           <SquareTerminalIcon aria-hidden className="size-3" />
           <span aria-hidden>{props.running}</span>
           <span className="sr-only">
-            {gt(
-              "{count, plural, one {{count} running in background} other {{count} running in background}}",
-              { count: props.running },
-            )}
+            {gt`${plural({ count: props.running }, { one: part`${{ count: props.running }} running in background`, other: part`${{ count: props.running }} running in background` })}`}
           </span>
         </span>
       ) : null}
@@ -248,7 +245,7 @@ function RailStats(props: {
         icon="done"
         count={counts.done}
         className="text-success-foreground"
-        label={gt("{count} done", { count: counts.done })}
+        label={gt`${{ count: counts.done }} done`}
       />
     </span>
   );
@@ -304,7 +301,7 @@ function RailRowText(props: {
         {props.favorite ? (
           <StarIcon
             role="img"
-            aria-label={gt("Favorite")}
+            aria-label={gt`Favorite`}
             className="size-3 shrink-0 fill-current text-sidebar-muted-foreground"
           />
         ) : null}
@@ -478,7 +475,7 @@ export function RailProjectRow(props: {
           <ProjectFavicon project={group} className="size-4 shrink-0" />
           <RailNameInput
             name={group.displayName}
-            label={gt("Project name")}
+            label={gt`Project name`}
             onDone={(name) => actions.finishProjectRename(projectKey, name)}
           />
         </div>
@@ -512,7 +509,7 @@ export function RailProjectRow(props: {
         <RowMenuSlot open={menu.open}>
           <RowMenu
             menu={menu}
-            label={gt("Actions for {name}", { name: group.displayName })}
+            label={gt`Actions for ${{ name: group.displayName }}`}
             restoreFocus={actions.restoreMenuFocus}
           >
             <MenuItem onClick={() => actions.newThread(projectKey)}>
@@ -525,7 +522,7 @@ export function RailProjectRow(props: {
             </MenuItem>
             <MenuItem onClick={() => actions.setFavorite(projectKey, !props.favorite)}>
               {props.favorite ? <StarOffIcon /> : <StarIcon />}
-              {props.favorite ? gt("Remove from Favorites") : gt("Add to Favorites")}
+              {props.favorite ? gt`Remove from Favorites` : gt`Add to Favorites`}
             </MenuItem>
             <MenuSeparator />
             <MenuItem
@@ -717,7 +714,7 @@ export function RailFolderRow(props: {
           <FolderIcon aria-hidden className="size-4 shrink-0 text-(--sidebar-icon-color)" />
           <RailNameInput
             name={props.name}
-            label={gt("Folder name")}
+            label={gt`Folder name`}
             onDone={(name) => actions.finishRename(folderId, name)}
           />
         </div>
@@ -769,7 +766,7 @@ export function RailFolderRow(props: {
         <RowMenuSlot open={menu.open} className="right-6">
           <RowMenu
             menu={menu}
-            label={gt("Actions for {name}", { name: props.name })}
+            label={gt`Actions for ${{ name: props.name }}`}
             restoreFocus={actions.restoreMenuFocus}
           >
             <MenuItem onClick={() => actions.startRename(folderId)}>
@@ -851,8 +848,8 @@ export function RailNoProjectRow(props: {
       >
         <NoProjectChip className="size-4 rounded-sm text-3xs" />
         <RailRowText
-          name={gt("No Project")}
-          detail={props.project?.detail ?? gt("No open threads")}
+          name={gt`No Project`}
+          detail={props.project?.detail ?? gt`No open threads`}
           counts={props.project?.counts ?? null}
           emphasized
         />
@@ -867,7 +864,7 @@ export function RailNoProjectRow(props: {
         </RailTrailing>
       </button>
       <RowMenuSlot open={menu.open}>
-        <RowMenu menu={menu} label={gt("Actions for No Project")} restoreFocus={() => true}>
+        <RowMenu menu={menu} label={gt`Actions for No Project`} restoreFocus={() => true}>
           <MenuItem onClick={props.onNewThread}>
             <SquarePenIcon />
             <T>New Thread</T>
@@ -923,12 +920,7 @@ export function RailAllProjectsRow(props: {
       >
         <LayoutGridIcon className="size-2.5" />
       </span>
-      <RailRowText
-        name={gt("All Projects")}
-        detail={props.detail}
-        counts={props.counts}
-        emphasized
-      />
+      <RailRowText name={gt`All Projects`} detail={props.detail} counts={props.counts} emphasized />
       <span className="flex shrink-0 items-center gap-1.5">
         <RailStats counts={props.counts} topStatus={null} running={props.running} />
       </span>

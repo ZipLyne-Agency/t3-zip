@@ -6,7 +6,7 @@ import {
   type OpenThreadStatus,
 } from "@t3tools/client-runtime/state/thread-status-filter";
 import { isThreadMuted } from "@t3tools/shared/threadMute";
-import { msg } from "gt-react";
+import { msg, plural, part } from "gt-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 
@@ -16,7 +16,10 @@ export {
   type DoneSection,
   type OpenThreadStatus,
 } from "@t3tools/client-runtime/state/thread-status-filter";
-import { hasUnseenCompletion, resolveSidebarRowStatus } from "../Sidebar.logic";
+import {
+  hasUnseenCompletion,
+  resolveThreadListRowStatus,
+} from "@t3tools/client-runtime/state/thread-status";
 
 /**
  * A thread the rail and the tab strip count: not archived, snoozed or settled. Delegated
@@ -25,10 +28,12 @@ import { hasUnseenCompletion, resolveSidebarRowStatus } from "../Sidebar.logic";
  */
 export function isRailOpenThread(
   thread: Parameters<typeof effectiveSnoozed>[0] &
-    Pick<EnvironmentThreadShell, "archivedAt" | "settledOverride">,
+    Pick<EnvironmentThreadShell, "archivedAt" | "settledOverride" | "laterAt">,
   input: { readonly nowIso: string; readonly configLoaded: boolean },
 ): boolean {
   if (thread.archivedAt !== null) return false;
+  // T3 Zip: a thread set aside for later lists only on the Later shelf.
+  if (thread.laterAt != null) return false;
   if (!input.configLoaded) return true;
   if (thread.settledOverride === "settled") return false;
   return !effectiveSnoozed(thread, { now: input.nowIso });
@@ -53,14 +58,14 @@ export function backgroundRunningCount(
  * even when it asks something; its own icon still shows what it is doing.
  */
 export function resolveOpenThreadStatus(
-  thread: Parameters<typeof resolveSidebarRowStatus>[0] &
+  thread: Parameters<typeof resolveThreadListRowStatus>[0] &
     Parameters<typeof hasUnseenCompletion>[0] &
     Pick<EnvironmentThreadShell, "pendingBackgroundTasks">,
   muted: boolean,
 ): OpenThreadStatus {
   if (muted) return "idle";
   return openThreadStatusFromRow({
-    rowStatus: resolveSidebarRowStatus(thread),
+    rowStatus: resolveThreadListRowStatus(thread),
     muted,
     unseenCompletion: hasUnseenCompletion(thread),
     thread,
@@ -129,19 +134,17 @@ export function summarizeRailCounts(counts: RailCounts, resolve: MessageResolver
   if (counts.needs > 0) {
     parts.push(
       resolve(
-        msg("{count, plural, one {{count} needs you} other {{count} need you}}", {
-          count: counts.needs,
-        }),
+        msg`${plural({ count: counts.needs }, { one: part`${{ count: counts.needs }} needs you`, other: part`${{ count: counts.needs }} need you` })}`,
       ),
     );
   }
   if (counts.failed > 0) {
-    parts.push(resolve(msg("{count} failed", { count: counts.failed })));
+    parts.push(resolve(msg`${{ count: counts.failed }} failed`));
   }
   if (counts.working > 0) {
-    parts.push(resolve(msg("{count} working", { count: counts.working })));
+    parts.push(resolve(msg`${{ count: counts.working }} working`));
   }
-  if (counts.done > 0) parts.push(resolve(msg("{count} done", { count: counts.done })));
+  if (counts.done > 0) parts.push(resolve(msg`${{ count: counts.done }} done`));
   if (parts.length > 0) return parts.join(" · ");
   return counts.open > 0 ? resolve(msg("All quiet")) : resolve(msg("No open threads"));
 }
@@ -154,12 +157,10 @@ export function summarizeRailFolder(
 ): string {
   if (projectCount === 0) return resolve(msg("No projects"));
   const projects = resolve(
-    msg("{count, plural, one {{count} project} other {{count} projects}}", {
-      count: projectCount,
-    }),
+    msg`${plural({ count: projectCount }, { one: part`${{ count: projectCount }} project`, other: part`${{ count: projectCount }} projects` })}`,
   );
   return counts.failed > 0
-    ? resolve(msg("{projects} · {count} failed", { projects, count: counts.failed }))
+    ? resolve(msg`${{ projects }} · ${{ count: counts.failed }} failed`)
     : projects;
 }
 
@@ -176,9 +177,9 @@ export function railProjectAge(
   if (lastActiveMs === null) return null;
   const minutes = Math.max(0, Math.floor((nowMs - lastActiveMs) / 60_000));
   if (minutes < 1) return resolve(msg("just now"));
-  if (minutes < 60) return resolve(msg("{minutes}m ago", { minutes }));
-  if (minutes < 24 * 60) return resolve(msg("{hours}h ago", { hours: Math.floor(minutes / 60) }));
-  return resolve(msg("{days}d ago", { days: Math.floor(minutes / (24 * 60)) }));
+  if (minutes < 60) return resolve(msg`${{ minutes }}m ago`);
+  if (minutes < 24 * 60) return resolve(msg`${{ hours: Math.floor(minutes / 60) }}h ago`);
+  return resolve(msg`${{ days: Math.floor(minutes / (24 * 60)) }}d ago`);
 }
 
 export function railProjectDetail(
@@ -190,8 +191,8 @@ export function railProjectDetail(
   if (open === 0) return resolve(msg("No open threads"));
   const age = railProjectAge(lastActiveMs, nowMs, resolve);
   return age === null
-    ? resolve(msg("{open} open", { open }))
-    : resolve(msg("{open} open · {age}", { open, age }));
+    ? resolve(msg`${{ open }} open`)
+    : resolve(msg`${{ open }} open · ${{ age }}`);
 }
 
 export type RailDotState = "needs" | "failed" | "working" | "done" | "quiet";
@@ -230,9 +231,7 @@ export function railStatusDots(
 
 export function railNeedsLabel(needs: number, resolve: MessageResolver = m): string {
   return resolve(
-    msg("{count, plural, one {{count} thread needs you} other {{count} threads need you}}", {
-      count: needs,
-    }),
+    msg`${plural({ count: needs }, { one: part`${{ count: needs }} thread needs you`, other: part`${{ count: needs }} threads need you` })}`,
   );
 }
 
@@ -324,26 +323,26 @@ export function resolveRailTopStatus(
   if (state === "failed") {
     return {
       icon: "failed",
-      label: resolve(msg("Failed", { $context: "thread status label" })),
+      label: resolve(msg({ context: "thread status label" })`Failed`),
       className: "text-error-foreground",
     };
   }
   if (state === "done") {
     return {
       icon: "done",
-      label: resolve(msg("Done", { $context: "thread status label" })),
+      label: resolve(msg({ context: "thread status label" })`Done`),
       className: "text-success-foreground",
     };
   }
   const thread = threads[states.indexOf(state)]!;
-  const status = resolveSidebarRowStatus(thread);
+  const status = resolveThreadListRowStatus(thread);
   if (state === "working") {
     return {
       icon: "working",
       label:
         status === "preparing"
-          ? resolve(msg("Setting up", { $context: "thread status label" }))
-          : resolve(msg("Working", { $context: "thread status label" })),
+          ? resolve(msg({ context: "thread status label" })`Setting up`)
+          : resolve(msg({ context: "thread status label" })`Working`),
       className: "text-info-foreground",
     };
   }
@@ -351,25 +350,25 @@ export function resolveRailTopStatus(
     case "approval":
       return {
         icon: "approval",
-        label: resolve(msg("Approval", { $context: "thread status label" })),
+        label: resolve(msg({ context: "thread status label" })`Approval`),
         className: "text-warning-foreground",
       };
     case "request":
       return {
         icon: "request",
-        label: resolve(msg("Request", { $context: "thread status label" })),
+        label: resolve(msg({ context: "thread status label" })`Request`),
         className: "text-guest-foreground",
       };
     case "limited":
       return {
         icon: "failed",
-        label: resolve(msg("Limited", { $context: "thread status label" })),
+        label: resolve(msg({ context: "thread status label" })`Limited`),
         className: "text-warning-foreground",
       };
     default:
       return {
         icon: "input",
-        label: resolve(msg("Input", { $context: "thread status label" })),
+        label: resolve(msg({ context: "thread status label" })`Input`),
         className: "text-indigo-600 dark:text-indigo-300",
       };
   }

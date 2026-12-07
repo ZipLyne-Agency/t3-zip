@@ -10,11 +10,12 @@ import type { TimestampFormat } from "@t3tools/contracts/settings";
 import {
   AlarmClockIcon,
   BellOffIcon,
+  BookmarkIcon,
   ChevronDownIcon,
   CircleCheckIcon,
   EyeOffIcon,
 } from "lucide-react";
-import { msg, T, useGT } from "gt-react";
+import { msg, T, useGT, plural, part } from "gt-react";
 import { useState, type ReactNode } from "react";
 
 import { isThreadMuted } from "@t3tools/shared/threadMute";
@@ -31,10 +32,10 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { railRemuteInput } from "./railStatus.logic";
+import { railRemuteInput, type RailThreadState } from "./railStatus.logic";
 import type { RailListedThread, RailModel, RailProject } from "./useRailModel";
 
-type ShelfKind = "snoozed" | "muted" | "settled" | "hidden";
+type ShelfKind = "later" | "snoozed" | "muted" | "settled" | "hidden";
 
 /** A time as "6:00 PM", or "Tue 9:00 AM" when it is not today. */
 export function untilLabel(iso: string, timestampFormat: TimestampFormat): string {
@@ -76,7 +77,7 @@ function ShelfRow(props: {
       render={
         <button
           type="button"
-          aria-label={gt("{label}: {count}", { label: props.label, count: props.count })}
+          aria-label={gt`${{ label: props.label }}: ${{ count: props.count }}`}
           className="flex h-7 min-w-0 cursor-pointer items-center gap-1 rounded-md px-1.5 text-xs tabular-nums text-sidebar-muted-foreground outline-none hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[popup-open]:bg-sidebar-row-hover [&>svg]:size-3.5 [&>svg]:shrink-0"
         />
       }
@@ -208,7 +209,7 @@ function ShelfEmpty(props: { children: ReactNode }) {
 }
 
 /**
- * Snoozed (threads and projects), Muted, Settled and Hidden across every project, each opening
+ * Later, Snoozed (threads and projects), Muted, Settled and Hidden across every project, each opening
  * its own list. Folded, the block is one line of icons and counts.
  */
 export function RailShelves(props: {
@@ -229,8 +230,21 @@ export function RailShelves(props: {
   const compact = props.collapsed;
   const { model } = props;
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
-  const { setThreadMuted, unsnoozeThread, unsettleThread } = useThreadActions();
+  const { setThreadMuted, setThreadLater, unsnoozeThread, unsettleThread } = useThreadActions();
   const [openShelf, setOpenShelf] = useState<Exclude<ShelfKind, "settled"> | null>(null);
+  // A thread set aside still runs and can still need you; its row says so.
+  const laterDetail = (state: RailThreadState) => {
+    switch (state) {
+      case "needs":
+        return gt`Needs You`;
+      case "failed":
+        return gt`Failed`;
+      case "working":
+        return gt`Working`;
+      default:
+        return null;
+    }
+  };
   const openFromShelf = (thread: EnvironmentThreadShell) => {
     setOpenShelf(null);
     props.onSettledOpenChange(false);
@@ -251,7 +265,7 @@ export function RailShelves(props: {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Some threads could not be unmuted"),
+          title: gt`Some threads could not be unmuted`,
         }),
       );
     }
@@ -259,11 +273,9 @@ export function RailShelves(props: {
     toastManager.add(
       stackedThreadToast({
         type: "success",
-        title: gt("Unmuted {count, plural, one {{count} thread} other {{count} threads}}", {
-          count: unmuted.length,
-        }),
+        title: gt`Unmuted ${plural({ count: unmuted.length }, { one: part`${{ count: unmuted.length }} thread`, other: part`${{ count: unmuted.length }} threads` })}`,
         actionProps: {
-          children: gt("Undo"),
+          children: gt`Undo`,
           onClick: () => {
             const undoAt = Date.now();
             for (const thread of unmuted) {
@@ -274,7 +286,7 @@ export function RailShelves(props: {
               if (input === null) continue;
               void setThreadMuted(threadRefOf(thread), true, input.mutedUntil, {
                 undo: false,
-              }).then((result) => reportFailure(result, gt("Failed to mute again")));
+              }).then((result) => reportFailure(result, gt`Failed to mute again`));
             }
           },
         },
@@ -285,15 +297,48 @@ export function RailShelves(props: {
   const rows = (
     <>
       <ShelfRow
+        icon={<BookmarkIcon />}
+        label={gt({ context: "threads set aside to finish later" })`Later`}
+        count={model.later.length}
+        compact={compact}
+        open={openShelf === "later"}
+        onOpenChange={shelfOpenChange("later")}
+      >
+        <ShelfHeader title={gt`Finish Later`} count={model.later.length} />
+        {model.later.length === 0 ? (
+          <ShelfEmpty>
+            <T>Nothing set aside. Choose Finish later from a thread's menu.</T>
+          </ShelfEmpty>
+        ) : (
+          <ShelfList>
+            {model.later.map((entry) => (
+              <ShelfThreadRow
+                key={`${entry.thread.environmentId}:${entry.thread.id}`}
+                entry={entry}
+                detail={laterDetail(entry.state)}
+                action={{
+                  label: gt`Bring Back`,
+                  onClick: () =>
+                    void setThreadLater(threadRefOf(entry.thread), false).then((result) =>
+                      reportFailure(result, gt`Failed to bring the thread back`),
+                    ),
+                }}
+                onOpen={() => openFromShelf(entry.thread)}
+              />
+            ))}
+          </ShelfList>
+        )}
+      </ShelfRow>
+      <ShelfRow
         icon={<AlarmClockIcon />}
-        label={gt("Snoozed")}
+        label={gt`Snoozed`}
         count={model.snoozed.length + props.snoozedProjects.length}
         compact={compact}
         open={openShelf === "snoozed"}
         onOpenChange={shelfOpenChange("snoozed")}
       >
         <ShelfHeader
-          title={gt("Snoozed")}
+          title={gt`Snoozed`}
           count={model.snoozed.length + props.snoozedProjects.length}
         />
         {props.snoozedProjects.length > 0 ? (
@@ -308,10 +353,10 @@ export function RailShelves(props: {
                   project={project}
                   detail={
                     isIndefiniteSnooze(until)
-                      ? gt("Until You Wake It")
-                      : gt("Until {time}", { time: untilLabel(until, timestampFormat) })
+                      ? gt`Until You Wake It`
+                      : gt`Until ${{ time: untilLabel(until, timestampFormat) }}`
                   }
-                  actionLabel={gt("Wake")}
+                  actionLabel={gt`Wake`}
                   onAction={() => props.onWakeProject(project.group.projectKey)}
                   onOpen={() => {
                     setOpenShelf(null);
@@ -342,17 +387,15 @@ export function RailShelves(props: {
                 detail={
                   entry.thread.snoozedUntil
                     ? isIndefiniteSnooze(entry.thread.snoozedUntil)
-                      ? gt("Until You Wake It")
-                      : gt("Until {time}", {
-                          time: untilLabel(entry.thread.snoozedUntil, timestampFormat),
-                        })
+                      ? gt`Until You Wake It`
+                      : gt`Until ${{ time: untilLabel(entry.thread.snoozedUntil, timestampFormat) }}`
                     : null
                 }
                 action={{
-                  label: gt("Wake"),
+                  label: gt`Wake`,
                   onClick: () =>
                     void unsnoozeThread(threadRefOf(entry.thread)).then((result) =>
-                      reportFailure(result, gt("Failed to wake thread")),
+                      reportFailure(result, gt`Failed to wake thread`),
                     ),
                 }}
                 onOpen={() => openFromShelf(entry.thread)}
@@ -363,18 +406,16 @@ export function RailShelves(props: {
       </ShelfRow>
       <ShelfRow
         icon={<BellOffIcon />}
-        label={gt("Muted")}
+        label={gt`Muted`}
         count={model.muted.length}
         compact={compact}
         open={openShelf === "muted"}
         onOpenChange={shelfOpenChange("muted")}
       >
         <ShelfHeader
-          title={gt("Muted Threads")}
+          title={gt`Muted Threads`}
           count={model.muted.length}
-          description={gt(
-            "Alerts are off for these. Each one comes back on its own at the time shown.",
-          )}
+          description={gt`Alerts are off for these. Each one comes back on its own at the time shown.`}
         />
         {model.muted.length === 0 ? (
           <ShelfEmpty>
@@ -391,16 +432,14 @@ export function RailShelves(props: {
                   entry={entry}
                   detail={
                     entry.thread.mutedUntil
-                      ? gt("Until {time}", {
-                          time: untilLabel(entry.thread.mutedUntil, timestampFormat),
-                        })
-                      : gt("Until Unmuted")
+                      ? gt`Until ${{ time: untilLabel(entry.thread.mutedUntil, timestampFormat) }}`
+                      : gt`Until Unmuted`
                   }
                   action={{
-                    label: gt("Unmute"),
+                    label: gt`Unmute`,
                     onClick: () =>
                       void setThreadMuted(threadRefOf(entry.thread), false).then((result) =>
-                        reportFailure(result, gt("Failed to unmute thread")),
+                        reportFailure(result, gt`Failed to unmute thread`),
                       ),
                   }}
                   onOpen={() => openFromShelf(entry.thread)}
@@ -420,18 +459,16 @@ export function RailShelves(props: {
       </ShelfRow>
       <ShelfRow
         icon={<CircleCheckIcon />}
-        label={gt("Settled")}
+        label={gt`Settled`}
         count={model.settled.count}
         compact={compact}
         open={props.settledOpen}
         onOpenChange={props.onSettledOpenChange}
       >
-        <ShelfHeader title={gt("Settled Threads")} count={model.settled.count} />
+        <ShelfHeader title={gt`Settled Threads`} count={model.settled.count} />
         {model.settled.threads.length === 0 && !model.settled.loading ? (
           <ShelfEmpty>
-            {model.settled.failed
-              ? gt("Settled threads did not load.")
-              : gt("Nothing is settled yet.")}
+            {model.settled.failed ? gt`Settled threads did not load.` : gt`Nothing is settled yet.`}
           </ShelfEmpty>
         ) : (
           <ShelfList>
@@ -441,10 +478,10 @@ export function RailShelves(props: {
                 entry={entry}
                 detail={null}
                 action={{
-                  label: gt("Reopen"),
+                  label: gt`Reopen`,
                   onClick: () =>
                     void unsettleThread(threadRefOf(entry.thread)).then((result) =>
-                      reportFailure(result, gt("Failed to reopen thread")),
+                      reportFailure(result, gt`Failed to reopen thread`),
                     ),
                 }}
                 onOpen={() => openFromShelf(entry.thread)}
@@ -466,25 +503,23 @@ export function RailShelves(props: {
               disabled={model.settled.loading}
               onClick={model.settled.showMore}
             >
-              {model.settled.loading ? gt("Loading…") : gt("Show More")}
+              {model.settled.loading ? gt`Loading…` : gt`Show More`}
             </Button>
           </div>
         ) : null}
       </ShelfRow>
       <ShelfRow
         icon={<EyeOffIcon />}
-        label={gt("Hidden")}
+        label={gt`Hidden`}
         count={props.hidden.length}
         compact={compact}
         open={openShelf === "hidden"}
         onOpenChange={shelfOpenChange("hidden")}
       >
         <ShelfHeader
-          title={gt("Hidden Projects")}
+          title={gt`Hidden Projects`}
           count={props.hidden.length}
-          description={gt(
-            "Hidden projects stay in their folders. Show one to put it back where it was.",
-          )}
+          description={gt`Hidden projects stay in their folders. Show one to put it back where it was.`}
         />
         {props.hidden.length === 0 ? (
           <ShelfEmpty>
@@ -497,7 +532,7 @@ export function RailShelves(props: {
                 key={project.group.projectKey}
                 project={project}
                 detail={null}
-                actionLabel={gt("Show")}
+                actionLabel={gt`Show`}
                 onAction={() => props.onShowProject(project.group.projectKey)}
                 onOpen={() => {
                   setOpenShelf(null);
@@ -522,7 +557,7 @@ export function RailShelves(props: {
                 <button
                   type="button"
                   aria-expanded={false}
-                  aria-label={gt("Show lists")}
+                  aria-label={gt`Show lists`}
                   onClick={() => props.onCollapsedChange(false)}
                   className="ml-auto flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-sidebar-muted-foreground outline-none hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 />

@@ -54,8 +54,8 @@ export function AllTabsMenu(props: {
   const sideText = (tab: TabEntry) => {
     if (tab.mute !== null) {
       return tab.mute.until === null
-        ? gt("Until Unmuted")
-        : gt("Until {end}", { end: muteEndLabel(tab.mute.until, nowMs, formatTime) });
+        ? gt`Until Unmuted`
+        : gt`Until ${{ end: muteEndLabel(tab.mute.until, nowMs, formatTime) }}`;
     }
     const index = tabIndex.get(tab.key) ?? -1;
     return shortcutLabelForCommand(keybindings, threadJumpCommandForIndex(index));
@@ -75,7 +75,7 @@ export function AllTabsMenu(props: {
             className="shrink-0"
             size="xs"
             variant="ghost-muted"
-            aria-label={gt("All Tabs, {count} open", { count: tabs.length })}
+            aria-label={gt`All Tabs, ${{ count: tabs.length }} open`}
           />
         }
       >
@@ -87,8 +87,8 @@ export function AllTabsMenu(props: {
         <MenuSearchInput
           autoFocus
           value={query}
-          placeholder={gt("Find a Thread")}
-          aria-label={gt("Find a Thread")}
+          placeholder={gt`Find a Thread`}
+          aria-label={gt`Find a Thread`}
           onChange={(event) => setQuery(event.currentTarget.value)}
           onKeyDown={(event) => {
             if (event.key !== "Enter") return;
@@ -100,7 +100,7 @@ export function AllTabsMenu(props: {
         />
         {groups.length === 0 ? (
           <p className="px-2 py-3 text-center text-muted-foreground text-xs">
-            {tabs.length === 0 ? gt("No open threads in this project.") : gt("No threads match.")}
+            {tabs.length === 0 ? gt`No open threads in this project.` : gt`No threads match.`}
           </p>
         ) : (
           groups.map((group) => (
@@ -118,10 +118,7 @@ export function AllTabsMenu(props: {
                     onClick={() => choose(tab)}
                   >
                     {tab.kind === "draft" ? (
-                      <SquarePenIcon
-                        aria-label={gt("Unsent draft")}
-                        className={draftPenClassName}
-                      />
+                      <SquarePenIcon aria-label={gt`Unsent draft`} className={draftPenClassName} />
                     ) : tab.icon !== null ? (
                       <TopStatusIcon
                         icon={tab.icon.icon}
@@ -140,7 +137,7 @@ export function AllTabsMenu(props: {
                     </span>
                     {tab.mute !== null ? (
                       <BellOffIcon
-                        aria-label={gt("Muted", { $context: "adjective, a muted thread" })}
+                        aria-label={gt({ context: "adjective, a muted thread" })`Muted`}
                         className="size-3 text-muted-foreground"
                       />
                     ) : null}
@@ -159,7 +156,7 @@ export function AllTabsMenu(props: {
                   <Var>
                     {firstJump === lastJump
                       ? firstJump
-                      : gt("{first} to {last}", { first: firstJump, last: lastJump })}
+                      : gt`${{ first: firstJump }} to ${{ last: lastJump }}`}
                   </Var>{" "}
                   Jump to Tab
                 </T>

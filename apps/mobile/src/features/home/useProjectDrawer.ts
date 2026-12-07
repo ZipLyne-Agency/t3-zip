@@ -200,7 +200,7 @@ export function useProjectDrawer(input: {
     const muted = threadShelves.muted;
     void Promise.all(muted.map((thread) => onSetThreadMuted(thread, false))).then((results) => {
       if (results.some((ok) => !ok)) {
-        Dialog.alert(gt("Some threads could not be unmuted"), gt("Try again."));
+        Dialog.alert(gt`Some threads could not be unmuted`, gt`Try again.`);
       }
     });
   };

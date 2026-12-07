@@ -50,19 +50,19 @@ const COPY = {
     title: msg("Custom snooze"),
     description: msg("Choose when snoozed threads return to your inbox."),
     amountLabel: msg("Snooze for"),
-    submit: msg("Snooze", { $context: "verb" }),
+    submit: msg({ context: "verb" })`Snooze`,
   },
   project: {
     title: msg("Snooze project"),
     description: msg("Choose when this project comes back to your sidebar."),
     amountLabel: msg("Snooze for"),
-    submit: msg("Snooze", { $context: "verb" }),
+    submit: msg({ context: "verb" })`Snooze`,
   },
   mute: {
     title: msg("Mute until"),
     description: msg("Choose when this thread can notify you again."),
     amountLabel: msg("Mute for"),
-    submit: msg("Mute", { $context: "verb" }),
+    submit: msg({ context: "verb" })`Mute`,
   },
 } as const;
 
@@ -127,8 +127,8 @@ function CustomSnoozeDialog({ copy }: { readonly copy: (typeof COPY)[CustomTimeP
             if (!snoozedUntil) {
               setError(
                 mode === "date"
-                  ? gt("Choose a valid date and time in the future.")
-                  : gt("Enter a positive duration."),
+                  ? gt`Choose a valid date and time in the future.`
+                  : gt`Enter a positive duration.`,
               );
               return;
             }
@@ -142,7 +142,7 @@ function CustomSnoozeDialog({ copy }: { readonly copy: (typeof COPY)[CustomTimeP
           <DialogPanel>
             <div className="flex flex-col gap-4">
               <ToggleGroup
-                aria-label={gt("Schedule type")}
+                aria-label={gt`Schedule type`}
                 className="w-full *:flex-1"
                 value={[mode]}
                 onValueChange={(next) => {
@@ -182,7 +182,7 @@ function CustomSnoozeDialog({ copy }: { readonly copy: (typeof COPY)[CustomTimeP
                           })}
                           <CalendarIcon className="size-4 text-muted-foreground" />
                         </PopoverTrigger>
-                        <PopoverPopup align="start" aria-label={gt("Choose snooze date")}>
+                        <PopoverPopup align="start" aria-label={gt`Choose snooze date`}>
                           <Calendar
                             mode="single"
                             required
@@ -218,9 +218,11 @@ function CustomSnoozeDialog({ copy }: { readonly copy: (typeof COPY)[CustomTimeP
                 ) : (
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <NumberField
+                      key={locale ?? "system"}
                       id={`${id}-amount`}
                       min={0}
                       step="any"
+                      {...(locale === undefined ? {} : { locale })}
                       value={amount === "" ? null : Number(amount)}
                       onValueChange={(value) => {
                         setAmount(value === null ? "" : String(value));
@@ -229,16 +231,16 @@ function CustomSnoozeDialog({ copy }: { readonly copy: (typeof COPY)[CustomTimeP
                     >
                       <Label htmlFor={`${id}-amount`}>{m(copy.amountLabel)}</Label>
                       <NumberFieldGroup>
-                        <NumberFieldDecrement aria-label={gt("Decrease duration")} />
+                        <NumberFieldDecrement aria-label={gt`Decrease duration`} />
                         <NumberFieldInput required />
-                        <NumberFieldIncrement aria-label={gt("Increase duration")} />
+                        <NumberFieldIncrement aria-label={gt`Increase duration`} />
                       </NumberFieldGroup>
                     </NumberField>
                     <Label className="flex min-w-0 flex-col items-stretch" htmlFor={`${id}-unit`}>
                       <T context="unit of time">Unit</T>
                       <Select
                         value={unit}
-                        items={{ minutes: gt("Minutes"), hours: gt("Hours"), days: gt("Days") }}
+                        items={{ minutes: gt`Minutes`, hours: gt`Hours`, days: gt`Days` }}
                         onValueChange={(value) => {
                           if (value === "minutes" || value === "hours" || value === "days")
                             setUnit(value);

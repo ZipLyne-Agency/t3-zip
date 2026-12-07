@@ -133,6 +133,8 @@ export interface ThreadStatusProjectGroup {
   readonly title: string;
   readonly project: EnvironmentProject;
   readonly scratch: boolean;
+  /** Where the project sits in the project list; headings follow it so projects never move. */
+  readonly rank: number;
 }
 
 /** Each project's group, by `environmentId:projectId`, from the scopes the project filter offers. */
@@ -140,24 +142,25 @@ export function buildThreadStatusProjectGroups(
   scopes: ReadonlyArray<HomeProjectScope>,
 ): ReadonlyMap<string, ThreadStatusProjectGroup> {
   const groups = new Map<string, ThreadStatusProjectGroup>();
-  for (const scope of scopes) {
+  scopes.forEach((scope, rank) => {
     const group = {
       key: scope.key,
       title: scope.title,
       project: scope.representative,
       scratch: scope.representative.isScratch === true,
+      rank,
     };
     for (const ref of scope.projectRefs) {
       groups.set(scopedProjectKey(ref.environmentId, ref.projectId), group);
     }
-  }
+  });
   return groups;
 }
 
 /**
  * One filter's rows. Done is New, then Opened, the first heading carrying Clear All. With
  * `projectGroups` (every project shown) each heading splits by project as the desktop column
- * does: projects in the order of their newest thread, threads newest first.
+ * does: projects in the project list's order, so they stay put, threads newest first.
  */
 export function buildThreadStatusListItems(input: {
   readonly entries: ReadonlyArray<ThreadStatusEntry>;
@@ -255,7 +258,10 @@ export function buildThreadStatusFilterRows(input: {
 
 const UNKNOWN_PROJECT_KEY = "unknown";
 
-/** Projects in the order of their first thread here, each keeping its threads' order. */
+/**
+ * Projects in the project list's order, so a project never moves when one of its threads
+ * changes; each keeps its threads' order. Threads of an unknown project go last.
+ */
 function groupByProject(
   entries: ReadonlyArray<ThreadStatusEntry>,
   projectGroups: ReadonlyMap<string, ThreadStatusProjectGroup>,
@@ -273,7 +279,11 @@ function groupByProject(
     if (existing) existing.entries.push(entry);
     else groups.set(key, { key, group, entries: [entry] });
   }
-  return [...groups.values()];
+  return [...groups.values()].sort(
+    (left, right) =>
+      (left.group?.rank ?? Number.MAX_SAFE_INTEGER) -
+      (right.group?.rank ?? Number.MAX_SAFE_INTEGER),
+  );
 }
 
 function markLast(items: ThreadListV2Item[], last = true): ThreadListV2Item[] {

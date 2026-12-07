@@ -1,15 +1,15 @@
 import { DEFAULT_SIDEBAR_LAYOUT, SidebarLayout } from "@t3tools/contracts/settings";
 import * as Schema from "effect/Schema";
-import { msg, useGT, useMessages } from "gt-react";
+import { msg, useGT, useMessages, type Msg } from "gt-react";
 
 import { SettingResetButton, SettingsRow } from "../settings/settingsLayout";
 import { useSearchableSetting } from "../settings/settingsSearch";
 import { useScopedSettings, useUpdateScopedSettings } from "../settings/useScopedSettings";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 
-const SIDEBAR_LAYOUT_LABELS: Record<SidebarLayout, string> = {
+const SIDEBAR_LAYOUT_LABELS: Record<SidebarLayout, string | Msg> = {
   "project-rail": msg("Project Rail"),
-  classic: msg("Classic", { $context: "sidebar layout" }),
+  classic: msg({ context: "sidebar layout" })`Classic`,
 };
 const isSidebarLayout = Schema.is(SidebarLayout);
 
@@ -23,13 +23,11 @@ export function SidebarLayoutSettingsRow() {
   return (
     <SettingsRow
       {...setting("sidebar-layout")}
-      description={gt(
-        "Project Rail lists your projects with what needs you, in your own order and folders. Classic lists every thread. Narrow windows always use Classic.",
-      )}
+      description={gt`Project Rail lists your projects with what needs you, in your own order and folders. Classic lists every thread. Narrow windows always use Classic.`}
       resetAction={
         sidebarLayout !== DEFAULT_SIDEBAR_LAYOUT ? (
           <SettingResetButton
-            ariaLabel={gt("Reset sidebar layout to default")}
+            ariaLabel={gt`Reset sidebar layout to default`}
             onClick={() => updateSettings({ sidebarLayout: DEFAULT_SIDEBAR_LAYOUT })}
           />
         ) : null
@@ -41,7 +39,7 @@ export function SidebarLayoutSettingsRow() {
             if (isSidebarLayout(value)) updateSettings({ sidebarLayout: value });
           }}
         >
-          <SelectTrigger size="sm" className="w-full sm:w-44" aria-label={gt("Sidebar layout")}>
+          <SelectTrigger size="sm" className="w-full sm:w-44" aria-label={gt`Sidebar layout`}>
             <SelectValue>{m(SIDEBAR_LAYOUT_LABELS[sidebarLayout])}</SelectValue>
           </SelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>

@@ -102,9 +102,7 @@ export function projectDrawerProjectMenu(
       state: input.folderId === null ? "on" : "off",
     },
   ];
-  const folderTitle = resolve(
-    msg("Folder", { $context: "menu group: the folder a project is in" }),
-  );
+  const folderTitle = resolve(msg({ context: "menu group: the folder a project is in" })`Folder`);
   const newFolder: MenuAction = {
     id: "new-folder",
     title: resolve(msg("New Folder…")),
@@ -121,7 +119,7 @@ export function projectDrawerProjectMenu(
         title: preset.label,
         subtitle: preset.whenLabel,
       })),
-      { id: "snooze:custom", title: resolve(msg("Custom…", { $context: "custom snooze time" })) },
+      { id: "snooze:custom", title: resolve(msg({ context: "custom snooze time" })`Custom…`) },
     ],
   };
   const hide: MenuAction = {

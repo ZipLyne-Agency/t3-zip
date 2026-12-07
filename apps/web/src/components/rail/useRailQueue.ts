@@ -1,5 +1,5 @@
 import { useUiStateStore } from "../../uiStateStore";
-import { resolveSidebarRowStatus } from "../Sidebar.logic";
+import { resolveThreadListRowStatus } from "@t3tools/client-runtime/state/thread-status";
 import type { ThreadTabsSource, ThreadTabEntry } from "../tabs/useThreadTabs";
 import { buildThreadTabEntries, useThreadTabsSource } from "../tabs/useThreadTabs";
 import { findThreadGroup } from "../tabs/threadTabs.logic";
@@ -31,7 +31,7 @@ export interface RailQueue {
 function waitingReason(tab: ThreadTabEntry): RailWaitingReason | null {
   if (tab.status === "failed") return "failed";
   if (tab.status !== "needs") return null;
-  const status = resolveSidebarRowStatus(tab.thread);
+  const status = resolveThreadListRowStatus(tab.thread);
   return status === "approval" || status === "request" || status === "limited" ? status : "input";
 }
 

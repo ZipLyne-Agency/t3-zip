@@ -118,8 +118,8 @@ export function RailCollapsed(props: {
     props.noProject !== null && props.selectedProjectKey === props.noProject.group.projectKey;
   const noProjectBadge = props.showNoProject ? (
     <Badge
-      label={gt("No Project")}
-      detail={props.noProject?.summary ?? gt("No open threads")}
+      label={gt`No Project`}
+      detail={props.noProject?.summary ?? gt`No open threads`}
       needs={props.noProject?.counts.needs ?? 0}
       working={(props.noProject?.counts.working ?? 0) > 0}
       selected={noProjectSelected}
@@ -204,7 +204,7 @@ export function RailCollapsed(props: {
         </div>
       ) : null}
       <ScrollArea hideScrollbars scrollFade className="min-h-0 flex-1">
-        <nav aria-label={gt("Projects")} className="flex flex-col gap-1 py-1">
+        <nav aria-label={gt`Projects`} className="flex flex-col gap-1 py-1">
           {items}
         </nav>
       </ScrollArea>
@@ -225,7 +225,7 @@ export function RailCollapsed(props: {
             render={
               <button
                 type="button"
-                aria-label={gt("Settings")}
+                aria-label={gt`Settings`}
                 onClick={() => void navigate({ to: "/settings" })}
                 className="mx-auto flex size-10 cursor-pointer items-center justify-center rounded-lg text-sidebar-muted-foreground outline-none hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               />

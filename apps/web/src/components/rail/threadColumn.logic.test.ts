@@ -10,6 +10,7 @@ import {
   resolveColumnDraftedKeys,
   resolveThreadColumnFilter,
   resolveThreadColumnScope,
+  shownWorkingDoneSections,
   threadColumnFits,
   type ThreadColumnItem,
 } from "./threadColumn.logic";
@@ -75,11 +76,11 @@ describe("resolveThreadColumnScope", () => {
 
 describe("threadColumnFits", () => {
   it("needs room for the rail, the column and the chat", () => {
-    expect(threadColumnFits(1152, false)).toBe(true);
-    expect(threadColumnFits(1151, false)).toBe(false);
+    expect(threadColumnFits(1152, false, 16)).toBe(true);
+    expect(threadColumnFits(1151, false, 16)).toBe(false);
     // Folding the rail frees room for the column.
-    expect(threadColumnFits(1008, true)).toBe(true);
-    expect(threadColumnFits(1007, true)).toBe(false);
+    expect(threadColumnFits(1008, true, 16)).toBe(true);
+    expect(threadColumnFits(1007, true, 16)).toBe(false);
   });
 });
 
@@ -207,6 +208,46 @@ describe("buildWorkingDoneHalves", () => {
     expect(halves.done).toEqual([]);
     expect(ids(halves.working)).toEqual([["working", ["run"]]]);
   });
+
+  it("shows Done then Working, and leaves out Working while it is folded away", () => {
+    const halves = buildWorkingDoneHalves(items, NOW);
+    const keys = (collapsed: boolean) =>
+      shownWorkingDoneSections(halves, collapsed).flatMap((section) =>
+        section.items.map((entry) => entry.key),
+      );
+    expect(keys(false)).toEqual([
+      "fresh",
+      "seen",
+      "run-new",
+      "run-old",
+      "draft",
+      "finished-with-text",
+    ]);
+    expect(keys(true)).toEqual(["fresh", "seen"]);
+  });
+
+  it("does not move on into a folded Working half when the last Done thread goes", () => {
+    const halves = buildWorkingDoneHalves(items, NOW);
+    const next = (collapsed: boolean) =>
+      nextThreadAfterRemoval(
+        shownWorkingDoneSections(halves, collapsed).flatMap((section) => section.items),
+        new Set(["seen"]),
+        "seen",
+      )?.key ?? null;
+    expect(next(false)).toBe("run-new");
+    expect(next(true)).toBe("fresh");
+    const onlyDone = buildWorkingDoneHalves(
+      [item("last", { status: "done" }), item("run", { status: "working" })],
+      NOW,
+    );
+    expect(
+      nextThreadAfterRemoval(
+        shownWorkingDoneSections(onlyDone, true).flatMap((section) => section.items),
+        new Set(["last"]),
+        "last",
+      ),
+    ).toBeNull();
+  });
 });
 
 describe("resolveThreadColumnFilter", () => {
@@ -295,6 +336,23 @@ describe("groupThreadColumnItemsByProject", () => {
     expect(groups.map((group) => [group.projectKey, group.items.map((x) => x.key)])).toEqual([
       ["b", ["1", "3"]],
       ["a", ["2"]],
+    ]);
+  });
+
+  it("keeps projects in the rail's order whichever thread changed last", () => {
+    const groups = groupThreadColumnItemsByProject(
+      [
+        { key: "1", projectKey: "b" },
+        { key: "2", projectKey: "x" },
+        { key: "3", projectKey: "a" },
+        { key: "4", projectKey: "b" },
+      ],
+      ["a", "b"],
+    );
+    expect(groups.map((group) => [group.projectKey, group.items.map((x) => x.key)])).toEqual([
+      ["a", ["3"]],
+      ["b", ["1", "4"]],
+      ["x", ["2"]],
     ]);
   });
 });

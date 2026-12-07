@@ -239,7 +239,7 @@ export function ThreadTabStrip(props: {
     >
       {edges.left ? (
         <Button
-          aria-label={gt("Scroll Tabs Left")}
+          aria-label={gt`Scroll Tabs Left`}
           className="shrink-0"
           size="icon-xs"
           variant="ghost-muted"
@@ -255,7 +255,7 @@ export function ThreadTabStrip(props: {
         <div className="flex h-full w-max min-w-full items-center gap-1">
           <div
             role="tablist"
-            aria-label={gt("Open Threads")}
+            aria-label={gt`Open Threads`}
             className="flex h-full items-center gap-1"
             onKeyDown={onTabListKeyDown}
           >
@@ -286,7 +286,7 @@ export function ThreadTabStrip(props: {
       </div>
       {edges.right ? (
         <Button
-          aria-label={gt("Scroll Tabs Right")}
+          aria-label={gt`Scroll Tabs Right`}
           className="shrink-0"
           size="icon-xs"
           variant="ghost-muted"
@@ -354,7 +354,7 @@ function TabChip(props: TabChipProps) {
   // As in the sidebar, the open thread does not flag its own draft.
   const hasDraft = props.hasUnsentDraft && !active;
   const gt = useGT();
-  const closeLabel = tab.kind === "draft" ? gt("Discard Draft") : gt("Settle Thread");
+  const closeLabel = tab.kind === "draft" ? gt`Discard Draft` : gt`Settle Thread`;
   const statusLabel = tab.kind === "thread" && tab.icon !== null ? tab.icon.label : null;
   const leading =
     tab.kind === "thread" && tab.icon !== null ? (
@@ -377,7 +377,7 @@ function TabChip(props: TabChipProps) {
         <Tooltip>
           <TooltipTrigger
             render={<span role="img" className="inline-flex shrink-0" />}
-            aria-label={gt("Unsent draft")}
+            aria-label={gt`Unsent draft`}
           >
             <SquarePenIcon aria-hidden className={draftPenClassName} />
           </TooltipTrigger>
@@ -392,7 +392,7 @@ function TabChip(props: TabChipProps) {
     tab.title,
     statusLabel,
     props.muteLabel,
-    hasDraft ? gt("Unsent draft") : null,
+    hasDraft ? gt`Unsent draft` : null,
   ]
     .filter((part) => part !== null)
     .join(", ");
@@ -515,7 +515,7 @@ export function TabRenameInput(props: {
   return (
     <input
       autoFocus
-      aria-label={gt("Thread Title")}
+      aria-label={gt`Thread Title`}
       defaultValue={tab.title}
       data-keybinding-capture
       onFocus={(event) => event.currentTarget.select()}
@@ -536,7 +536,7 @@ function NewThreadTabButton(props: {
       <TooltipTrigger
         render={
           <Button
-            aria-label={gt("New Thread")}
+            aria-label={gt`New Thread`}
             className="shrink-0"
             size="icon-xs"
             variant="ghost-muted"

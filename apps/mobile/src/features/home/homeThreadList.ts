@@ -1,8 +1,4 @@
-import {
-  buildProjectGroups,
-  pickableProjectGroups,
-  resolveScratchProjectScopeKey,
-} from "@t3tools/client-runtime/state/project-grouping";
+import * as HomeProjectScopes from "@t3tools/client-runtime/state/home-project-scopes";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
@@ -11,41 +7,20 @@ import {
   getThreadSortTimestamp,
   toSortableTimestamp,
 } from "@t3tools/client-runtime/state/thread-sort";
-import type {
-  EnvironmentId,
-  ScopedProjectRef,
-  SidebarProjectGroupingMode,
-  SidebarProjectSortOrder,
-} from "@t3tools/contracts";
-import * as Arr from "effect/Array";
-import * as Order from "effect/Order";
+import type { EnvironmentId, SidebarProjectGroupingMode } from "@t3tools/contracts";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 
-export type HomeProjectSortOrder = Exclude<SidebarProjectSortOrder, "manual">;
-
-export interface HomeProjectScope {
-  readonly key: string;
-  readonly title: string;
-  readonly representative: EnvironmentProject;
-  readonly projects: ReadonlyArray<EnvironmentProject>;
-  readonly projectRefs: ReadonlyArray<ScopedProjectRef>;
-  readonly pinned: boolean;
-  readonly archived: boolean;
-}
-
-function getProjectSortTimestamp(
-  project: EnvironmentProject,
-  sortOrder: HomeProjectSortOrder,
-): number {
-  return sortOrder === "created_at"
-    ? (toSortableTimestamp(project.createdAt) ?? Number.NEGATIVE_INFINITY)
-    : (toSortableTimestamp(project.updatedAt) ??
-        toSortableTimestamp(project.createdAt) ??
-        Number.NEGATIVE_INFINITY);
-}
+export {
+  findHomeProjectScope,
+  homeProjectIconFallbacksByKey,
+  resolveHomeProjectFilterScope,
+  sortHomeProjectScopes,
+  type HomeProjectScope,
+  type HomeProjectSortOrder,
+} from "@t3tools/client-runtime/state/home-project-scopes";
 
 export function buildHomeProjectScopes(
   input: {
@@ -54,75 +29,30 @@ export function buildHomeProjectScopes(
     readonly projectGroupingMode: SidebarProjectGroupingMode;
   },
   resolve: MessageResolver = m,
-): ReadonlyArray<HomeProjectScope> {
-  const projects = input.projects.filter(
-    (project) => input.environmentId === null || project.environmentId === input.environmentId,
-  );
-  return buildProjectGroups(
-    {
-      projects,
-      groupScratchProjects: true,
-      settings: {
-        sidebarProjectGroupingMode: input.projectGroupingMode,
-        sidebarProjectGroupingOverrides: {},
-      },
-    },
-    resolve,
-  ).map((group) => {
-    return {
-      key: group.key,
-      title: group.label,
-      representative: group.representative,
-      projects: group.members.map((member) => member.project),
-      projectRefs: group.memberProjectRefs,
-      pinned: group.pinned,
-      archived: group.archived,
-    };
-  });
+): ReadonlyArray<HomeProjectScopes.HomeProjectScope> {
+  return HomeProjectScopes.buildHomeProjectScopes(input, resolve);
 }
 
-/** The scope the thread list's project filter shows; an archived or unknown key shows all projects. */
-export function resolveHomeProjectFilterScope(
-  scopes: ReadonlyArray<HomeProjectScope>,
-  projects: ReadonlyArray<EnvironmentProject>,
-  options: {
-    readonly selectedProjectKey: string | null;
-    readonly projectGroupingMode: SidebarProjectGroupingMode;
-  },
-): HomeProjectScope | null {
-  // A legacy per-environment scratch key resolves here; the stored value is only
-  // rewritten when the user picks a filter.
-  const key = resolveScratchProjectScopeKey(options.selectedProjectKey, projects, {
-    sidebarProjectGroupingMode: options.projectGroupingMode,
-    sidebarProjectGroupingOverrides: {},
-  });
-  return pickableProjectGroups(scopes).find((scope) => scope.key === key) ?? null;
+function getProjectSortTimestamp(
+  project: EnvironmentProject,
+  sortOrder: HomeProjectScopes.HomeProjectSortOrder,
+): number {
+  return sortOrder === "created_at"
+    ? (toSortableTimestamp(project.createdAt) ?? Number.NEGATIVE_INFINITY)
+    : (toSortableTimestamp(project.updatedAt) ??
+        toSortableTimestamp(project.createdAt) ??
+        Number.NEGATIVE_INFINITY);
 }
 
-export function findHomeProjectScope(
-  scopes: ReadonlyArray<HomeProjectScope>,
-  key: string | null,
-): HomeProjectScope | null {
-  if (key === null) {
-    return null;
-  }
-  return (
-    scopes.find((scope) => scope.key === key) ??
-    scopes.find((scope) =>
-      scope.projectRefs.some(
-        (projectRef) => scopedProjectKey(projectRef.environmentId, projectRef.projectId) === key,
-      ),
-    ) ??
-    null
-  );
-}
-
-/** Each scope's sort time: its latest thread or pending task, else its projects' own time. */
+/**
+ * T3 Zip: each scope's sort time for the project switcher drawer, using the same rule as
+ * the shared sortHomeProjectScopes: its latest thread or pending task, else its projects' own time.
+ */
 export function homeProjectScopeActivity(input: {
-  readonly scopes: ReadonlyArray<HomeProjectScope>;
+  readonly scopes: ReadonlyArray<HomeProjectScopes.HomeProjectScope>;
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
   readonly pendingTasks: ReadonlyArray<PendingNewTask>;
-  readonly projectSortOrder: HomeProjectSortOrder;
+  readonly projectSortOrder: HomeProjectScopes.HomeProjectSortOrder;
 }): ReadonlyMap<string, number> {
   const scopeKeyByProjectRef = new Map(
     input.scopes.flatMap((scope) =>
@@ -165,29 +95,5 @@ export function homeProjectScopeActivity(input: {
           ),
         ),
     ]),
-  );
-}
-
-export function sortHomeProjectScopes(input: {
-  readonly scopes: ReadonlyArray<HomeProjectScope>;
-  readonly threads: ReadonlyArray<EnvironmentThreadShell>;
-  readonly pendingTasks: ReadonlyArray<PendingNewTask>;
-  readonly projectSortOrder: HomeProjectSortOrder;
-}): ReadonlyArray<HomeProjectScope> {
-  const activityByScope = homeProjectScopeActivity(input);
-  return Arr.sort(
-    input.scopes,
-    Order.mapInput(
-      Order.Struct({
-        timestamp: Order.flip(Order.Number),
-        title: Order.String,
-        key: Order.String,
-      }),
-      (scope: HomeProjectScope) => ({
-        timestamp: activityByScope.get(scope.key) ?? Number.NEGATIVE_INFINITY,
-        title: scope.title,
-        key: scope.key,
-      }),
-    ),
   );
 }

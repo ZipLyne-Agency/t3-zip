@@ -23,14 +23,14 @@ export const CUSTOM_TIME_SHEET_COPY = {
     title: msg("Custom snooze"),
     modeLabel: msg("Snooze mode"),
     untilLabel: msg("Snooze until"),
-    submit: msg("Snooze", { $context: "verb, confirm button" }),
+    submit: msg({ context: "verb, confirm button" })`Snooze`,
     cancelLabel: msg("Cancel custom snooze"),
   },
   mute: {
     title: msg("Mute notifications"),
     modeLabel: msg("Mute mode"),
     untilLabel: msg("Mute until"),
-    submit: msg("Mute", { $context: "verb, confirm button" }),
+    submit: msg({ context: "verb, confirm button" })`Mute`,
     cancelLabel: msg("Cancel muting"),
   },
 } as const;

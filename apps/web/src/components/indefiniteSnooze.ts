@@ -1,14 +1,20 @@
 import { msg } from "gt-react";
-import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
+import {
+  INDEFINITE_SNOOZE_UNTIL,
+  type SnoozePreset,
+} from "@t3tools/client-runtime/state/thread-settled";
 
 /**
  * "Snooze until I wake it" (T3 Zip). A snooze always carries a wake time on the server, so an
  * open-ended one is a wake time so far ahead that it never arrives. Every server that supports
  * snooze accepts it, and Wake, Undo and a new message end it like any other snooze.
  */
-export const INDEFINITE_SNOOZE_UNTIL = "9999-12-31T23:59:59.000Z";
+export { INDEFINITE_SNOOZE_UNTIL };
 
 export const INDEFINITE_SNOOZE_ID = "forever";
+
+/** Upstream's own open-ended choice ("Indefinitely"), which the shared presets now end with. */
+export const UPSTREAM_INDEFINITE_SNOOZE_ID = "indefinite";
 
 // Anything this far ahead was not picked from a clock or a calendar.
 const INDEFINITE_FROM_MS = Date.UTC(9000, 0, 1);
@@ -29,5 +35,7 @@ export const INDEFINITE_SNOOZE_PRESET: SnoozePreset = {
 export function timedSnoozePresets(
   presets: ReadonlyArray<SnoozePreset>,
 ): ReadonlyArray<SnoozePreset> {
-  return presets.filter((preset) => preset.id !== INDEFINITE_SNOOZE_ID);
+  return presets.filter(
+    (preset) => preset.id !== INDEFINITE_SNOOZE_ID && preset.id !== UPSTREAM_INDEFINITE_SNOOZE_ID,
+  );
 }

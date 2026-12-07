@@ -15,7 +15,7 @@ export function UnsentDraftMarker(props: { readonly visible: boolean }) {
     <View
       accessible={props.visible}
       accessibilityRole="image"
-      accessibilityLabel={props.visible ? gt("Unsent draft") : undefined}
+      accessibilityLabel={props.visible ? gt`Unsent draft` : undefined}
       importantForAccessibility={props.visible ? "auto" : "no-hide-descendants"}
       className="items-center justify-center"
       style={{ width: MARKER_SIZE, height: MARKER_SIZE }}

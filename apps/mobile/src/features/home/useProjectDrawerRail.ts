@@ -140,7 +140,7 @@ export function useProjectDrawerRail(input: {
       if (appAtomRegistry.get(pendingRailsAtom).get(environmentId) === write) {
         setPending(environmentId, null);
       }
-      Dialog.alert(gt("Could not save the project list"), gt("Try again."));
+      Dialog.alert(gt`Could not save the project list`, gt`Try again.`);
     });
   };
 

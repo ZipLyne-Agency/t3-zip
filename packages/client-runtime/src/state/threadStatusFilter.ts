@@ -10,6 +10,10 @@ import type { EnvironmentThreadShell } from "./models.ts";
 
 /** A thread's row status, as both apps' thread lists derive it. */
 export type ThreadRowStatus =
+  // Lost contact with a live run; it counts as the work it was doing until it reconnects.
+  | "connecting"
+  | "reconnecting"
+  | "offline"
   | "approval"
   | "input"
   | "request"
@@ -43,6 +47,9 @@ export function openThreadStatusFromRow(input: {
       return "needs";
     case "failed":
       return "failed";
+    case "connecting":
+    case "reconnecting":
+    case "offline":
     case "preparing":
     case "working":
       return "working";

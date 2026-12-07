@@ -1,6 +1,6 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { ThreadStatusFilterCounts } from "@t3tools/client-runtime/state/thread-status-filter";
-import { useGT } from "gt-react-native";
+import { n, part, plural, useGT } from "gt-react-native";
 import { memo } from "react";
 import { Pressable, View } from "react-native";
 
@@ -37,17 +37,17 @@ export const ThreadStatusFilterBar = memo(function ThreadStatusFilterBar(props: 
   const label = (filter: ThreadListStatusFilter) => {
     switch (filter) {
       case "all":
-        return gt("All", { $context: "thread list filter: every open thread" });
+        return gt({ context: "thread list filter: every open thread" })`All`;
       case "waiting":
-        return gt("Waiting", { $context: "thread list filter: threads waiting on you" });
+        return gt({ context: "thread list filter: threads waiting on you" })`Waiting`;
       case "working":
-        return gt("Working", { $context: "thread list filter: running threads" });
+        return gt({ context: "thread list filter: running threads" })`Working`;
       case "done":
-        return gt("Done", { $context: "thread list filter: finished threads" });
+        return gt({ context: "thread list filter: finished threads" })`Done`;
       case "workingDone":
-        return gt("Working · Done", {
-          $context: "thread list filter: running and finished threads together, for one project",
-        });
+        return gt({
+          context: "thread list filter: running and finished threads together, for one project",
+        })`Working · Done`;
     }
   };
   const count = (filter: "all" | "waiting" | "working" | "done") =>
@@ -84,14 +84,11 @@ export const ThreadStatusFilterBar = memo(function ThreadStatusFilterBar(props: 
             accessibilityState={{ selected }}
             accessibilityLabel={
               filter === "workingDone"
-                ? gt("Working: {working}, Done: {done}", {
-                    working: props.counts.working,
-                    done: props.counts.done,
-                  })
-                : gt("{name}, {count, plural, one {# thread} other {# threads}}", {
-                    name,
-                    count: count(filter),
-                  })
+                ? gt`Working: ${{ working: props.counts.working }}, Done: ${{ done: props.counts.done }}`
+                : gt`${{ name }}, ${plural(
+                    { count: count(filter) },
+                    { one: part`${n} thread`, other: part`${n} threads` },
+                  )}`
             }
             onPress={() => props.onSelect(filter)}
             className={cn(
@@ -149,8 +146,8 @@ export const ThreadStatusSectionHeader = memo(function ThreadStatusSectionHeader
   const sidebar = props.pane === "sidebar";
   const label =
     props.section === "new"
-      ? gt("New", { $context: "Done section: finished threads you have not opened" })
-      : gt("Opened", { $context: "Done section: finished threads you opened but not cleared" });
+      ? gt({ context: "Done section: finished threads you have not opened" })`New`
+      : gt({ context: "Done section: finished threads you opened but not cleared" })`Opened`;
   return (
     <View
       className={cn(
@@ -179,10 +176,13 @@ export const ThreadStatusSectionHeader = memo(function ThreadStatusSectionHeader
       {props.clearAllCount > 0 ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt(
-            "{count, plural, one {Clear # thread from Done} other {Clear all # threads from Done}}",
+          accessibilityLabel={gt`${plural(
             { count: props.clearAllCount },
-          )}
+            {
+              one: part`Clear ${n} thread from Done`,
+              other: part`Clear all ${n} threads from Done`,
+            },
+          )}`}
           hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
           onPress={props.onClearAll}
           className="min-h-[28px] justify-center active:opacity-60"
@@ -191,7 +191,7 @@ export const ThreadStatusSectionHeader = memo(function ThreadStatusSectionHeader
             numberOfLines={1}
             className="text-xs font-t3-semibold text-adaptive-emerald-700-300"
           >
-            {gt("Clear All", { $context: "button: clear every finished thread from Done" })}
+            {gt({ context: "button: clear every finished thread from Done" })`Clear All`}
           </AppText>
         </Pressable>
       ) : null}
@@ -211,16 +211,16 @@ export const ThreadStatusProjectHeader = memo(function ThreadStatusProjectHeader
 }) {
   const gt = useGT();
   const sidebar = props.pane === "sidebar";
-  const title = props.title ?? gt("Unknown Project");
+  const title = props.title ?? gt`Unknown Project`;
   const { project } = props;
   return (
     <View
       accessible
       accessibilityRole="header"
-      accessibilityLabel={gt("{title}, {count, plural, one {# thread} other {# threads}}", {
-        title,
-        count: props.count,
-      })}
+      accessibilityLabel={gt`${{ title }}, ${plural(
+        { count: props.count },
+        { one: part`${n} thread`, other: part`${n} threads` },
+      )}`}
       className={cn("mt-2 min-h-[28px] flex-row items-center gap-2", sidebar ? "px-3" : "px-5")}
     >
       {project && !props.scratch ? (

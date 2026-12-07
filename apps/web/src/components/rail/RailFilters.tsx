@@ -1,11 +1,12 @@
 import type { ThreadStatusFilter } from "@t3tools/client-runtime/state/thread-status-filter";
 import { CheckCheckIcon } from "lucide-react";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import type { KeyboardEvent } from "react";
 
 import { cn } from "~/lib/utils";
 import { TopStatusIcon } from "../sidebar/SidebarThreadRow";
 import { groupRailWaiting, railQueueAge } from "./railQueue.logic";
+import { RowHoverActions } from "./RowHoverActions";
 import type { RailQueueItem } from "./useRailQueue";
 
 type QueueFilter = "waiting" | "working" | "done";
@@ -17,11 +18,11 @@ const BADGE_TONE: Record<QueueFilter, string> = {
   done: "bg-success/16 text-success-foreground ring-success/40 dark:bg-success/24",
 };
 
-const FILTER_LABEL: Record<"all" | QueueFilter, string> = {
-  all: msg("All", { $context: "filter: every thread" }),
-  waiting: msg("Waiting", { $context: "filter: threads waiting on you" }),
-  working: msg("Working", { $context: "filter: threads running now" }),
-  done: msg("Done", { $context: "filter: finished threads" }),
+const FILTER_LABEL: Record<"all" | QueueFilter, string | Msg> = {
+  all: msg({ context: "filter: every thread" })`All`,
+  waiting: msg({ context: "filter: threads waiting on you" })`Waiting`,
+  working: msg({ context: "filter: threads running now" })`Working`,
+  done: msg({ context: "filter: finished threads" })`Done`,
 };
 
 /** A count badge in its list's color; it shows only while the list has threads. */
@@ -72,21 +73,19 @@ export function RailFilterBar<F extends ThreadStatusFilter>(props: {
   };
   const accessibleLabel = (value: ThreadStatusFilter): string => {
     if (value === "workingDone") {
-      return gt("Working: {working}, Done: {done}", {
-        $context: "filter tab for running and finished threads, with their counts",
-        working: counts.working,
-        done: counts.done,
-      });
+      return gt({
+        context: "filter tab for running and finished threads, with their counts",
+      })`Working: ${{ working: counts.working }}, Done: ${{ done: counts.done }}`;
     }
     const text = m(FILTER_LABEL[value]);
     const count = value === "all" ? 0 : counts[value];
-    return count > 0 ? gt("{label}: {count}", { label: text, count }) : text;
+    return count > 0 ? gt`${{ label: text }}: ${{ count }}` : text;
   };
   return (
     // Wraps instead of clipping a label when the sidebar is narrow.
     <div
       role="radiogroup"
-      aria-label={gt("Show", { $context: "label of the thread filter group" })}
+      aria-label={gt({ context: "label of the thread filter group" })`Show`}
       className="flex flex-wrap items-center gap-0.5 px-1 pt-2"
       onKeyDown={onKeyDown}
     >
@@ -142,10 +141,10 @@ export const RAIL_FILTER_EMPTY_COPY: Record<QueueFilter, string> = {
   done: msg("No finished threads to check."),
 };
 
-const LIST_LABEL: Record<QueueFilter, string> = {
+const LIST_LABEL: Record<QueueFilter, string | Msg> = {
   waiting: msg("Waiting for you"),
-  working: msg("Working", { $context: "list of threads running now" }),
-  done: msg("Done", { $context: "list of finished threads" }),
+  working: msg({ context: "list of threads running now" })`Working`,
+  done: msg({ context: "list of finished threads" })`Done`,
 };
 
 /** Clears a whole Done section; it sits in the section's heading. */
@@ -154,7 +153,7 @@ export function ClearAllButton(props: { readonly section: string; readonly onCli
   return (
     <button
       type="button"
-      aria-label={gt("Clear All {section}", { section: props.section })}
+      aria-label={gt`Clear All ${{ section: props.section }}`}
       onClick={props.onClick}
       className="inline-flex h-4 cursor-pointer items-center gap-1 rounded-sm px-1 text-xs font-medium text-success-foreground outline-none transition-colors duration-100 hover:bg-success/16 hover:text-success-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset motion-reduce:transition-none"
     >
@@ -171,8 +170,10 @@ function QueueRow(props: {
   readonly onOpen: (item: RailQueueItem) => void;
   /** Clears the thread from Done; null outside Done. */
   readonly onClear: ((item: RailQueueItem) => void) | null;
+  /** Settles the thread; null outside Done and for a locked thread. */
+  readonly onSettle: ((item: RailQueueItem) => void) | null;
 }) {
-  const { item, onClear } = props;
+  const { item, onClear, onSettle } = props;
   const gt = useGT();
   const icon = item.tab.icon;
   const age = railQueueAge(item.sinceMs, props.nowMs);
@@ -198,15 +199,17 @@ function QueueRow(props: {
           <span
             className={cn(
               "truncate text-sm",
-              // The Clear button takes the title's end on hover.
-              onClear !== null &&
-                "group-hover/queue-row:pe-14 group-focus-within/queue-row:pe-14 pointer-coarse:pe-14",
+              // The Clear and Settle buttons take the title's end on hover; it stops short of them.
+              onSettle !== null
+                ? "group-hover/queue-row:pe-32 group-focus-within/queue-row:pe-32 pointer-coarse:pe-32"
+                : onClear !== null &&
+                    "group-hover/queue-row:pe-14 group-focus-within/queue-row:pe-14 pointer-coarse:pe-14",
             )}
           >
             {item.thread.title}
           </span>
           <span className="flex min-w-0 items-center gap-1 text-xs text-sidebar-muted-foreground">
-            <span className="min-w-0 truncate">{item.projectName ?? gt("Unknown project")}</span>
+            <span className="min-w-0 truncate">{item.projectName ?? gt`Unknown project`}</span>
             <span aria-hidden>·</span>
             <span className="shrink-0 tabular-nums">
               {icon?.label ? `${icon.label} ${age}` : age}
@@ -214,18 +217,13 @@ function QueueRow(props: {
           </span>
         </span>
       </button>
-      {onClear !== null ? (
-        <button
-          type="button"
-          aria-label={gt("Clear {title}", { title: item.thread.title })}
-          onClick={() => onClear(item)}
-          data-tone="success"
-          className="row-action-opaque absolute top-1.5 right-1.5 inline-flex h-5 cursor-pointer items-center gap-1 rounded-md px-1.5 text-xs text-success-foreground opacity-0 outline-none transition-opacity duration-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset group-hover/queue-row:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100"
-        >
-          <CheckCheckIcon aria-hidden className="size-3" />
-          <T>Clear</T>
-        </button>
-      ) : null}
+      <RowHoverActions
+        title={item.thread.title}
+        active={props.active}
+        revealClassName="group-hover/queue-row:opacity-100 group-focus-within/queue-row:opacity-100"
+        onClear={onClear === null ? null : () => onClear(item)}
+        onSettle={onSettle === null ? null : () => onSettle(item)}
+      />
     </li>
   );
 }
@@ -242,6 +240,8 @@ export function RailQueueList(props: {
   readonly onOpen: (item: RailQueueItem) => void;
   /** Clears Done threads; Done splits into New and Opened, each with Clear All. */
   readonly onClear: (items: readonly RailQueueItem[]) => void;
+  /** Settles a Done thread; Done rows offer it beside Clear, except on a locked thread. */
+  readonly onSettle: (item: RailQueueItem) => void;
 }) {
   const m = useMessages();
   if (props.items.length === 0) {
@@ -259,18 +259,19 @@ export function RailQueueList(props: {
       active={item.key === props.activeKey}
       onOpen={props.onOpen}
       onClear={props.kind === "done" ? (cleared) => props.onClear([cleared]) : null}
+      onSettle={props.kind === "done" && item.tab.thread.lockedAt == null ? props.onSettle : null}
     />
   );
   if (props.kind === "done") {
     const sections = [
       {
         id: "new",
-        label: m(msg("New", { $context: "threads finished and not yet opened" })),
+        label: m(msg({ context: "threads finished and not yet opened" })`New`),
         items: props.items.filter((item) => !item.opened),
       },
       {
         id: "opened",
-        label: m(msg("Opened", { $context: "finished threads already opened" })),
+        label: m(msg({ context: "finished threads already opened" })`Opened`),
         items: props.items.filter((item) => item.opened),
       },
     ].filter((section) => section.items.length > 0);

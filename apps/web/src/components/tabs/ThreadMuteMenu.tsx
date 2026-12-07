@@ -69,7 +69,7 @@ export function ThreadMuteMenu({ threadRef }: { readonly threadRef: ScopedThread
             size="xs"
             variant="ghost-muted"
             className="shrink-0 [-webkit-app-region:no-drag]"
-            aria-label={mute === null ? gt("Mute Notifications") : copy.button}
+            aria-label={mute === null ? gt`Mute Notifications` : copy.button}
           />
         }
       >
@@ -163,9 +163,7 @@ export function useThreadMuteStatusLine(threadRef: ScopedThreadRef | null) {
       label={banner}
       clockMinute={String(nowMs)}
       actionLabel={
-        unmuting
-          ? gt("Unmuting...")
-          : gt("Unmute", { $context: "verb, turns notifications back on" })
+        unmuting ? gt`Unmuting...` : gt({ context: "verb, turns notifications back on" })`Unmute`
       }
       actionDisabled={!canOperate || unmuting}
       onAction={() => {

@@ -47,7 +47,9 @@ function verticalCenter(element: Element): number {
 async function renderTabs() {
   const first = threadWithHistory("tab-strip-first", 1);
   const second = threadWithHistory("tab-strip-second", 1);
-  const environment = installFakeEnvironment([first, second]);
+  // Accepted, as a server would: an unanswered command holds every later one on its thread, and
+  // the threads are the same in every test here.
+  const environment = installFakeEnvironment([first, second], { acceptCommands: true });
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",

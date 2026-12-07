@@ -7,7 +7,7 @@ import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText } from "../../components/ui/AppText";
 import { RowPressable } from "../../components/ui/RowPressable";
-import { useFormattingLocale } from "../../i18n/I18nProvider";
+import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../../state/olderSettledShelf";
 import { THREAD_LIST_V2_SETTLED_PAGE_COUNT } from "../threads/threadListV2";
 import type { DrawerShelfKind } from "./drawer-shelves";
@@ -67,19 +67,19 @@ export function shelfCounts(
 /** Why folders, hidden and snoozed projects, and most project actions are missing. */
 export function useDesktopUpdateNote(): string {
   const gt = useGT();
-  return gt("Folders and the full project menu appear after you update T3 Zip on your Mac.", {
-    $context:
+  return gt({
+    context:
       "project drawer: the Mac app has not shared its project layout yet, so only a simple list shows",
-  });
+  })`Folders and the full project menu appear after you update T3 Zip on your Mac.`;
 }
 
 export function useShelfTitles(): Record<DrawerShelfKind, { tile: string; panel: string }> {
   const gt = useGT();
   return {
-    snoozed: { tile: gt("Snoozed"), panel: gt("Snoozed") },
-    muted: { tile: gt("Muted"), panel: gt("Muted Threads") },
-    settled: { tile: gt("Settled"), panel: gt("Settled Threads") },
-    hidden: { tile: gt("Hidden"), panel: gt("Hidden Projects") },
+    snoozed: { tile: gt`Snoozed`, panel: gt`Snoozed` },
+    muted: { tile: gt`Muted`, panel: gt`Muted Threads` },
+    settled: { tile: gt`Settled`, panel: gt`Settled Threads` },
+    hidden: { tile: gt`Hidden`, panel: gt`Hidden Projects` },
   };
 }
 
@@ -100,7 +100,7 @@ export function DrawerShelfTiles(props: {
           accessibilityLabel={
             props.counts[kind] === null
               ? titles[kind].tile
-              : gt("{label}: {count}", { label: titles[kind].tile, count: props.counts[kind] })
+              : gt`${{ label: titles[kind].tile }}: ${{ count: props.counts[kind] }}`
           }
           onPress={() => props.onOpen(kind)}
           className="h-14 flex-1 items-center justify-center gap-0.5 rounded-xl bg-subtle"
@@ -155,7 +155,7 @@ export function useWakeTime() {
 function useUntilLabel() {
   const gt = useGT();
   const wakeTime = useWakeTime();
-  return (until: string, nowMs: number) => gt("Until {time}", { time: wakeTime(until, nowMs) });
+  return (until: string, nowMs: number) => gt`Until ${{ time: wakeTime(until, nowMs) }}`;
 }
 
 /** One shelf's list, shown in place of the project list at the same size. */
@@ -184,11 +184,11 @@ export function DrawerShelfPanel(props: {
       const threads = drawer.shelves.snoozed;
       body =
         shared && projects.length + threads.length === 0 ? (
-          <ShelfEmpty>{gt("Nothing is snoozed.")}</ShelfEmpty>
+          <ShelfEmpty>{gt`Nothing is snoozed.`}</ShelfEmpty>
         ) : (
           <>
             {projects.length > 0 || !shared ? (
-              <ShelfSubheading>{gt("Projects")}</ShelfSubheading>
+              <ShelfSubheading>{gt`Projects`}</ShelfSubheading>
             ) : null}
             {shared ? null : <ShelfEmpty>{updateNote}</ShelfEmpty>}
             {projects.map(({ row, until }) => (
@@ -197,21 +197,21 @@ export function DrawerShelfPanel(props: {
                 row={row}
                 detail={
                   isIndefiniteProjectSnooze(until)
-                    ? gt("Until You Wake It")
+                    ? gt`Until You Wake It`
                     : untilLabel(until, nowMs)
                 }
-                actionLabel={gt("Wake")}
+                actionLabel={gt`Wake`}
                 onAction={() => drawer.apply({ kind: "wake", projectKey: row.key })}
                 onOpen={() => props.onPickProject(row)}
               />
             ))}
-            {threads.length > 0 ? <ShelfSubheading>{gt("Threads")}</ShelfSubheading> : null}
+            {threads.length > 0 ? <ShelfSubheading>{gt`Threads`}</ShelfSubheading> : null}
             {threads.map((thread) => (
               <ShelfThreadRow
                 key={`${thread.environmentId}:${thread.id}`}
                 thread={thread}
                 detail={threadUntil(thread.snoozedUntil)}
-                actionLabel={gt("Wake")}
+                actionLabel={gt`Wake`}
                 onAction={() => drawer.wakeThread(thread)}
                 onOpen={() => props.onOpenThread(thread)}
               />
@@ -224,21 +224,21 @@ export function DrawerShelfPanel(props: {
       const threads = drawer.shelves.muted;
       body =
         threads.length === 0 ? (
-          <ShelfEmpty>{gt("Nothing is muted.")}</ShelfEmpty>
+          <ShelfEmpty>{gt`Nothing is muted.`}</ShelfEmpty>
         ) : (
           threads.map((thread) => (
             <ShelfThreadRow
               key={`${thread.environmentId}:${thread.id}`}
               thread={thread}
-              detail={threadUntil(thread.mutedUntil) ?? gt("Until Unmuted")}
-              actionLabel={gt("Unmute")}
+              detail={threadUntil(thread.mutedUntil) ?? gt`Until Unmuted`}
+              actionLabel={gt`Unmute`}
               onAction={() => drawer.unmuteThread(thread)}
               onOpen={() => props.onOpenThread(thread)}
             />
           ))
         );
       if (threads.length > 0) {
-        footer = <ShelfFooterButton label={gt("Unmute All")} onPress={drawer.unmuteAll} />;
+        footer = <ShelfFooterButton label={gt`Unmute All`} onPress={drawer.unmuteAll} />;
       }
       break;
     }
@@ -246,7 +246,7 @@ export function DrawerShelfPanel(props: {
       body =
         settled.threads.length === 0 && !settled.loading ? (
           <ShelfEmpty>
-            {settled.failed ? gt("Settled threads did not load.") : gt("Nothing is settled yet.")}
+            {settled.failed ? gt`Settled threads did not load.` : gt`Nothing is settled yet.`}
           </ShelfEmpty>
         ) : (
           settled.threads.map((thread) => (
@@ -254,17 +254,17 @@ export function DrawerShelfPanel(props: {
               key={`${thread.environmentId}:${thread.id}`}
               thread={thread}
               detail={null}
-              actionLabel={gt("Reopen")}
+              actionLabel={gt`Reopen`}
               onAction={() => drawer.reopenThread(thread)}
               onOpen={() => props.onOpenThread(thread)}
             />
           ))
         );
       footer = settled.failed ? (
-        <ShelfFooterButton label={gt("Try Again")} onPress={settled.retry} />
+        <ShelfFooterButton label={gt`Try Again`} onPress={settled.retry} />
       ) : settled.hasMore ? (
         <ShelfFooterButton
-          label={settled.loading ? gt("Loading…") : gt("Show More")}
+          label={settled.loading ? gt`Loading…` : gt`Show More`}
           disabled={settled.loading}
           onPress={settled.showMore}
         />
@@ -276,14 +276,14 @@ export function DrawerShelfPanel(props: {
       body = !shared ? (
         <ShelfEmpty>{updateNote}</ShelfEmpty>
       ) : projects.length === 0 ? (
-        <ShelfEmpty>{gt("Nothing is hidden.")}</ShelfEmpty>
+        <ShelfEmpty>{gt`Nothing is hidden.`}</ShelfEmpty>
       ) : (
         projects.map((row) => (
           <ShelfProjectRow
             key={row.key}
             row={row}
             detail={null}
-            actionLabel={gt("Show")}
+            actionLabel={gt`Show`}
             onAction={() => drawer.apply({ kind: "show", projectKey: row.key })}
             onOpen={() => props.onPickProject(row)}
           />

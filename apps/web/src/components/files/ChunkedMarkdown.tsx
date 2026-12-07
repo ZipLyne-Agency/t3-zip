@@ -1,16 +1,12 @@
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
-import {
-  useRef,
-  type KeyboardEventHandler,
-  type MouseEventHandler,
-  type MouseEvent as ReactMouseEvent,
-} from "react";
+import { useRef, type MouseEventHandler, type MouseEvent as ReactMouseEvent } from "react";
 
 import { normalizeMarkdownFragmentId } from "~/components/chat/markdownFragments";
 import { Spinner } from "~/components/ui/spinner";
 import type { MarkdownExtensions } from "~/markdown/wordsHast";
 import { FileMarkdownPreview } from "./FileMarkdownPreview";
+import { selectRenderedContentOnSelectAll } from "./fileSurfaceChrome";
 import { createPositionMemory, previewPositionKey } from "./previewPosition";
 import {
   buildMarkdownFootnotesSection,
@@ -72,7 +68,6 @@ export function ChunkedMarkdown(props: {
   readonly relativePath: string;
   readonly threadRef: ScopedThreadRef;
   readonly workspaceMutationId: string | null;
-  readonly onKeyDown?: KeyboardEventHandler<HTMLDivElement>;
   /** T3 Zip: double-clicking the text switches to the source editor. */
   readonly onDoubleClick?: MouseEventHandler<HTMLDivElement>;
   readonly onTaskListChange?:
@@ -168,9 +163,12 @@ export function ChunkedMarkdown(props: {
       });
   };
 
-  const extraData = props.footnotes
-    ? `${props.definitions}\0${props.footnotes.stubs}\0${props.footnotes.definitions}\0${props.footnotes.chunkRefs.map((refs) => refs.join(",")).join("|")}`
-    : props.definitions;
+  // Rows re-render only when this changes; a new workspace revision re-mints their images.
+  const extraData = `${props.workspaceMutationId ?? ""}\0${
+    props.footnotes
+      ? `${props.definitions}\0${props.footnotes.stubs}\0${props.footnotes.definitions}\0${props.footnotes.chunkRefs.map((refs) => refs.join(",")).join("|")}`
+      : props.definitions
+  }`;
 
   return (
     <div
@@ -179,7 +177,7 @@ export function ChunkedMarkdown(props: {
       tabIndex={-1}
       className="flex min-h-0 flex-1 flex-col outline-none"
       onClickCapture={handleFragmentClickCapture}
-      onKeyDown={props.onKeyDown}
+      onKeyDown={selectRenderedContentOnSelectAll}
       onDoubleClick={props.onDoubleClick}
       onCopy={(event) => {
         // Select All only reaches rendered pieces; copying all of it copies the whole file.

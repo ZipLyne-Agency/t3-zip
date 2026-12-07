@@ -127,13 +127,13 @@ export function useFileTreeCreate(input: {
       case null:
         return null;
       case "empty":
-        return gt("Enter a name");
+        return gt`Enter a name`;
       case "separator":
-        return gt("Names can't contain / or \\");
+        return gt`Names can't contain / or \\`;
       case "dots":
-        return gt("Names can't contain ..");
+        return gt`Names can't contain ..`;
       case "absolute":
-        return gt("Enter a name, not a path");
+        return gt`Enter a name, not a path`;
     }
   };
 
@@ -181,11 +181,11 @@ export function useFileTreeCreate(input: {
       type: "error",
       title: renaming
         ? folder
-          ? gt("Could not rename folder")
-          : gt("Could not rename file")
+          ? gt`Could not rename folder`
+          : gt`Could not rename file`
         : folder
-          ? gt("Could not create folder")
-          : gt("Could not create file"),
+          ? gt`Could not create folder`
+          : gt`Could not create file`,
       description,
     });
   };
@@ -216,8 +216,8 @@ export function useFileTreeCreate(input: {
   ): SubmitOutcome => {
     if (isAtomCommandInterrupted(result)) return { type: "failed" };
     const error = squashAtomCommandFailure(result);
-    if (isAlreadyExists(error)) return { type: "invalid", message: gt("That name is taken") };
-    reportFailure(pending, thrownErrorMessage(error, m) ?? gt("An error occurred."));
+    if (isAlreadyExists(error)) return { type: "invalid", message: gt`That name is taken` };
+    reportFailure(pending, thrownErrorMessage(error, m) ?? gt`An error occurred.`);
     return { type: "failed" };
   };
 
@@ -242,7 +242,7 @@ export function useFileTreeCreate(input: {
     const saved = await flushFileSaveSessions(saveTarget);
     if (!saved) {
       pending.busy = false;
-      reportFailure(pending, gt("Unsaved changes could not be saved. Try again."));
+      reportFailure(pending, gt`Unsaved changes could not be saved. Try again.`);
       return { type: "failed" };
     }
     const result = await renameEntry({
@@ -377,13 +377,13 @@ export function useFileTreeCreate(input: {
     } catch (error) {
       toastManager.add({
         type: "error",
-        title: gt("Could not read the clipboard"),
-        description: thrownErrorMessage(error, m) ?? gt("An error occurred."),
+        title: gt`Could not read the clipboard`,
+        description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
       });
       return;
     }
     if (text.trim().length === 0) {
-      toastManager.add({ type: "info", title: gt("Clipboard has no text") });
+      toastManager.add({ type: "info", title: gt`Clipboard has no text` });
       return;
     }
     return start("file", folder, suggestPastedFileName(text, new Date()), text);
@@ -418,7 +418,7 @@ export function useFileTreeCreate(input: {
   const onRenameError = useStableCallback(() => {
     const pending = pendingRef.current;
     if (!pending || pending.busy) return;
-    reportFailure(pending, nameError(cleanName(typedRef.current)) ?? gt("That name is taken"));
+    reportFailure(pending, nameError(cleanName(typedRef.current)) ?? gt`That name is taken`);
     removePlaceholder(pending);
   });
 
@@ -479,9 +479,9 @@ export function useFileTreeCreate(input: {
   const menuItems = (): ContextMenuItem<CreateAction>[] =>
     enabled
       ? [
-          { id: "new-file", label: gt("New File") },
-          { id: "new-folder", label: gt("New Folder") },
-          { id: "paste-as-new-file", label: gt("Paste as New File") },
+          { id: "new-file", label: gt`New File` },
+          { id: "new-folder", label: gt`New Folder` },
+          { id: "paste-as-new-file", label: gt`Paste as New File` },
         ]
       : [];
 

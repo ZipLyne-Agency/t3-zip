@@ -113,11 +113,11 @@ export function useFileTreeDelete(input: {
         type: "error",
         title:
           current.mode === "trash"
-            ? gt("Could not move {name} to the Trash", { name: current.name })
-            : gt("Could not delete {name}", { name: current.name }),
+            ? gt`Could not move ${{ name: current.name }} to the Trash`
+            : gt`Could not delete ${{ name: current.name }}`,
         description: isTrashUnavailable(error)
-          ? gt("The Trash isn't available on this Mac.")
-          : (thrownErrorMessage(error, m) ?? gt("An error occurred.")),
+          ? gt`The Trash isn't available on this Mac.`
+          : (thrownErrorMessage(error, m) ?? gt`An error occurred.`),
       });
       return;
     }
@@ -141,22 +141,22 @@ export function useFileTreeDelete(input: {
         <AlertDialogHeader>
           <AlertDialogTitle>
             {target?.folder
-              ? gt("Delete the folder {name}?", { name: target.name })
-              : gt("Delete {name}?", { name: target?.name ?? "" })}
+              ? gt`Delete the folder ${{ name: target.name }}?`
+              : gt`Delete ${{ name: target?.name ?? "" }}?`}
           </AlertDialogTitle>
           <AlertDialogDescription>
             {target?.folder
               ? trash
-                ? gt("Everything inside it goes too. You can restore it from the Trash.")
-                : gt("Everything inside it is deleted permanently. This can't be undone.")
+                ? gt`Everything inside it goes too. You can restore it from the Trash.`
+                : gt`Everything inside it is deleted permanently. This can't be undone.`
               : trash
-                ? gt("You can restore it from the Trash.")
-                : gt("It is deleted permanently. This can't be undone.")}
+                ? gt`You can restore it from the Trash.`
+                : gt`It is deleted permanently. This can't be undone.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogClose render={<Button variant="outline" disabled={busy} />}>
-            {gt("Cancel")}
+            {gt`Cancel`}
           </AlertDialogClose>
           <Button
             variant="destructive"
@@ -165,7 +165,7 @@ export function useFileTreeDelete(input: {
               if (target && open && !busy) void confirm(target);
             }}
           >
-            {trash ? gt("Move to Trash") : gt("Delete Permanently")}
+            {trash ? gt`Move to Trash` : gt`Delete Permanently`}
           </Button>
         </AlertDialogFooter>
       </AlertDialogPopup>
@@ -173,7 +173,7 @@ export function useFileTreeDelete(input: {
   );
 
   return {
-    menuItem: enabled ? { id: "delete-entry", label: gt("Delete") } : null,
+    menuItem: enabled ? { id: "delete-entry", label: gt`Delete` } : null,
     request,
     dialog,
   };

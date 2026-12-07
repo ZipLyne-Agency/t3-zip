@@ -221,18 +221,19 @@ describe("Done by project", () => {
     inProject("alpha", opened, "alpha-opened", 15),
   ];
   const clears = { reviewSince: at(120), clearedAt: {} };
-  const group = (key: string, title: string) => ({
+  const group = (key: string, title: string, rank: number) => ({
     key,
     title,
     project: { id: project(key), environmentId, title } as unknown as EnvironmentProject,
     scratch: false,
+    rank,
   });
   const projectGroups = new Map([
-    [`${environmentId}:alpha`, group("alpha", "Alpha")],
-    [`${environmentId}:beta`, group("beta", "Beta")],
+    [`${environmentId}:alpha`, group("alpha", "Alpha", 0)],
+    [`${environmentId}:beta`, group("beta", "Beta", 1)],
   ]);
 
-  it("lists each heading's threads under their projects, newest project first", () => {
+  it("lists each heading's threads under their projects, in the project list's order", () => {
     const entries = buildThreadStatusEntries({ threads, now: NOW, clears });
     const items = buildThreadStatusListItems({
       entries,
@@ -243,11 +244,11 @@ describe("Done by project", () => {
     });
     expect(titles(items)).toEqual([
       "[new 4/6]",
-      "<Beta 1>",
-      "beta-new@new",
       "<Alpha 2>",
       "alpha-new@new",
       "alpha-old@new",
+      "<Beta 1>",
+      "beta-new@new",
       "<? 1>",
       "gone-new@new",
       "[opened 2/0]",
