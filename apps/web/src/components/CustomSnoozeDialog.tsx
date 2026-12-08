@@ -1,7 +1,7 @@
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { useNavigate } from "@tanstack/react-router";
-import { create } from "zustand";
+import { finishCustomSnooze, useCustomSnoozeRequest } from "./customSnoozeDialogStore";
 import {
   localSnoozeDate,
   localSnoozeTime,
@@ -36,15 +36,6 @@ import {
   DialogFooter,
 } from "./ui/dialog";
 
-type SnoozeChoice = { readonly snoozedUntil: string };
-/** Muting picks its end time with the same controls as snoozing. */
-type CustomTimePurpose = "snooze" | "mute" | "project";
-type Request = {
-  readonly purpose: CustomTimePurpose;
-  readonly resolve: (choice: SnoozeChoice | null) => void;
-};
-const useRequest = create<{ request: Request | null }>(() => ({ request: null }));
-
 const COPY = {
   snooze: {
     title: msg("Custom snooze"),
@@ -66,33 +57,15 @@ const COPY = {
   },
 } as const;
 
-export function requestCustomSnooze(
-  purpose: CustomTimePurpose = "snooze",
-): Promise<SnoozeChoice | null> {
-  useRequest.getState().request?.resolve(null);
-  return new Promise((resolve) => useRequest.setState({ request: { purpose, resolve } }));
-}
-
-function finish(choice: SnoozeChoice | null) {
-  const request = useRequest.getState().request;
-  useRequest.setState({ request: null });
-  request?.resolve(choice);
-}
-
 function startOfLocalDay(ms: number) {
   const day = new Date(ms);
   day.setHours(0, 0, 0, 0);
   return day;
 }
 
-export function CustomSnoozeDialogHost() {
-  const request = useRequest((state) => state.request);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- resolves any pending snooze request promise with null when the dialog host unmounts
-  useEffect(() => () => finish(null), []);
-  return request ? <CustomSnoozeDialog copy={COPY[request.purpose]} /> : null;
-}
-
-function CustomSnoozeDialog({ copy }: { readonly copy: (typeof COPY)[CustomTimePurpose] }) {
+export function CustomSnoozeDialog() {
+  const purpose = useCustomSnoozeRequest((state) => state.request?.purpose ?? "snooze");
+  const copy = COPY[purpose];
   const gt = useGT();
   const m = useMessages();
   const locale = useFormattingLocale();
@@ -115,7 +88,7 @@ function CustomSnoozeDialog({ copy }: { readonly copy: (typeof COPY)[CustomTimeP
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) finish(null);
+        if (!open) finishCustomSnooze(null);
       }}
     >
       <DialogPopup className="sm:max-w-md">
@@ -132,7 +105,7 @@ function CustomSnoozeDialog({ copy }: { readonly copy: (typeof COPY)[CustomTimeP
               );
               return;
             }
-            finish({ snoozedUntil });
+            finishCustomSnooze({ snoozedUntil });
           }}
         >
           <DialogHeader>
@@ -279,7 +252,7 @@ function CustomSnoozeDialog({ copy }: { readonly copy: (typeof COPY)[CustomTimeP
               variant="ghost-muted"
               className="sm:mr-auto"
               onClick={() => {
-                finish(null);
+                finishCustomSnooze(null);
                 void navigate({
                   to: "/settings/threads",
                   hash: "snooze-options",
@@ -289,7 +262,7 @@ function CustomSnoozeDialog({ copy }: { readonly copy: (typeof COPY)[CustomTimeP
               <Settings2Icon />
               <T>Edit snooze options</T>
             </Button>
-            <Button type="button" variant="outline" onClick={() => finish(null)}>
+            <Button type="button" variant="outline" onClick={() => finishCustomSnooze(null)}>
               <T>Cancel</T>
             </Button>
             <Button type="submit">{m(copy.submit)}</Button>

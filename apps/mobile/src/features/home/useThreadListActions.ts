@@ -189,7 +189,10 @@ function useThreadActionExecutor(
         );
         return false;
       }
-      if ((action === "settle" || action === "archive") && thread.lockedAt != null) {
+      if (
+        (action === "settle" || action === "archive" || action === "delete") &&
+        thread.lockedAt != null
+      ) {
         Dialog.alert(
           actionFailureTitle(action),
           m(msg("This thread is locked. Unlock it first, then try again.")),
@@ -261,6 +264,14 @@ function confirmThreadDeletion(
   thread: EnvironmentThreadShell,
 ) {
   if (!checkThreadOperationPermission(thread, actionFailureTitle("delete"))) return;
+  // Refused before the confirmation, so a locked thread never asks to be deleted.
+  if (thread.lockedAt != null) {
+    Dialog.alert(
+      actionFailureTitle("delete"),
+      m(msg("This thread is locked. Unlock it first, then try again.")),
+    );
+    return;
+  }
   const title = m(msg("Delete thread?"));
   const message = m(
     msg`“${{ title: thread.title }}” will be permanently deleted, including its terminal history.`,
@@ -1087,6 +1098,10 @@ export function useThreadListActions(): {
     const eligible: EnvironmentThreadShell[] = [];
     for (const thread of threads) {
       if (thread.settledOverride === "settled") continue;
+      if (thread.lockedAt != null) {
+        failures.push(m(msg("This thread is locked. Unlock it first, then try again.")));
+        continue;
+      }
       if (!hasThreadOperationPermission(thread, true)) {
         failures.push(m(msg("This connection cannot change threads.")));
         continue;
@@ -1662,6 +1677,10 @@ export function useThreadListActions(): {
         failures.push(m(msg("This connection cannot change threads.")));
         continue;
       }
+      if (thread.lockedAt != null) {
+        failures.push(m(msg("This thread is locked. Unlock it first, then try again.")));
+        continue;
+      }
       if (!threadCanArchive(thread.runtime)) {
         failures.push(m(msg("This thread is working. Interrupt it first, then try again.")));
         continue;
@@ -1726,6 +1745,14 @@ export function useThreadListActions(): {
     }
     if (!targets.every((thread) => hasThreadOperationPermission(thread))) {
       Dialog.alert(actionFailureTitle("delete"), m(msg("This connection cannot change threads.")));
+      onSettled?.(new Set());
+      return;
+    }
+    if (targets.some((thread) => thread.lockedAt != null)) {
+      Dialog.alert(
+        actionFailureTitle("delete"),
+        m(msg("A locked thread is selected. Unlock it first, then try again.")),
+      );
       onSettled?.(new Set());
       return;
     }

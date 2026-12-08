@@ -103,7 +103,7 @@ describe("buildThreadActionMenuItems", () => {
     expect(items.filter((item) => item.disabled).map((item) => item.id)).toEqual(["rename"]);
   });
 
-  it("offers Finish later and Lock, and blocks settle and archive while locked", () => {
+  it("offers Finish later and Lock, and blocks settle, archive and delete while locked", () => {
     const supports = { ...baseState.supports, later: true, lock: true };
     const ids = buildThreadActionMenuItems({ ...baseState, supports }).map((item) => item.id);
     expect(ids).toContain("later");
@@ -120,6 +120,7 @@ describe("buildThreadActionMenuItems", () => {
     expect(locked.filter((item) => item.disabled).map((item) => item.id)).toEqual([
       "settle",
       "archive",
+      "delete",
     ]);
     const older = buildThreadActionMenuItems(baseState).map((item) => item.id);
     expect(older).not.toContain("later");

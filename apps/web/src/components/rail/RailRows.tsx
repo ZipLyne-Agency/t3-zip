@@ -21,7 +21,7 @@ import { T, useGT, useMessages, plural, part } from "gt-react";
 import { useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
-import { requestCustomSnooze } from "../CustomSnoozeDialog";
+import { requestCustomSnooze } from "../customSnoozeDialogStore";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { pickSnoozePreset, resolveSnoozePresets } from "../Sidebar.snooze";
 import { useClientSettings } from "../../hooks/useSettings";

@@ -5,7 +5,11 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  type ProjectId,
+  type ScopedThreadRef,
+} from "@t3tools/contracts";
 import {
   BellOffIcon,
   ChevronLeftIcon,
@@ -319,17 +323,37 @@ export function TabActionMenu(props: {
   readonly onStartRename: () => void;
 }) {
   const { tab, position } = props.request;
-  const { environmentId, projectId } = tab.thread;
-  const project = useProject(scopeProjectRef(environmentId, projectId));
+  return (
+    <ThreadActionMenuAt
+      threadRef={tab.ref}
+      projectId={tab.thread.projectId}
+      position={position}
+      onStartRename={props.onStartRename}
+    />
+  );
+}
+
+/**
+ * Opens a thread's action menu once at a point, for any list that shows threads. Mount it
+ * under a new key per right-click. Without `onStartRename`, Rename shows disabled.
+ */
+export function ThreadActionMenuAt(props: {
+  readonly threadRef: ScopedThreadRef;
+  readonly projectId: ProjectId;
+  readonly position: { readonly x: number; readonly y: number };
+  readonly onStartRename?: () => void;
+}) {
+  const { environmentId } = props.threadRef;
+  const project = useProject(scopeProjectRef(environmentId, props.projectId));
   const canShareWithGuest = useAtomValue(canShareWithGuestAtom(environmentId));
   const { openMenu } = useThreadActionMenu({
-    threadRef: tab.ref,
+    threadRef: props.threadRef,
     projectCwd: project?.workspaceRoot ?? null,
-    onStartRename: props.onStartRename,
+    ...(props.onStartRename ? { onStartRename: props.onStartRename } : {}),
     canShareWithGuest,
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync, react/exhaustive-effect-dependencies -- shows the native menu once per right-click; a new right-click remounts this under a new key
-  useEffect(() => openMenu(position), []);
+  useEffect(() => openMenu(props.position), []);
   return null;
 }
 

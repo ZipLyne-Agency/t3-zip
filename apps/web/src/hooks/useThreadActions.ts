@@ -85,7 +85,7 @@ export class ThreadArchiveBlockedError extends Schema.TaggedError<ThreadArchiveB
   }
 }
 
-/** T3 Zip: a locked thread refuses settle and archive until it is unlocked. */
+/** T3 Zip: a locked thread refuses settle, archive and delete until it is unlocked. */
 export class ThreadLockedError extends Schema.TaggedError<ThreadLockedError>()(
   "ThreadLockedError",
   {
@@ -530,6 +530,7 @@ export function useThreadActions() {
   ) => {
     const permissionFailure = threadOperationFailure(target);
     if (permissionFailure) return permissionFailure;
+    if (readThreadShell(target)?.lockedAt != null) return lockedFailure(target);
     const resolved = resolveThreadTarget(target);
     if (!resolved) {
       let threads = readEnvironmentThreadRefs(target.environmentId).flatMap((ref) => {
@@ -1216,6 +1217,8 @@ export function useThreadActions() {
   const confirmAndDeleteThread = async (target: ScopedThreadRef, knownTitle?: string) => {
     const permissionFailure = threadOperationFailure(target);
     if (permissionFailure) return permissionFailure;
+    // Refused before the confirmation, so a locked thread never asks to be deleted.
+    if (readThreadShell(target)?.lockedAt != null) return lockedFailure(target);
     const localApi = readLocalApi();
     const resolved = resolveThreadTarget(target);
 

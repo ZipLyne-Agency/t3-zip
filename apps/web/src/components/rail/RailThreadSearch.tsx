@@ -45,6 +45,7 @@ import {
 import { findForMessageMatch, openThreadFindOnQuery } from "../chat/threadFindStore";
 import { SidebarPointerSensor } from "../Sidebar.pointer";
 import { SidebarSearchResultRow } from "../sidebar/SidebarThreadRow";
+import { ThreadActionMenuAt } from "../tabs/ThreadTabStrip";
 import { TooltipProvider } from "../ui/tooltip";
 import { EMPTY_RAIL_PROVIDER_ENTRIES, railProviderEntriesAtom } from "./railProviderEntries";
 import { RailSearchProjectRow } from "./RailRows";
@@ -107,6 +108,11 @@ export function useRailThreadSearch(input: {
   const [highlightKey, setHighlightKey] = useState<string | null>(null);
   // Only the keys scroll the highlighted result into view; the pointer is already over it.
   const [scrollToHighlight, setScrollToHighlight] = useState(false);
+  const [menuRequest, setMenuRequest] = useState<{
+    readonly id: number;
+    readonly thread: EnvironmentThreadShell;
+    readonly position: { readonly x: number; readonly y: number };
+  } | null>(null);
   const connectedEnvironmentIds = useConnectedEnvironmentIds();
   const threadSearch = useThreadSearch(connectedEnvironmentIds, query);
   const projects = useProjects();
@@ -355,8 +361,13 @@ export function useRailThreadSearch(input: {
                       setHighlightKey(threadResultKey(threadKey));
                     }}
                     onSelect={() => selectThread(thread)}
-                    // The rail has no thread context menu; right-click on a result does nothing here.
-                    onContextMenu={() => {}}
+                    onContextMenu={(_threadRef, position) =>
+                      setMenuRequest((current) => ({
+                        id: (current?.id ?? 0) + 1,
+                        thread,
+                        position,
+                      }))
+                    }
                     onFileDropThreads={onFileDropThreads}
                   />
                 );
@@ -365,6 +376,14 @@ export function useRailThreadSearch(input: {
           ) : null}
         </div>
       </DndContext>
+      {menuRequest ? (
+        <ThreadActionMenuAt
+          key={menuRequest.id}
+          threadRef={scopeThreadRef(menuRequest.thread.environmentId, menuRequest.thread.id)}
+          projectId={menuRequest.thread.projectId}
+          position={menuRequest.position}
+        />
+      ) : null}
     </TooltipProvider>
   ) : (
     <p role="status" className="px-2 py-6 text-center text-xs text-sidebar-muted-foreground">

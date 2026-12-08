@@ -175,11 +175,13 @@ export function resolveBulkThreadActions(input: {
     const pinningSupported = input.pinningEnvironmentIds.has(envId);
     const titleRegenSupported = input.titleRegenerationEnvironmentIds.has(envId);
     const isSnoozed = snoozeSupported && effectiveSnoozed(thread, { now: input.now });
+    // T3 Zip: a locked thread is never settled, archived or deleted until it is unlocked.
+    const locked = thread.lockedAt != null;
 
     if (canTriage && settlementSupported) {
       if (thread.settledOverride === "settled") {
         if (input.queuedThreadKeys?.has(key) !== true) unsettle.push(thread);
-      } else {
+      } else if (!locked) {
         settle.push(thread);
       }
     }
@@ -201,10 +203,10 @@ export function resolveBulkThreadActions(input: {
     ) {
       markUnread.push(thread);
     }
-    if (canOperate && threadRuntimeCanArchive(thread.runtime)) {
+    if (canOperate && !locked && threadRuntimeCanArchive(thread.runtime)) {
       archive.push(thread);
     }
-    if (canOperate) {
+    if (canOperate && !locked) {
       deleteTargets.push(thread);
     }
   }

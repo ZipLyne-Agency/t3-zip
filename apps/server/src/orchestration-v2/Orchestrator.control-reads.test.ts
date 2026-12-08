@@ -1234,11 +1234,11 @@ it.effect("keeps Later threads aside until the user sends, and refuses to settle
     assert.isNull((yield* projections.getThreadShell(threadId))?.laterAt ?? null);
     assert.isNull((yield* projections.getThreadProjection(threadId)).thread.laterAt ?? null);
 
-    // A locked thread refuses settle and archive until it is unlocked.
+    // A locked thread refuses settle, archive and delete until it is unlocked.
     assert.lengthOf((yield* setLocked("lock-1", true)).storedEvents, 1);
     assert.lengthOf((yield* setLocked("lock-1-again", true)).storedEvents, 0);
     assert.ok((yield* projections.getThreadShell(threadId))?.lockedAt);
-    for (const type of ["thread.settle", "thread.archive"] as const) {
+    for (const type of ["thread.settle", "thread.archive", "thread.delete"] as const) {
       const refused = yield* orchestrator
         .dispatch({ type, commandId: CommandId.make(`locked-${type}`), threadId })
         .pipe(Effect.flip);
@@ -1248,6 +1248,7 @@ it.effect("keeps Later threads aside until the user sends, and refuses to settle
     shell = yield* projections.getThreadShell(threadId);
     assert.notEqual(shell?.settledOverride, "settled");
     assert.isNull(shell?.archivedAt ?? null);
+    assert.isNull(shell?.deletedAt ?? null);
 
     // Once unlocked, settling also takes the thread off the Later shelf.
     yield* setLocked("unlock-1", false);
