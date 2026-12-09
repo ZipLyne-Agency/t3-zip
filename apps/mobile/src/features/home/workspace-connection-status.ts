@@ -21,8 +21,13 @@ function hasConnectionTrouble(state: WorkspaceState): boolean {
 export function workspaceConnectionStatusPresentation(
   state: WorkspaceState,
   resolve = m,
+  syncingRows = false,
 ): WorkspaceConnectionStatusPresentation | null {
-  const presentation = Workspace.workspaceConnectionStatusPresentation(state, resolve);
+  const presentation = Workspace.workspaceConnectionStatusPresentation(state, resolve, syncingRows);
   if (presentation === null) return null;
-  return { ...presentation, connectionTrouble: hasConnectionTrouble(state) };
+  return {
+    ...presentation,
+    // Rows checking in is a sync status, never trouble.
+    connectionTrouble: !presentation.syncing && hasConnectionTrouble(state),
+  };
 }

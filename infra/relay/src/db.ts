@@ -3,7 +3,6 @@ import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Drizzle from "@alchemy.run/drizzle";
 import * as Planetscale from "@alchemy.run/planetscale";
 import * as Alchemy from "alchemy";
-import * as Output from "alchemy/Output";
 import * as RemovalPolicy from "alchemy/RemovalPolicy";
 import type { EffectPgDatabase } from "drizzle-orm/effect-postgres";
 import * as Config from "effect/Config";
@@ -123,35 +122,27 @@ export const PlanetscaleDatabase = Effect.gen(function* () {
 });
 
 /**
- * Hyperdrive's cap on connections to the origin. A shared server sets
- * `RELAY_EXTERNAL_DATABASE_CONNECTION_LIMIT` below the runtime role's own connection limit, so
- * Hyperdrive never opens more than the server lets that role hold.
+ * T3 Zip: a shared external server sets `RELAY_EXTERNAL_DATABASE_CONNECTION_LIMIT` below the
+ * runtime role's own connection limit, so Hyperdrive never opens more than the server lets that
+ * role hold. Unset, the upstream limit applies.
  */
-const OriginConnectionLimit = Config.Int("RELAY_EXTERNAL_DATABASE_CONNECTION_LIMIT").pipe(
-  Config.withDefault(40),
+const OriginConnectionLimitOverride = Config.Int("RELAY_EXTERNAL_DATABASE_CONNECTION_LIMIT").pipe(
+  Config.option,
 );
-// Created in the PlanetScale dashboard on prod's main branch; Alchemy has no resource for it.
-// A dedicated bouncer runs off the primary node, so pooling no longer competes with Postgres for CPU.
-const RELAY_DEDICATED_PGBOUNCER = "relay";
 
 export const RelayHyperdrive = Effect.gen(function* () {
   const { stage } = yield* Alchemy.Stack;
   const { runtimeRole } = yield* PlanetscaleDatabase;
   return yield* Cloudflare.Hyperdrive.Connection("RelayHyperdrive", {
-    // Through PgBouncer: direct connections cap Hyperdrive at Postgres's max_connections (100).
-    // PlanetScale routes `user|bouncer` on port 6432 to that dedicated bouncer.
-    // T3 Zip: an external database has no PlanetScale bouncer, so Hyperdrive uses its origin as is.
-    origin: !("pooledOrigin" in runtimeRole)
-      ? runtimeRole.origin
-      : relayDatabaseMode(stage) === "shared-database"
-        ? Output.map(runtimeRole.pooledOrigin, (origin) => ({
-            ...origin,
-            user: `${origin.user}|${RELAY_DEDICATED_PGBOUNCER}`,
-          }))
-        : runtimeRole.pooledOrigin,
+    // Hyperdrive pools connections itself, so a PgBouncer in front of Postgres only adds work.
+    // Hyperdrive opens every connection the limit allows, and Postgres burns more CPU per query
+    // as backends grow: 150 cost ~10 points of CPU, while about 54 were busy at peak.
+    origin: runtimeRole.origin,
     caching: {
       disabled: true,
     },
-    originConnectionLimit: yield* OriginConnectionLimit,
+    originConnectionLimit: Option.getOrElse(yield* OriginConnectionLimitOverride, () =>
+      relayDatabaseMode(stage) === "shared-database" ? 80 : 40,
+    ),
   });
 });
