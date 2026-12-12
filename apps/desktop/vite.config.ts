@@ -1,6 +1,6 @@
 import "vite-plus/test/config";
 import * as NodeOS from "node:os";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- the build bakes in this checkout's update script path.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- the build bakes in this checkout's update script path.
 import * as NodePath from "node:path";
 
 import type { DesktopBridge } from "@t3tools/contracts";
@@ -95,11 +95,6 @@ export default defineConfig({
         command: "node scripts/dev-electron.mjs",
         dependsOn: ["t3#build"],
         cache: false,
-      },
-      // A local tsbuildinfo is leftover build state, not a typecheck input.
-      typecheck: {
-        command: "effect-tsgo tsrs --noEmit",
-        cache: { input: [{ auto: true }, "!*.tsbuildinfo"] },
       },
     },
   },

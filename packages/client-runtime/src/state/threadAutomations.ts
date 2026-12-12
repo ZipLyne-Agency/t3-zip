@@ -1,4 +1,4 @@
-// @effect-diagnostics globalTimers:off globalDate:off - Settle gates run in web and native event handlers, outside an Effect runtime.
+// oxlint-disable effecttsgo/global-timers -- Settle gates run in web and native event handlers, outside an Effect runtime.
 import {
   scheduledTaskThreadMode,
   type EnvironmentId,

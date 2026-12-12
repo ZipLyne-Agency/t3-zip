@@ -379,7 +379,8 @@ run_step() {
 
 # Steps, each run from a fixed directory.
 step_install() { (cd "$REPO" && vp install --frozen-lockfile); }
-step_typecheck() { (cd "$REPO" && vp run typecheck); }
+# Upstream folded type checking into its format and lint pass (nightly 20261211).
+step_typecheck() { (cd "$REPO" && vp run check); }
 step_unit_tests() { (cd "$REPO/apps/web" && vp test run --project unit); }
 # The public T3 Connect settings upstream publishes in .env.example for source builds
 # (docs/operations/connect-setup.md). Without them a build has no sign-in, no T3 Connect

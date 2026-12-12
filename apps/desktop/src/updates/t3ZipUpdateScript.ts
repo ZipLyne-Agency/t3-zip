@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- The install must outlive this app, which a scoped Effect process cannot.
+// oxlint-disable effecttsgo/node-builtin-import -- The install must outlive this app, which a scoped Effect process cannot.
 import * as NodeChildProcess from "node:child_process";
 
 import { T3_ZIP_UPDATE_SCRIPT } from "../app/T3Zip.ts";

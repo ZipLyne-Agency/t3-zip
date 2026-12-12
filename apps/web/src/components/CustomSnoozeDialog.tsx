@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { useNavigate } from "@tanstack/react-router";
 import { finishCustomSnooze, useCustomSnoozeRequest } from "./customSnoozeDialogStore";
@@ -82,6 +82,9 @@ export function CustomSnoozeDialog() {
   const [amount, setAmount] = useState("2");
   const [unit, setUnit] = useState<"minutes" | "hours" | "days">("hours");
   const [error, setError] = useState<string | null>(null);
+  const amountInputRef = useRef<HTMLInputElement>(null);
+  // Base UI reports no number for text it can't parse, so remember what was typed since the last one.
+  const unparsedAmounts = useRef(new Set<string>());
   const input: CustomSnoozeInput =
     mode === "date" ? { mode, date: localSnoozeDate(date), time } : { mode, amount, unit };
   return (
@@ -96,7 +99,10 @@ export function CustomSnoozeDialog() {
           className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault();
-            const snoozedUntil = resolveCustomSnooze(input, new Date());
+            const unparsed = unparsedAmounts.current.has(amountInputRef.current?.value ?? "");
+            // Base UI redisplays the stored amount after blur, so drop it or a second submit reuses it.
+            if (unparsed) setAmount("");
+            const snoozedUntil = unparsed ? null : resolveCustomSnooze(input, new Date());
             if (!snoozedUntil) {
               setError(
                 mode === "date"
@@ -198,6 +204,7 @@ export function CustomSnoozeDialog() {
                       {...(locale === undefined ? {} : { locale })}
                       value={amount === "" ? null : Number(amount)}
                       onValueChange={(value) => {
+                        unparsedAmounts.current.clear();
                         setAmount(value === null ? "" : String(value));
                         setError(null);
                       }}
@@ -205,7 +212,13 @@ export function CustomSnoozeDialog() {
                       <Label htmlFor={`${id}-amount`}>{m(copy.amountLabel)}</Label>
                       <NumberFieldGroup>
                         <NumberFieldDecrement aria-label={gt`Decrease duration`} />
-                        <NumberFieldInput required />
+                        <NumberFieldInput
+                          ref={amountInputRef}
+                          required
+                          onChange={(event) =>
+                            unparsedAmounts.current.add(event.currentTarget.value)
+                          }
+                        />
                         <NumberFieldIncrement aria-label={gt`Increase duration`} />
                       </NumberFieldGroup>
                     </NumberField>

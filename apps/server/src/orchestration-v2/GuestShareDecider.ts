@@ -148,7 +148,13 @@ export function decideGuestShareCommand(input: {
       });
     }
     case "thread.guest-share.redeem": {
-      if (share === null || share.id !== command.shareId || isExpired(share, now)) {
+      if (
+        thread.archivedAt !== null ||
+        thread.deletedAt !== null ||
+        share === null ||
+        share.id !== command.shareId ||
+        isExpired(share, now)
+      ) {
         return Result.fail(GUEST_FAILURE.inactive);
       }
       if (share.guestName !== null) return Result.fail(GUEST_FAILURE.used);
@@ -156,6 +162,8 @@ export function decideGuestShareCommand(input: {
     }
     case "thread.guest-message.submit": {
       if (
+        thread.archivedAt !== null ||
+        thread.deletedAt !== null ||
         share === null ||
         share.id !== command.shareId ||
         share.guestName === null ||
