@@ -182,7 +182,7 @@ describe("rightPanelStore", () => {
       { kind: "panel-tab", threadRef: refA, surface: { id: "file:src/app.ts" } },
     ]);
     store.toggleVisibility(refA);
-    store.toggle(refA, "diff");
+    store.toggleVisibility(refA);
     store.openTerminal(refA, "term-1");
     store.closeSurface(refA, "terminal:term-1");
     expect(useClosedViewStore.getState().entries).toMatchObject([
