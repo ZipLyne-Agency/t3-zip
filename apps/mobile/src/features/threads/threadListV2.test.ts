@@ -52,7 +52,6 @@ import {
   layoutThreadListV2RowMenuActions,
   lockThreadListV2MenuActions,
   resolveThreadListV2SnoozeMenuSelection,
-  resolveThreadListV2SwipeActions,
   resolveThreadListV2SnoozePresets,
   resolveThreadListV2SnoozePresetsByEnvironment,
   resolveThreadListV2RowStatus,
@@ -63,6 +62,10 @@ import {
   type ThreadListV2ListItem,
 } from "./threadListV2";
 import { buildThreadStatusEntries } from "./threadStatusFilterList";
+import {
+  resolveThreadListV2SwipeActions,
+  resolveThreadSwipeButtons,
+} from "@t3tools/client-runtime/state/thread-list";
 
 const environmentId = EnvironmentId.make("environment-1");
 const decodeThreadShell = Schema.decodeUnknownSync(OrchestrationV2ThreadShell);
@@ -1760,6 +1763,16 @@ describe("locked threads", () => {
     expect(swipe({ variant: "card", settlementSupported: false }).primary).toBeNull();
     // A settled thread can still come back.
     expect(swipe({ variant: "slim", settlementSupported: true }).primary).toBe("unsettle");
+    // Custom swipe buttons never bring Settle back while the thread is locked.
+    expect(
+      resolveThreadSwipeButtons(
+        swipe({ variant: "card", settlementSupported: true }),
+        { full: "pin", secondary: "settle" },
+        makeThreadShellFixture(),
+        true,
+        true,
+      ),
+    ).toEqual({ primary: "pin", secondary: null });
   });
 
   it("turn Settle, Archive and Delete off in the menu and say how to get them back", () => {

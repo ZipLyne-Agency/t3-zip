@@ -11,9 +11,14 @@ import {
 import type { EnvironmentId, ProjectId, ScopedProjectRef, ThreadGroup } from "@t3tools/contracts";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { foldSearchQuery } from "@t3tools/shared/paletteSearch";
+import * as Schema from "effect/Schema";
 import { mFallback, msg, type M } from "gt-i18n";
 
-import { resolveThreadProviderStack, type EnvironmentThreadShell } from "./models.ts";
+import {
+  threadRuntimeCanArchive,
+  resolveThreadProviderStack,
+  type EnvironmentThreadShell,
+} from "./models.ts";
 import { createInboxReturnTracker } from "./threadInbox.ts";
 import {
   createMemoizedSettledThreadSorter,
@@ -185,8 +190,10 @@ export function resolveThreadListV2SwipeActions(input: {
   readonly snoozeSupported: boolean;
   readonly snoozable: boolean;
   readonly snoozed?: boolean;
+  /** A locked thread offers no Settle or Archive swipe; null turns the swipe off. */
+  readonly locked?: boolean;
 }): {
-  readonly primary: Exclude<ThreadListV2SwipeAction, "snooze">;
+  readonly primary: Exclude<ThreadListV2SwipeAction, "snooze"> | null;
   readonly secondary: "snooze" | null;
 } {
   if (input.snoozed === true) {
@@ -198,9 +205,78 @@ export function resolveThreadListV2SwipeActions(input: {
       : "settle"
     : "archive";
   return {
-    primary,
+    primary: input.locked === true && primary !== "unsettle" ? null : primary,
     secondary: input.snoozeSupported && input.snoozable ? "snooze" : null,
   };
+}
+
+export const THREAD_SWIPE_ACTIONS = [
+  "settle",
+  "pin",
+  "copy-thread",
+  "mark-unread",
+  "snooze",
+] as const;
+
+export const ThreadSwipePreferences = Schema.Struct({
+  full: Schema.Literals(THREAD_SWIPE_ACTIONS),
+  secondary: Schema.Literals(THREAD_SWIPE_ACTIONS),
+}).check(Schema.makeFilter(({ full, secondary }) => full !== secondary));
+export type ThreadSwipePreferences = typeof ThreadSwipePreferences.Type;
+
+export const DEFAULT_THREAD_SWIPES: ThreadSwipePreferences = {
+  full: "settle",
+  secondary: "snooze",
+};
+
+export function hasDefaultThreadSwipes(preferences: ThreadSwipePreferences) {
+  return (
+    preferences.full === DEFAULT_THREAD_SWIPES.full &&
+    preferences.secondary === DEFAULT_THREAD_SWIPES.secondary
+  );
+}
+
+export function changeThreadSwipe(
+  current: ThreadSwipePreferences,
+  slot: keyof ThreadSwipePreferences,
+  id: string,
+): ThreadSwipePreferences {
+  const action = THREAD_SWIPE_ACTIONS.find((choice) => choice === id);
+  if (!action || current[slot] === action) return current;
+  if (slot === "secondary") {
+    return action === current.full ? current : { ...current, secondary: action };
+  }
+  return {
+    full: action,
+    secondary: action === current.secondary ? current.full : current.secondary,
+  };
+}
+
+export function resolveThreadSwipeButtons(
+  defaults: ReturnType<typeof resolveThreadListV2SwipeActions>,
+  preferences: ThreadSwipePreferences = DEFAULT_THREAD_SWIPES,
+  thread: Pick<EnvironmentThreadShell, "pinnedAt" | "latestRun" | "runtime">,
+  canOperate: boolean,
+  pinningSupported: boolean,
+) {
+  if (defaults.primary === "unsnooze" || hasDefaultThreadSwipes(preferences)) return defaults;
+  function resolve(id: ThreadSwipePreferences["full"]) {
+    if (id === "settle") return defaults.primary;
+    if (id === "snooze") return defaults.secondary;
+    if (!canOperate) return null;
+    if (id === "pin") return pinningSupported ? (thread.pinnedAt == null ? "pin" : "unpin") : null;
+    if (
+      id === "mark-unread" &&
+      !(thread.latestRun?.completedAt != null && threadRuntimeCanArchive(thread.runtime))
+    )
+      return null;
+    return id;
+  }
+  // A missing primary leaves the second button tap-only.
+  return {
+    primary: resolve(preferences.full),
+    secondary: resolve(preferences.secondary),
+  } as const;
 }
 
 function submenuOrSingle<A extends ThreadListMenuAction>(

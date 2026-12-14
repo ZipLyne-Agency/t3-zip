@@ -34,11 +34,6 @@ vi.mock(
   },
 );
 
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
-
 function verticalCenter(element: Element): number {
   const rect = element.getBoundingClientRect();
   return rect.top + rect.height / 2;

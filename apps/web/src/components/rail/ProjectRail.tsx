@@ -928,7 +928,7 @@ export function ProjectRail() {
           onCollapsedChange={setShelvesCollapsed}
         />
       </div>
-      <SidebarChromeFooter />
+      <SidebarChromeFooter isElectron={isElectron} />
     </SidebarFolderDrop>
   );
 }

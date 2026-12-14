@@ -98,7 +98,6 @@ export function resolveThreadListV2ProviderStack(
 }
 
 export type ThreadListV2Status = ThreadListStatus;
-export type ThreadListV2SwipeAction = "archive" | "settle" | "unsettle" | "snooze" | "unsnooze";
 
 /** Set aside to finish later: off every list and under the Later shelf until it comes back. */
 export function isThreadLater(
@@ -229,32 +228,6 @@ export function resolveThreadListV2SnoozeMenuSelection(input: {
     resolve: m,
   });
   return preset ? { _tag: "selected", preset } : { _tag: "expired" };
-}
-
-export function resolveThreadListV2SwipeActions(input: {
-  readonly variant: ThreadListV2Variant;
-  readonly settlementSupported: boolean;
-  readonly snoozeSupported: boolean;
-  readonly snoozable: boolean;
-  readonly snoozed?: boolean;
-  /** A locked thread offers no Settle or Archive swipe; null turns the swipe off. */
-  readonly locked?: boolean;
-}): {
-  readonly primary: Exclude<ThreadListV2SwipeAction, "snooze"> | null;
-  readonly secondary: "snooze" | null;
-} {
-  if (input.snoozed === true) {
-    return { primary: "unsnooze", secondary: null };
-  }
-  const primary = input.settlementSupported
-    ? input.variant === "slim"
-      ? "unsettle"
-      : "settle"
-    : "archive";
-  return {
-    primary: input.locked === true && primary !== "unsettle" ? null : primary,
-    secondary: input.snoozeSupported && input.snoozable ? "snooze" : null,
-  };
 }
 
 export { layoutThreadListV2RowMenuActions };
