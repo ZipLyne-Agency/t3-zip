@@ -1,6 +1,6 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
-import { msg } from "gt-react";
+import { getMessages, mSource, msg } from "gt-react";
 import {
   pickSnoozePreset as pickSharedSnoozePreset,
   resolveSnoozePresets as resolveSharedSnoozePresets,
@@ -8,7 +8,7 @@ import {
   type SnoozePreset,
 } from "@t3tools/client-runtime/state/thread-settled";
 
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 import { getFormattingLocale } from "../i18n/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { serverEnvironment } from "../state/server";
@@ -27,7 +27,7 @@ export { type SnoozePreset };
 export function snoozeWakeLabel(
   snoozedUntil: string,
   options: { readonly now: string },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   return isIndefiniteSnooze(snoozedUntil)
     ? ""
@@ -42,7 +42,7 @@ export function resolveSnoozePresets(
   now: Date,
   timestampFormat: TimestampFormat,
   environmentId: EnvironmentId,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<SnoozePreset> {
   return [
     { ...INDEFINITE_SNOOZE_PRESET, label: resolve(INDEFINITE_SNOOZE_PRESET.label) },
@@ -61,7 +61,7 @@ export function pickSnoozePreset(
   id: string,
   timestampFormat: TimestampFormat,
   environmentId: EnvironmentId,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
   verb: "snooze" | "mute" = "snooze",
 ): SnoozePreset | undefined {
   const picked = pickSharedSnoozePreset({
@@ -95,6 +95,7 @@ export async function pickMuteEnd(
   environmentId: EnvironmentId,
 ): Promise<{ readonly mutedUntil: string | undefined } | null> {
   if (action === "mute:forever") return { mutedUntil: undefined };
+  const m = await getMessages();
   const preset =
     action === "mute:custom"
       ? await requestCustomSnooze("mute")

@@ -3,7 +3,7 @@ import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { assistantCitationsToPlainText } from "@t3tools/shared/assistantCitations";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { useRouter } from "@tanstack/react-router";
-import { msg, useMessages } from "gt-react";
+import { msg, useMessages, mSource } from "gt-react";
 import { useShallow } from "zustand/react/shallow";
 
 import {
@@ -12,7 +12,7 @@ import {
   DraftId,
   useComposerDraftStore,
 } from "../../composerDraftStore";
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useSidebarProjectGroups } from "../../hooks/useSidebarProjectGroups";
 import {
@@ -86,7 +86,7 @@ export type ThreadTabsSource = ReturnType<typeof useThreadTabsSource>;
 export function buildThreadTabEntries(
   source: ThreadTabsSource,
   projectKeys: ReadonlySet<string> | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { readonly tabs: ThreadTabEntry[]; readonly pinnedCount: number } {
   const open = selectOpenThreads({
     threads: source.threads,
@@ -106,7 +106,7 @@ export function buildThreadTabEntries(
 export function buildLaterThreadTabEntries(
   source: ThreadTabsSource,
   projectKeys: ReadonlySet<string> | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   return filterVisibleThreadListThreads(source.threads, {
     scopedProjectKeys: projectKeys,

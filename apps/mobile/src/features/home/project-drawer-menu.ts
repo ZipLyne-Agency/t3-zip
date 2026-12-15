@@ -1,7 +1,7 @@
 import type { MenuAction } from "@react-native-menu/menu";
-import { msg } from "gt-react-native";
+import { mSource, msg } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 /**
  * The project and folder long-press menus, in the desktop rail's order and labels. iOS draws
@@ -78,7 +78,7 @@ export function projectDrawerProjectMenu(
       readonly whenLabel: string;
     }>;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): MenuAction[] {
   const top: MenuAction[] = [
     { id: "new-thread", title: resolve(msg("New Thread")), image: "square.and.pencil" },
@@ -146,7 +146,7 @@ export function projectDrawerFolderMenu(
     readonly canMoveUp: boolean;
     readonly canMoveDown: boolean;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): MenuAction[] {
   return grouped(input.platform, [
     [{ id: "rename", title: resolve(msg("Rename")), image: "pencil" }],

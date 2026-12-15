@@ -5,10 +5,10 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import { sortSettledThreads } from "@t3tools/client-runtime/state/thread-sort";
-import { msg } from "gt-react";
+import { msg, useMessages } from "gt-react";
+import type { MessageResolver } from "../../i18n/messages";
 import { useState } from "react";
 
-import { m } from "../../i18n/messages";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { useShownThreadRouteTarget } from "../../hooks/useShownThreadRouteTarget";
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -70,6 +70,7 @@ export interface RailListedThread {
 const SETTLED_PAGE_SIZE = 30;
 
 function buildRailProjects(input: {
+  readonly resolve: MessageResolver;
   readonly groups: readonly SidebarProjectSnapshot[];
   readonly threads: readonly EnvironmentThreadShell[];
   readonly delegatedUnderParent: ReadonlySet<string>;
@@ -154,7 +155,7 @@ function buildRailProjects(input: {
   const projectNameOf = (thread: EnvironmentThreadShell) => {
     const group = groupByMember.get(`${thread.environmentId}:${thread.projectId}`);
     if (group === undefined) return null;
-    return group.isScratch ? m(msg("No Project")) : group.displayName;
+    return group.isScratch ? input.resolve(msg("No Project")) : group.displayName;
   };
   const listed = (threads: readonly EnvironmentThreadShell[]): RailListedThread[] =>
     threads.map((thread) => ({ thread, projectName: projectNameOf(thread) }));
@@ -202,7 +203,9 @@ export function useRailModel(input: { readonly settledOpen: boolean }) {
   const localLastVisitedAtById = useUiStateStore((store) => store.threadLastVisitedAtById);
   const nowMinute = useNowMinute();
   const snoozeWakeClock = useSnoozeWakeClock(threads);
+  const messages = useMessages();
   const model = buildRailProjects({
+    resolve: messages,
     groups,
     threads,
     delegatedUnderParent,

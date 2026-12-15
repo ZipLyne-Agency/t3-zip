@@ -28,7 +28,6 @@ import {
   useState,
 } from "react";
 
-import { m } from "../../i18n/messages";
 import { useComposerDraftStore, useThreadHasUnsentDraft } from "../../composerDraftStore";
 import { useThreadActionMenu } from "../../hooks/useThreadActionMenu";
 import { useThreadActions } from "../../hooks/useThreadActions";
@@ -84,6 +83,7 @@ export function ThreadTabStrip(props: {
   readonly onNewThread: () => void;
   readonly newThreadShortcut: string | null;
 }) {
+  const m = useMessages();
   const { tabs, pinnedCount, activeKey, nowMs, onOpen } = props;
   const { settleThread, confirmSettle } = useThreadActions();
   const { formatTime } = useThreadMuteActions();
@@ -495,6 +495,7 @@ export function TabRenameInput(props: {
   readonly tab: ThreadTabEntry;
   readonly onDone: () => void;
 }) {
+  const m = useMessages();
   const { tab, onDone } = props;
   const gt = useGT();
   const settledRef = useRef(false);

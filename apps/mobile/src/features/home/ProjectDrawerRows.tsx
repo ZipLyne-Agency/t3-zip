@@ -241,12 +241,15 @@ export function DrawerProjectRow(props: {
         setCustomSnoozeOpen(true);
         return;
       case "snooze-preset": {
-        const selection = resolveThreadListSnoozeMenuSelection({
-          event: action.event,
-          displayedPresets: snoozePresets,
-          now: new Date(),
-          presets,
-        });
+        const selection = resolveThreadListSnoozeMenuSelection(
+          {
+            event: action.event,
+            displayedPresets: snoozePresets,
+            now: new Date(),
+            presets,
+          },
+          m,
+        );
         if (selection._tag === "selected") snooze(selection.preset.snoozedUntil);
         else if (selection._tag === "expired") {
           Dialog.alert(

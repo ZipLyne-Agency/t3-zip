@@ -1,7 +1,6 @@
-import { msg } from "gt-react";
+import { msg, useMessages } from "gt-react";
 
 import { useThreadActions } from "../../hooks/useThreadActions";
-import { m } from "../../i18n/messages";
 import { reportThreadActionFailure } from "../tabs/useThreadMuteActions";
 import { useOpenTab, type ThreadTabEntry } from "../tabs/useThreadTabs";
 
@@ -11,6 +10,7 @@ import { useOpenTab, type ThreadTabEntry } from "../tabs/useThreadTabs";
  * column and the rail's own Done list, so both behave the same.
  */
 export function useSettleFromList() {
+  const m = useMessages();
   const openTab = useOpenTab();
   const { settleThread, confirmSettle } = useThreadActions();
   return async (

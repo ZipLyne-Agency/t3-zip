@@ -15,11 +15,10 @@ import {
   CircleCheckIcon,
   EyeOffIcon,
 } from "lucide-react";
-import { msg, T, useGT, plural, part } from "gt-react";
+import { msg, T, useGT, plural, part, getMessages } from "gt-react";
 import { useState, type ReactNode } from "react";
 
 import { isThreadMuted } from "@t3tools/shared/threadMute";
-import { m } from "../../i18n/messages";
 import { useThreadActions } from "../../hooks/useThreadActions";
 import { readThreadShell } from "../../state/entities";
 import { useClientSettings } from "../../hooks/useSettings";
@@ -46,8 +45,12 @@ export function untilLabel(iso: string, timestampFormat: TimestampFormat): strin
 }
 
 /** Shows a failed thread action as a toast; an interrupted one stays quiet. */
-function reportFailure(result: AtomCommandResult<unknown, unknown>, title: string): void {
+async function reportFailure(
+  result: AtomCommandResult<unknown, unknown>,
+  title: string,
+): Promise<void> {
   if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
+  const m = await getMessages();
   const error = squashAtomCommandFailure(result);
   toastManager.add(
     stackedThreadToast({

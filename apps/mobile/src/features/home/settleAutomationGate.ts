@@ -3,9 +3,9 @@ import {
   createSettleAutomationGate,
   settleAutomationsWarning,
 } from "@t3tools/client-runtime/state/thread-automations";
+import { getLocale, getMessages } from "gt-react-native";
 
 import * as Dialog from "../../components/ui/Dialog";
-import { getActiveLocale, m } from "../../i18n/messages";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { serverEnvironment } from "../../state/server";
 import { environmentThreadShells } from "../../state/threads";
@@ -21,8 +21,9 @@ export const confirmSettleWithAutomations = createSettleAutomationGate({
       .get(environmentThreadShells.threadShellsAtom)
       .find((row) => row.id === target.threadId && row.environmentId === target.environmentId) ??
     null,
-  confirm: (input) => {
-    const warning = settleAutomationsWarning(input, getActiveLocale(), m);
+  confirm: async (input) => {
+    const m = await getMessages();
+    const warning = settleAutomationsWarning(input, getLocale(), m);
     return new Promise((resolve) => {
       Dialog.confirm({
         title: warning.title,

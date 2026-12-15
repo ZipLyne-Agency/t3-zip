@@ -15,7 +15,6 @@ import type { DraftId } from "../../composerDraftStore";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { shortcutLabelForCommand } from "../../keybindings";
 import { primaryServerKeybindingsAtom } from "../../state/server";
-import { m } from "../../i18n/messages";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { threadJumpIndexFromCommand, threadTraversalDirectionFromCommand } from "../../keybindings";
 import { isModelPickerOpen } from "../../modelPickerVisibility";
@@ -79,6 +78,7 @@ interface ThreadTabsProps {
 }
 
 function ThreadTabs(props: ThreadTabsProps) {
+  const m = useMessages();
   const { routeThreadRef, routeDraftId } = props;
   const routeKey =
     routeDraftId === null ? scopedThreadKey(routeThreadRef) : `draft:${routeDraftId}`;

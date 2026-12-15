@@ -2,9 +2,8 @@ import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import { AsyncResult } from "effect/reactivity";
 import { msg } from "gt-react";
 
-import { m } from "../../i18n/messages";
 import { showThreadUndoNotice } from "../../hooks/showThreadUndoNotice";
-import { useAcknowledgeThreadWoke, useMarkThreadUnread } from "../../hooks/useThreadActions";
+import { useMarkThreadVisited, useMarkThreadUnread } from "../../hooks/useThreadActions";
 import { readEnvironmentServerConfigLoaded } from "../../state/entities";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -27,7 +26,7 @@ export const CLEAR_UNDO_KIND = "clear";
  * state, unless a later clear or send has replaced the local mark.
  */
 export function useClearFromDone() {
-  const acknowledge = useAcknowledgeThreadWoke();
+  const acknowledge = useMarkThreadVisited();
   const markUnread = useMarkThreadUnread();
   // A server without the command refuses it; the local mark still clears this device.
   const clearDone = useAtomCommand(threadEnvironment.clearDone, { reportFailure: false });
@@ -74,7 +73,7 @@ export function useClearFromDone() {
           await visited;
           return markUnread(tab.ref);
         },
-        failureTitle: m(msg("Failed to undo clear")),
+        failureTitle: msg("Failed to undo clear"),
       });
     }
   };

@@ -1,8 +1,8 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentId } from "@t3tools/contracts";
-import { msg, plural, part } from "gt-react";
+import { mSource, msg, plural, part } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import type { SidebarThreadSummary } from "../../types";
 import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
@@ -87,7 +87,7 @@ export interface ThreadTabIcon {
 export function resolveThreadTabIcon(
   rowStatus: ReturnType<typeof resolveThreadListRowStatus>,
   status: ThreadTabStatus,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ThreadTabIcon | null {
   const icon = rowStatusIcon(rowStatus, status, resolve);
   return icon !== null && status === "working"
@@ -234,7 +234,7 @@ export function selectDraftTabs<T extends DraftTabSource>(
 export function draftTabTitle(
   promptText: string,
   attachmentCount: number,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   const firstLine = promptText.trim().split("\n", 1)[0]?.trim() ?? "";
   if (firstLine.length > 0) return firstLine;
@@ -288,7 +288,7 @@ function matchesTabQuery(title: string, query: string): boolean {
 export function groupAllTabs<T extends ThreadTabView>(
   tabs: ReadonlyArray<T>,
   query: string,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<{ readonly label: AllTabsGroupLabel; readonly items: ReadonlyArray<T> }> {
   const matching = tabs.filter((tab) => matchesTabQuery(tab.title, query));
   return ALL_TABS_GROUPS.flatMap(({ id, label: message }) => {

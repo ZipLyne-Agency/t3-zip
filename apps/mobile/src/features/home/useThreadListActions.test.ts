@@ -43,6 +43,10 @@ const state = vi.hoisted(() => ({
   confirmSettle: vi.fn(async (_targets: ReadonlyArray<{ threadId: string }>) => true),
 }));
 
+vi.mock("gt-react-native", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react-native")>();
+  return { ...gt, useMessages: () => gt.mSource };
+});
 vi.mock("react", () => ({
   useCallback: (callback: unknown) => callback,
   useRef: (current: unknown) => ({ current }),

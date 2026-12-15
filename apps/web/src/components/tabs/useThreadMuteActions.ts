@@ -4,9 +4,8 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { ScopedThreadRef } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { msg, useMessages, getMessages } from "gt-react";
 
-import { m } from "../../i18n/messages";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useThreadActions } from "../../hooks/useThreadActions";
 import { formatShortTimestamp } from "../../timestampFormat";
@@ -15,11 +14,12 @@ import { pickMuteEnd, resolveSnoozePresets, type SnoozePreset } from "../Sidebar
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { type ActiveMute, buildMutePresetRows, type MuteMenuId } from "./threadMute.logic";
 
-export function reportThreadActionFailure(
+export async function reportThreadActionFailure(
   title: string,
   result: AtomCommandResult<unknown, unknown>,
 ) {
   if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
+  const m = await getMessages();
   const error = squashAtomCommandFailure(result);
   toastManager.add(
     stackedThreadToast({
@@ -35,6 +35,7 @@ export function reportThreadActionFailure(
  * thread undo notice through `setThreadMuted`.
  */
 export function useThreadMuteActions() {
+  const m = useMessages();
   const { setThreadMuted } = useThreadActions();
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
 

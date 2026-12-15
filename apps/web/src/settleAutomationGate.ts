@@ -4,8 +4,8 @@ import {
   createSettleAutomationGate,
   settleAutomationsWarning,
 } from "@t3tools/client-runtime/state/thread-automations";
+import { getLocale, getMessages } from "gt-react";
 
-import { getActiveLocale, m } from "./i18n/messages";
 import { readLocalApi } from "./localApi";
 import { appAtomRegistry } from "./rpc/atomRegistry";
 import { readThreadShell } from "./state/entities";
@@ -21,7 +21,8 @@ export const confirmSettleWithAutomations = createSettleAutomationGate({
   confirm: async (input) => {
     const localApi = readLocalApi();
     if (!localApi) return true;
-    const warning = settleAutomationsWarning(input, getActiveLocale(), m);
+    const m = await getMessages();
+    const warning = settleAutomationsWarning(input, getLocale(), m);
     return localApi.dialogs.confirm(`${warning.title}\n${warning.message}`, {
       confirmLabel: warning.confirmLabel,
     });

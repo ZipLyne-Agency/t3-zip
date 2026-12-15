@@ -1,8 +1,8 @@
 import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
 import { isThreadMuted, threadMuteEndsAt, type ThreadMuteFields } from "@t3tools/shared/threadMute";
-import { msg, plural, part } from "gt-react";
+import { mSource, msg, plural, part } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 /** The mute in effect now: `until` is null while it lasts until unmuted. Null when not muted. */
 export type ActiveMute = { readonly until: number | null } | null;
@@ -36,7 +36,7 @@ export function muteEndLabel(
 export function muteTimeLeftLabel(
   untilMs: number,
   nowMs: number,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   const minutes = Math.max(1, Math.ceil((untilMs - nowMs) / 60_000));
   if (minutes >= 2 * 24 * 60) {
@@ -68,7 +68,7 @@ export interface MutePresetRow {
 export function buildMutePresetRows(
   presets: ReadonlyArray<SnoozePreset>,
   mute: ActiveMute,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<MutePresetRow> {
   const minute = (ms: number) => Math.floor(ms / 60_000);
   return [
@@ -109,7 +109,7 @@ export function muteCopy(
   mute: ActiveMute,
   nowMs: number,
   formatTime: (date: Date) => string,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): MuteCopy {
   if (mute === null) {
     return {

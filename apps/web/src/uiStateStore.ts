@@ -171,7 +171,15 @@ export function parsePersistedState(parsed: PersistedUiState): UiState {
   };
 }
 
-function readPersistedState(): UiState {
+function decodePersistedState(raw: string): UiState {
+  try {
+    return parsePersistedState(JSON.parse(raw) as PersistedUiState);
+  } catch {
+    return initialState;
+  }
+}
+
+function readPersistedState(): UiState | null {
   if (typeof window === "undefined") {
     return initialState;
   }
@@ -183,19 +191,19 @@ function readPersistedState(): UiState {
         if (!legacyRaw) {
           continue;
         }
-        return parsePersistedState(JSON.parse(legacyRaw) as PersistedUiState);
+        return decodePersistedState(legacyRaw);
       }
       return initialState;
     }
-    return parsePersistedState(JSON.parse(raw) as PersistedUiState);
+    return decodePersistedState(raw);
   } catch {
-    return initialState;
+    return null;
   }
 }
 
-export function persistState(state: UiState): void {
+export function persistState(state: UiState): boolean {
   if (typeof window === "undefined") {
-    return;
+    return false;
   }
   try {
     window.localStorage.setItem(
@@ -216,29 +224,28 @@ export function persistState(state: UiState): void {
         pullRequestMergeMethod: state.pullRequestMergeMethod,
       } satisfies PersistedUiState),
     );
-    if (!legacyKeysCleanedUp) {
+  } catch {
+    return false;
+  }
+  if (!legacyKeysCleanedUp) {
+    try {
       legacyKeysCleanedUp = true;
       for (const legacyKey of LEGACY_PERSISTED_STATE_KEYS) {
         window.localStorage.removeItem(legacyKey);
       }
-    }
-  } catch {}
+    } catch {}
+  }
+  return true;
 }
 
-const debouncedPersistState = new Debouncer(persistState, { wait: 500 });
+function advancesVisit(previous: string | undefined, visitedAt: string): boolean {
+  const visitedAtMs = Date.parse(visitedAt);
+  const previousMs = previous ? Date.parse(previous) : NaN;
+  return Number.isFinite(visitedAtMs) && (!Number.isFinite(previousMs) || visitedAtMs > previousMs);
+}
 
 export function markThreadVisited(state: UiState, threadId: string, visitedAt: string): UiState {
-  const visitedAtMs = Date.parse(visitedAt);
-  if (!Number.isFinite(visitedAtMs)) {
-    return state;
-  }
-  const previousVisitedAt = state.threadLastVisitedAtById[threadId];
-  const previousVisitedAtMs = previousVisitedAt ? Date.parse(previousVisitedAt) : NaN;
-  if (
-    Number.isFinite(previousVisitedAtMs) &&
-    Number.isFinite(visitedAtMs) &&
-    previousVisitedAtMs >= visitedAtMs
-  ) {
+  if (!advancesVisit(state.threadLastVisitedAtById[threadId], visitedAt)) {
     return state;
   }
   return {
@@ -417,12 +424,62 @@ interface UiStateStore extends UiState {
   reorderProjects: (groups: readonly ProjectOrderGroup[], from: number, to: number) => void;
 }
 
+// Keep only the latest local edit per key until a successful write. Other tabs
+// can change the stored snapshot at any point during the debounce.
+const pendingVisits = new Map<string, "visit" | "unread">();
+let pendingPreferences: Partial<UiState> = {};
+// T3 Zip: Done clears per thread; undefined means the clear was undone.
+const pendingDoneClears = new Map<string, string | undefined>();
+
+const debouncedPersistState = new Debouncer(
+  (state: UiState) => {
+    const latest = readPersistedState();
+    if (!latest) return;
+    const threadLastVisitedAtById = { ...latest.threadLastVisitedAtById };
+    for (const [threadId, action] of pendingVisits) {
+      const visitedAt = state.threadLastVisitedAtById[threadId]!;
+      if (action === "unread" || advancesVisit(threadLastVisitedAtById[threadId], visitedAt)) {
+        threadLastVisitedAtById[threadId] = visitedAt;
+      }
+    }
+    const threadDoneClearedAtById = { ...latest.threadDoneClearedAtById };
+    for (const [threadId, clearedAt] of pendingDoneClears) {
+      if (clearedAt === undefined) delete threadDoneClearedAtById[threadId];
+      else threadDoneClearedAtById[threadId] = clearedAt;
+    }
+    const merged = {
+      ...latest,
+      ...pendingPreferences,
+      threadLastVisitedAtById,
+      threadDoneClearedAtById,
+      projectExpandedById: {
+        ...latest.projectExpandedById,
+        ...pendingPreferences.projectExpandedById,
+      },
+    };
+    if (persistState(merged)) {
+      pendingPreferences = {};
+      pendingVisits.clear();
+      pendingDoneClears.clear();
+    }
+  },
+  { wait: 500 },
+);
+
 export const useUiStateStore = create<UiStateStore>((set) => ({
-  ...withDoneReviewStart(readPersistedState()),
+  ...withDoneReviewStart(readPersistedState() ?? initialState),
   markThreadVisited: (threadId, visitedAt) =>
-    set((state) => markThreadVisited(state, threadId, visitedAt)),
+    set((state) => {
+      const next = markThreadVisited(state, threadId, visitedAt);
+      if (next !== state) pendingVisits.set(threadId, "visit");
+      return next;
+    }),
   markThreadUnread: (threadId, latestTurnCompletedAt) =>
-    set((state) => markThreadUnread(state, threadId, latestTurnCompletedAt)),
+    set((state) => {
+      const next = markThreadUnread(state, threadId, latestTurnCompletedAt);
+      if (next !== state) pendingVisits.set(threadId, "unread");
+      return next;
+    }),
   clearDoneThreads: (threadIds, clearedAt) =>
     set((state) => clearDoneThreads(state, threadIds, clearedAt)),
   restoreDoneCleared: (previous) => set((state) => restoreDoneCleared(state, previous)),
@@ -436,10 +493,50 @@ export const useUiStateStore = create<UiStateStore>((set) => ({
   reorderProjects: (groups, from, to) => set((state) => reorderProjects(state, groups, from, to)),
 }));
 
-useUiStateStore.subscribe((state) => debouncedPersistState.maybeExecute(state));
+useUiStateStore.subscribe((state, previous) => {
+  if (state.projectExpandedById !== previous.projectExpandedById) {
+    const changes: Record<string, boolean> = (pendingPreferences.projectExpandedById ??= {});
+    for (const [id, expanded] of Object.entries(state.projectExpandedById)) {
+      if (expanded !== previous.projectExpandedById[id]) changes[id] = expanded;
+    }
+  }
+  if (state.projectOrder !== previous.projectOrder) {
+    pendingPreferences.projectOrder = state.projectOrder;
+  }
+  if (state.sidebarProjectScopeKeys !== previous.sidebarProjectScopeKeys) {
+    pendingPreferences.sidebarProjectScopeKeys = state.sidebarProjectScopeKeys;
+  }
+  if (state.defaultAdvertisedEndpointKey !== previous.defaultAdvertisedEndpointKey) {
+    pendingPreferences.defaultAdvertisedEndpointKey = state.defaultAdvertisedEndpointKey;
+  }
+  if (state.pullRequestMergeMethod !== previous.pullRequestMergeMethod) {
+    pendingPreferences.pullRequestMergeMethod = state.pullRequestMergeMethod;
+  }
+  // T3 Zip: Done clears and the Done start are local edits too.
+  if (state.threadDoneClearedAtById !== previous.threadDoneClearedAtById) {
+    const ids = new Set([
+      ...Object.keys(state.threadDoneClearedAtById),
+      ...Object.keys(previous.threadDoneClearedAtById),
+    ]);
+    for (const id of ids) {
+      const clearedAt = state.threadDoneClearedAtById[id];
+      if (clearedAt !== previous.threadDoneClearedAtById[id]) pendingDoneClears.set(id, clearedAt);
+    }
+  }
+  if (state.doneReviewSince !== previous.doneReviewSince) {
+    pendingPreferences.doneReviewSince = state.doneReviewSince;
+  }
+  debouncedPersistState.maybeExecute(state);
+});
+
 // The first load sets when Done began keeping finished threads; save it now so a reload
 // before any other change keeps the same start.
-if (!readPersistedState().doneReviewSince) persistState(useUiStateStore.getState());
+{
+  const stored = readPersistedState();
+  if (stored !== null && !stored.doneReviewSince) {
+    persistState({ ...stored, doneReviewSince: useUiStateStore.getState().doneReviewSince });
+  }
+}
 
 if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
   window.addEventListener("beforeunload", () => {

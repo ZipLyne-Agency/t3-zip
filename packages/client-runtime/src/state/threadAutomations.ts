@@ -7,7 +7,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { isThreadMuted, type ThreadMuteFields } from "@t3tools/shared/threadMute";
-import { mFallback, msg, part, plural } from "gt-i18n";
+import { mSource, msg, part, plural } from "gt-i18n";
 import type { M } from "gt-i18n";
 import { AsyncResult, type Atom, type AtomRegistry } from "effect/reactivity";
 
@@ -70,7 +70,7 @@ function namedList(names: ReadonlyArray<string>, locale: string, resolve: M): st
 export function settleAutomationsWarning(
   input: { readonly threads: ReadonlyArray<AutomatedThread>; readonly settleCount: number },
   locale: string,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): SettleAutomationsWarning {
   const confirmLabel = resolve(msg({ context: "confirms settling a thread" })`Settle Anyway`);
   const only = input.threads.length === 1 && input.settleCount === 1 ? input.threads[0] : null;

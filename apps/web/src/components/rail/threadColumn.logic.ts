@@ -5,9 +5,9 @@ import {
   type ThreadStatusFilter,
   type ThreadStatusFilterCounts,
 } from "@t3tools/client-runtime/state/thread-status-filter";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import type { DoneSection, OpenThreadStatus } from "./railStatus.logic";
 import {
   resolveThreadSidebarMinimumWidth,
@@ -289,7 +289,7 @@ export function resolveColumnDraftedKeys(
 }
 
 /** "now", "5m", "3h", "2d" read as a time: "Now", "5m ago". */
-export function threadColumnAge(age: string, resolve: MessageResolver = m): string {
+export function threadColumnAge(age: string, resolve: MessageResolver = mSource): string {
   return age === "now"
     ? resolve(msg({ context: "age of a thread that just finished" })`Now`)
     : resolve(msg`${{ age }} ago`);

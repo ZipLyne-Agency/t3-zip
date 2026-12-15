@@ -6,9 +6,9 @@ import {
   type OpenThreadStatus,
 } from "@t3tools/client-runtime/state/thread-status-filter";
 import { isThreadMuted } from "@t3tools/shared/threadMute";
-import { msg, plural, part } from "gt-react";
+import { mSource, msg, plural, part } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 export {
   isAwaitingClear,
@@ -129,7 +129,10 @@ export function addRailCounts(left: RailCounts, right: RailCounts): RailCounts {
 }
 
 /** "1 needs you · 1 failed · 2 working · 2 done", "All quiet", or "No open threads". */
-export function summarizeRailCounts(counts: RailCounts, resolve: MessageResolver = m): string {
+export function summarizeRailCounts(
+  counts: RailCounts,
+  resolve: MessageResolver = mSource,
+): string {
   const parts: string[] = [];
   if (counts.needs > 0) {
     parts.push(
@@ -153,7 +156,7 @@ export function summarizeRailCounts(counts: RailCounts, resolve: MessageResolver
 export function summarizeRailFolder(
   projectCount: number,
   counts: RailCounts,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (projectCount === 0) return resolve(msg("No projects"));
   const projects = resolve(
@@ -172,7 +175,7 @@ export function summarizeRailFolder(
 export function railProjectAge(
   lastActiveMs: number | null,
   nowMs: number,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   if (lastActiveMs === null) return null;
   const minutes = Math.max(0, Math.floor((nowMs - lastActiveMs) / 60_000));
@@ -186,7 +189,7 @@ export function railProjectDetail(
   open: number,
   lastActiveMs: number | null,
   nowMs: number,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (open === 0) return resolve(msg("No open threads"));
   const age = railProjectAge(lastActiveMs, nowMs, resolve);
@@ -229,7 +232,7 @@ export function railStatusDots(
   return { dots: all.slice(0, limit), overflow: Math.max(0, all.length - limit) };
 }
 
-export function railNeedsLabel(needs: number, resolve: MessageResolver = m): string {
+export function railNeedsLabel(needs: number, resolve: MessageResolver = mSource): string {
   return resolve(
     msg`${plural({ count: needs }, { one: part`${{ count: needs }} thread needs you`, other: part`${{ count: needs }} threads need you` })}`,
   );
@@ -315,7 +318,7 @@ const RAIL_STATE_PRIORITY: readonly RailThreadState[] = ["needs", "failed", "don
 export function resolveRailTopStatus(
   threads: readonly RailThreadInput[],
   nowMs: number,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): RailTopStatus | null {
   const states = threads.map((thread) => resolveRailThreadState(thread, nowMs));
   const state = RAIL_STATE_PRIORITY.find((candidate) => states.includes(candidate));

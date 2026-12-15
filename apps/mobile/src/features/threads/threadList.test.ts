@@ -38,9 +38,9 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import type { MenuAction } from "@react-native-menu/menu";
+import { mSource } from "gt-react-native";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { m } from "../../i18n/messages";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import { makeRawThreadShell, makeThreadShellFixture } from "../../test-fixtures";
 import { threadJumpTarget } from "../keyboard/threadKeyboardShortcuts";
@@ -86,12 +86,15 @@ describe("resolveThreadListSnoozeMenuSelection", () => {
     const presets = [{ kind: "after", minutes: 360 }] as const;
     const displayedPresets = resolveSnoozePresets(new Date(2026, 4, 8, 10), { presets });
     const selectedAt = new Date(2026, 4, 8, 10, 30);
-    const selection = resolveThreadListSnoozeMenuSelection({
-      event: "snooze:after:360",
-      displayedPresets,
-      now: selectedAt,
-      presets,
-    });
+    const selection = resolveThreadListSnoozeMenuSelection(
+      {
+        event: "snooze:after:360",
+        displayedPresets,
+        now: selectedAt,
+        presets,
+      },
+      mSource,
+    );
 
     expect(selection._tag).toBe("selected");
     if (selection._tag === "selected") {
@@ -148,7 +151,7 @@ describe("resolveThreadListSnoozePresetsByEnvironment", () => {
       [custom, [{ kind: "after", minutes: 360 }] as const],
     ]);
 
-    const presets = resolveThreadListSnoozePresetsByEnvironment(settings, NOW, m, "en");
+    const presets = resolveThreadListSnoozePresetsByEnvironment(settings, NOW, mSource, "en");
     expect(presets.get(environmentId)).toBe(presets.get(otherDefault));
     expect(presets.get(custom)?.map(({ id }) => id)).toEqual(["indefinite", "after:360"]);
     // T3 Zip leads with Until I Wake It, as the row's own list does.

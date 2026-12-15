@@ -16,7 +16,7 @@ import {
 } from "@t3tools/client-runtime/state/project-rail";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useRouter } from "@tanstack/react-router";
-import { msg, T, useGT } from "gt-react";
+import { msg, T, useGT, useMessages, getMessages } from "gt-react";
 import {
   FolderPlusIcon,
   PanelLeftOpenIcon,
@@ -29,7 +29,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { randomUUID } from "~/lib/utils";
 import { openCommandPalette } from "../../commandPaletteBus";
 import { isElectron } from "../../env";
-import { m } from "../../i18n/messages";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { useScratchProject } from "../../hooks/useScratchProject";
 import { shortcutLabelForCommand } from "../../keybindings";
@@ -193,6 +192,7 @@ function ProjectsHeader(props: {
  * it shows one badge per project.
  */
 export function ProjectRail() {
+  const m = useMessages();
   const { state, isMobile, setOpenMobile } = useSidebar();
   const gt = useGT();
   const router = useRouter();
@@ -286,17 +286,23 @@ export function ProjectRail() {
     if (wokenKey === "") return;
     const woken = wokenKey.split("\n");
     useProjectRailStore.getState().wakeProjects(woken);
-    for (const key of woken) {
+    const names = woken.flatMap((key) => {
       const name = projects.get(key)?.group.displayName;
-      if (name === undefined) continue;
-      toastManager.add(
-        stackedThreadToast({
-          type: "info",
-          title: m(msg`${{ name }} is back`),
-          description: m(msg("Its snooze ended, so it is in the sidebar again.")),
-        }),
-      );
-    }
+      return name === undefined ? [] : [name];
+    });
+    if (names.length === 0) return;
+    // Resolved here, not from render, so a language switch does not announce the wake again.
+    void getMessages().then((resolve) => {
+      for (const name of names) {
+        toastManager.add(
+          stackedThreadToast({
+            type: "info",
+            title: resolve(msg`${{ name }} is back`),
+            description: resolve(msg("Its snooze ended, so it is in the sidebar again.")),
+          }),
+        );
+      }
+    });
   }, [projects, wokenKey]);
 
   // A message sent in a hidden or snoozed project brings that project back where it was.

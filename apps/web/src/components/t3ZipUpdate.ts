@@ -1,9 +1,9 @@
 import type { DesktopUpdateState, ServerSettings } from "@t3tools/contracts";
 
 import { APP_BASE_NAME } from "../branding";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 import {
   getDesktopUpdateIdleTooltip,
   getDesktopUpdateInstallConfirmationMessage,
@@ -45,14 +45,15 @@ const RESTART_OUTCOME: Record<RestartContinuation, string> = {
 export function installConfirmationMessage(
   state: Pick<DesktopUpdateState, "availableVersion" | "downloadedVersion">,
   continuation: RestartContinuation,
+  resolve: MessageResolver = mSource,
   appName: string = APP_BASE_NAME,
 ): string {
-  if (appName !== "T3 Zip") return getDesktopUpdateInstallConfirmationMessage(state);
+  if (appName !== "T3 Zip") return getDesktopUpdateInstallConfirmationMessage(state, resolve);
   const version = state.downloadedVersion ?? state.availableVersion;
   const question = version
-    ? m(msg`Install update ${{ version }} and restart T3 Zip?`)
-    : m(msg("Install update and restart T3 Zip?"));
-  return `${question}\n\n${m(RESTART_OUTCOME[continuation])}`;
+    ? resolve(msg`Install update ${{ version }} and restart T3 Zip?`)
+    : resolve(msg("Install update and restart T3 Zip?"));
+  return `${question}\n\n${resolve(RESTART_OUTCOME[continuation])}`;
 }
 
 /**
@@ -62,11 +63,11 @@ export function installConfirmationMessage(
 export function updateIdleTooltip(
   state: DesktopUpdateState | null,
   managedDenial?: string,
-  resolve?: MessageResolver,
+  resolve: MessageResolver = mSource,
 ) {
   const message = state?.message?.trim();
   if (state?.status === "error" && state.errorContext === "check" && message) {
-    return { title: (resolve ?? m)(msg("Last update did not finish")), detail: message };
+    return { title: resolve(msg("Last update did not finish")), detail: message };
   }
   return getDesktopUpdateIdleTooltip(state, managedDenial, resolve);
 }

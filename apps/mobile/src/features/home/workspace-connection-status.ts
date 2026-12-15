@@ -1,6 +1,6 @@
 import * as Workspace from "@t3tools/client-runtime/state/workspace";
 
-import { m } from "../../i18n/messages";
+import { mSource } from "gt-react-native";
 import type { WorkspaceState } from "../../state/workspaceModel";
 
 export interface WorkspaceConnectionStatusPresentation
@@ -20,7 +20,7 @@ function hasConnectionTrouble(state: WorkspaceState): boolean {
 
 export function workspaceConnectionStatusPresentation(
   state: WorkspaceState,
-  resolve = m,
+  resolve = mSource,
   syncingRows = false,
 ): WorkspaceConnectionStatusPresentation | null {
   const presentation = Workspace.workspaceConnectionStatusPresentation(state, resolve, syncingRows);

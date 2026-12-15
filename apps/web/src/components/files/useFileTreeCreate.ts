@@ -22,7 +22,7 @@ import {
   type FileTreeRenamingItem,
   type FileTreeRowDecoration,
 } from "@pierre/trees";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import {
   type FocusEvent,
   type FormEvent,
@@ -35,7 +35,6 @@ import {
 import { toastManager } from "~/components/ui/toast";
 import { readTextFromClipboard } from "~/hooks/useCopyToClipboard";
 import { useStableCallback } from "~/hooks/useStableCallback";
-import { m } from "~/i18n/messages";
 import { useEnvironmentScope } from "~/state/session";
 import { projectEnvironment } from "~/state/projects";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -112,6 +111,7 @@ export function useFileTreeCreate(input: {
   readonly onOpenFile: (relativePath: string) => void;
   readonly onEntryChanged: (change: FileTreeEntryChange) => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const canWrite = useEnvironmentScope(input.environmentId, AuthFilesystemWriteScope);
   const enabled = canWrite && !input.disabled;

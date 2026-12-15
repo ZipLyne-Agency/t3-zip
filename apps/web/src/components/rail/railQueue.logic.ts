@@ -1,7 +1,7 @@
 import { threadStatusSinceMs } from "@t3tools/client-runtime/state/thread-status-filter";
-import { msg, type Msg } from "gt-react";
+import { mSource, msg, type Msg } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 /** Waiting: needs you or failed. Working: running now. Done: finished and not cleared yet. */
 export type RailQueueKind = "waiting" | "working" | "done";
@@ -55,7 +55,7 @@ export function railQueueKind(state: RailQueueState): RailQueueKind {
 /** Waiting threads in sections by what they want, each oldest first; empty sections left out. */
 export function groupRailWaiting<E extends Pick<RailQueueEntry<unknown>, "reason">>(
   entries: readonly E[],
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { readonly reason: RailWaitingReason; readonly label: string; readonly items: E[] }[] {
   return RAIL_WAITING_REASONS.flatMap((reason) => {
     const items = entries.filter((entry) => entry.reason === reason);

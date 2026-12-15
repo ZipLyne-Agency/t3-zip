@@ -13,7 +13,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { AuthFilesystemWriteScope, type EnvironmentId } from "@t3tools/contracts";
 import type { FileTree } from "@pierre/trees";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { type RefObject, useState } from "react";
 
 import {
@@ -27,7 +27,6 @@ import {
 } from "~/components/ui/alert-dialog";
 import { Button } from "~/components/ui/button";
 import { toastManager } from "~/components/ui/toast";
-import { m } from "~/i18n/messages";
 import { clientHostEnvironmentAtom } from "~/state/clientHostEnvironment";
 import { projectEnvironment } from "~/state/projects";
 import { serverEnvironment } from "~/state/server";
@@ -64,6 +63,7 @@ export function useFileTreeDelete(input: {
   readonly loadFolder: (folder: string, refresh?: boolean) => Promise<void>;
   readonly onEntryChanged: (change: FileTreeEntryChange) => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const canWrite = useEnvironmentScope(input.environmentId, AuthFilesystemWriteScope);
   const enabled = canWrite && !input.disabled;

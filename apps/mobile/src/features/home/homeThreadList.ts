@@ -1,4 +1,4 @@
-import * as HomeProjectScopes from "@t3tools/client-runtime/state/home-project-scopes";
+import type * as HomeProjectScopes from "@t3tools/client-runtime/state/home-project-scopes";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
@@ -7,13 +7,12 @@ import {
   getThreadSortTimestamp,
   toSortableTimestamp,
 } from "@t3tools/client-runtime/state/thread-sort";
-import type { EnvironmentId, SidebarProjectGroupingMode } from "@t3tools/contracts";
 
-import { m, type MessageResolver } from "../../i18n/messages";
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 
 export {
+  buildHomeProjectScopes,
   findHomeProjectScope,
   homeProjectIconFallbacksByKey,
   resolveHomeProjectFilterScope,
@@ -21,17 +20,6 @@ export {
   type HomeProjectScope,
   type HomeProjectSortOrder,
 } from "@t3tools/client-runtime/state/home-project-scopes";
-
-export function buildHomeProjectScopes(
-  input: {
-    readonly projects: ReadonlyArray<EnvironmentProject>;
-    readonly environmentId: EnvironmentId | null;
-    readonly projectGroupingMode: SidebarProjectGroupingMode;
-  },
-  resolve: MessageResolver = m,
-): ReadonlyArray<HomeProjectScopes.HomeProjectScope> {
-  return HomeProjectScopes.buildHomeProjectScopes(input, resolve);
-}
 
 function getProjectSortTimestamp(
   project: EnvironmentProject,

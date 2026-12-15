@@ -1,8 +1,6 @@
 import { msg } from "gt-react";
-import {
-  INDEFINITE_SNOOZE_UNTIL,
-  type SnoozePreset,
-} from "@t3tools/client-runtime/state/thread-settled";
+import { INDEFINITE_SNOOZE_UNTIL } from "@t3tools/contracts/settings";
+import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
 
 /**
  * "Snooze until I wake it" (T3 Zip). A snooze always carries a wake time on the server, so an

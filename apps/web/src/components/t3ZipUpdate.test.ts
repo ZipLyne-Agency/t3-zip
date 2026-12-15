@@ -7,20 +7,24 @@ const version = { availableVersion: null, downloadedVersion: "0.1.10-nightly.202
 
 describe("installConfirmationMessage", () => {
   it("says running threads continue when the setting is on", () => {
-    expect(installConfirmationMessage(version, "all", "T3 Zip")).toBe(
+    expect(installConfirmationMessage(version, "all", undefined, "T3 Zip")).toBe(
       "Install update 0.1.10-nightly.20261116.4800 and restart T3 Zip?\n\nRunning threads stop for the restart and continue when T3 Zip reopens. Commands they had running start over.",
     );
   });
 
   it("does not promise a continue the setting turns off", () => {
-    expect(installConfirmationMessage(version, "none", "T3 Zip")).toContain("stay stopped");
-    expect(installConfirmationMessage(version, "some", "T3 Zip")).toContain(
+    expect(installConfirmationMessage(version, "none", undefined, "T3 Zip")).toContain(
+      "stay stopped",
+    );
+    expect(installConfirmationMessage(version, "some", undefined, "T3 Zip")).toContain(
       "the rest stay stopped",
     );
   });
 
   it("keeps T3 Code's own wording", () => {
-    expect(installConfirmationMessage(version, "all", "T3 Code")).toContain("restart T3 Code?");
+    expect(installConfirmationMessage(version, "all", undefined, "T3 Code")).toContain(
+      "restart T3 Code?",
+    );
   });
 });
 
