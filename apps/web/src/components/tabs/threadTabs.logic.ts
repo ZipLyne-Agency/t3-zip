@@ -152,6 +152,17 @@ function rowStatusIcon(
         className: "text-indigo-600 dark:text-indigo-300",
         label: resolve(msg({ context: "thread status label" })`Input`),
       };
+    case "action":
+      return {
+        icon: "action",
+        className: "text-indigo-600 dark:text-indigo-300",
+        label: resolve(
+          msg({
+            context:
+              "thread status: the agent waits until the user does something outside the thread",
+          })`Needs you`,
+        ),
+      };
     case "request":
       return {
         icon: "request",

@@ -3,7 +3,7 @@ import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-searc
 import { isListedThreadLineage } from "@t3tools/contracts";
 import { foldSearchQuery } from "@t3tools/shared/paletteSearch";
 
-import { rankThreadTitleMatches } from "../threads/threadListV2";
+import { rankThreadTitleMatches } from "../threads/threadList";
 import {
   railProjectAway,
   searchRailProjects,

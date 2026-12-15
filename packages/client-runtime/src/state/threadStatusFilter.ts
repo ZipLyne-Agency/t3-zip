@@ -16,6 +16,8 @@ export type ThreadRowStatus =
   | "offline"
   | "approval"
   | "input"
+  // The agent waits until the user does something outside the thread.
+  | "action"
   | "request"
   | "limited"
   | "failed"
@@ -41,6 +43,7 @@ export function openThreadStatusFromRow(input: {
   switch (input.rowStatus) {
     case "approval":
     case "input":
+    case "action":
     case "request":
     // A usage limit waits on you.
     case "limited":

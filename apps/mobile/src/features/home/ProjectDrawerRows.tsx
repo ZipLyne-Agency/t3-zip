@@ -12,9 +12,9 @@ import { cn } from "../../lib/cn";
 import { relativeTime } from "../../lib/time";
 import { CustomSnoozeSheet } from "../threads/CustomSnoozeSheet";
 import {
-  resolveThreadListV2SnoozeMenuSelection,
-  resolveThreadListV2SnoozePresets,
-} from "../threads/threadListV2";
+  resolveThreadListSnoozeMenuSelection,
+  resolveThreadListSnoozePresets,
+} from "../threads/threadList";
 import { INDEFINITE_PROJECT_SNOOZE_UNTIL, type ProjectDrawerItem } from "./project-drawer";
 import {
   projectDrawerFolderMenu,
@@ -185,7 +185,7 @@ export function DrawerProjectRow(props: {
   const projectKey = row.key;
   const [customSnoozeOpen, setCustomSnoozeOpen] = useState(false);
   const presets = drawer.snoozePresetsOf(row);
-  const snoozePresets = resolveThreadListV2SnoozePresets(
+  const snoozePresets = resolveThreadListSnoozePresets(
     { secondary: drawer.layoutActions ? "snooze" : null, now: drawer.now, presets },
     m,
   );
@@ -241,7 +241,7 @@ export function DrawerProjectRow(props: {
         setCustomSnoozeOpen(true);
         return;
       case "snooze-preset": {
-        const selection = resolveThreadListV2SnoozeMenuSelection({
+        const selection = resolveThreadListSnoozeMenuSelection({
           event: action.event,
           displayedPresets: snoozePresets,
           now: new Date(),

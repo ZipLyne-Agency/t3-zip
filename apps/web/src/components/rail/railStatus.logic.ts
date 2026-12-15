@@ -301,7 +301,7 @@ export function railRemuteInput(
 
 /** A project's status as the classic sidebar shows a thread's: its icon, label and color. */
 export interface RailTopStatus {
-  readonly icon: "working" | "input" | "request" | "approval" | "failed" | "done";
+  readonly icon: "working" | "input" | "action" | "request" | "approval" | "failed" | "done";
   readonly label: string;
   readonly className: string;
 }
@@ -358,6 +358,17 @@ export function resolveRailTopStatus(
         icon: "request",
         label: resolve(msg({ context: "thread status label" })`Request`),
         className: "text-guest-foreground",
+      };
+    case "action":
+      return {
+        icon: "action",
+        label: resolve(
+          msg({
+            context:
+              "thread status: the agent waits until the user does something outside the thread",
+          })`Needs you`,
+        ),
+        className: "text-indigo-600 dark:text-indigo-300",
       };
     case "limited":
       return {

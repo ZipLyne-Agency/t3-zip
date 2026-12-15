@@ -17,7 +17,7 @@ import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/prefer
 import { projectEnvironment } from "../../state/projects";
 import type { SentThreadMessage } from "../../state/project-rail-sends";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { olderSettledScopes } from "../threads/useThreadListV2";
+import { olderSettledScopes } from "../threads/useThreadList";
 import { buildDrawerThreadShelves } from "./drawer-shelves";
 import {
   buildProjectDrawerModel,

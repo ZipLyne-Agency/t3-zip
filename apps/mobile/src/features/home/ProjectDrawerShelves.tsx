@@ -9,7 +9,7 @@ import { AppText } from "../../components/ui/AppText";
 import { RowPressable } from "../../components/ui/RowPressable";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../../state/olderSettledShelf";
-import { THREAD_LIST_V2_SETTLED_PAGE_COUNT } from "../threads/threadListV2";
+import { THREAD_LIST_SETTLED_PAGE_COUNT } from "../threads/threadList";
 import type { DrawerShelfKind } from "./drawer-shelves";
 import { isIndefiniteProjectSnooze } from "./project-drawer";
 import type { ProjectSwitcherRow } from "./project-switcher";
@@ -44,7 +44,7 @@ export function useDrawerSettledShelf(drawer: ProjectDrawerData, open: boolean) 
     loading: shelf.loading,
     failed: shelf.failed,
     hasMore: threads.length < count,
-    showMore: () => setVisibleCount((current) => current + THREAD_LIST_V2_SETTLED_PAGE_COUNT),
+    showMore: () => setVisibleCount((current) => current + THREAD_LIST_SETTLED_PAGE_COUNT),
     retry: shelf.retry,
   };
 }

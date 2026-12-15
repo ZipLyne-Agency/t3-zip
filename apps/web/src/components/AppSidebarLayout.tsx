@@ -49,6 +49,7 @@ import {
 import { useProjectRailStore } from "./rail/railStore";
 import { ThreadColumn } from "./rail/ThreadColumn";
 import { THREAD_COLUMN_WIDTH, threadColumnFits } from "./rail/threadColumn.logic";
+import { RecentThreadSwitcher } from "./recentThreads/RecentThreadSwitcher";
 import { SidebarBrandWidthProbe } from "./sidebar/SidebarChrome";
 import { isAppModalPage } from "./sidebar/mainAppLocation";
 import type { SidebarRouteReveal } from "./sidebar/routeReveal";
@@ -559,6 +560,7 @@ export function AppSidebarLayout({
         ) : null}
         {children}
         <BackgroundThreadAnnouncer />
+        <RecentThreadSwitcher />
         <SidebarControl showSidebar={showSidebar} />
         {/* Outside the sidebar, so it stays in the corner when the rail is folded. */}
         {isElectron ? <HistorySwipeNavigation /> : null}

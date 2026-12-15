@@ -22,13 +22,13 @@ import type {
 import type { HomeProjectScope } from "../home/homeThreadList";
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import {
-  getThreadListV2OrderedSection,
-  resolveThreadListV2RowStatus,
-  resolveThreadListV2WokeAt,
+  getThreadListOrderedSection,
+  resolveThreadListRowStatus,
+  resolveThreadListWokeAt,
   threadHasUnseenCompletion,
-  type ThreadListV2Item,
-  type ThreadListV2ListItem,
-} from "./threadListV2";
+  type ThreadListItem,
+  type ThreadListRowItem,
+} from "./threadList";
 
 /**
  * The thread list's status filters, by the desktop thread column's rules: Needs You (waiting on
@@ -64,7 +64,7 @@ export function buildThreadStatusEntries(input: {
 }): ThreadStatusEntry[] {
   const nowMs = Date.parse(input.now);
   const section = (name: "pinned" | "active") =>
-    getThreadListV2OrderedSection({
+    getThreadListOrderedSection({
       threads: input.threads,
       section: name,
       now: input.now,
@@ -82,7 +82,7 @@ export function buildThreadStatusEntries(input: {
     const key = threadStatusKey(thread);
     const muted = isThreadMuted(thread, nowMs);
     const status = openThreadStatusFromRow({
-      rowStatus: resolveThreadListV2RowStatus(thread),
+      rowStatus: resolveThreadListRowStatus(thread),
       muted,
       unseenCompletion: threadHasUnseenCompletion(thread),
       thread,
@@ -166,16 +166,16 @@ export function buildThreadStatusListItems(input: {
   readonly entries: ReadonlyArray<ThreadStatusEntry>;
   readonly filter: "waiting" | "working" | "done";
   readonly now: string;
-  readonly decorate: (items: ReadonlyArray<ThreadListV2Item>) => ThreadListV2ListItem[];
+  readonly decorate: (items: ReadonlyArray<ThreadListItem>) => ThreadListRowItem[];
   readonly projectGroups?: ReadonlyMap<string, ThreadStatusProjectGroup> | null;
-}): ThreadListV2ListItem[] {
+}): ThreadListRowItem[] {
   const listed = input.entries.filter((entry) => matchesThreadStatusFilter(entry, input.filter));
-  const toItem = (entry: ThreadStatusEntry): ThreadListV2Item => ({
+  const toItem = (entry: ThreadStatusEntry): ThreadListItem => ({
     thread: entry.thread,
     variant: "card",
     snoozed: false,
     pinned: entry.pinned,
-    wokeAt: resolveThreadListV2WokeAt(entry.thread, { now: input.now }),
+    wokeAt: resolveThreadListWokeAt(entry.thread, { now: input.now }),
     isLast: false,
   });
   if (input.filter !== "done") {
@@ -193,11 +193,11 @@ export function buildThreadStatusListItems(input: {
     return items.length === 0 ? [] : [{ section, items }];
   });
   const projectGroups = input.projectGroups ?? null;
-  const result: ThreadListV2ListItem[] = [];
+  const result: ThreadListRowItem[] = [];
   sections.forEach(({ section, items }, index) => {
     result.push({
-      type: "v2-status-section",
-      key: `v2-status-section:${section}`,
+      type: "list-status-section",
+      key: `list-status-section:${section}`,
       section,
       count: items.length,
       clearAllCount: index === 0 ? listed.length : 0,
@@ -206,7 +206,7 @@ export function buildThreadStatusListItems(input: {
     const pushRows = (entries: ReadonlyArray<ThreadStatusEntry>, last: boolean) => {
       const rows = input
         .decorate(markLast(entries.map(toItem), last))
-        .map((row) => (row.type === "v2-thread" ? { ...row, doneSection: section } : row));
+        .map((row) => (row.type === "list-thread" ? { ...row, doneSection: section } : row));
       result.push(...rows);
     };
     if (projectGroups === null) {
@@ -216,8 +216,8 @@ export function buildThreadStatusListItems(input: {
     const byProject = groupByProject(items, projectGroups);
     byProject.forEach(({ key, group, entries }, groupIndex) => {
       result.push({
-        type: "v2-status-project",
-        key: `v2-status-project:${section}:${key}`,
+        type: "list-status-project",
+        key: `list-status-project:${section}:${key}`,
         title: group?.title ?? null,
         project: group?.project ?? null,
         scratch: group?.scratch ?? false,
@@ -237,14 +237,14 @@ export function buildThreadStatusFilterRows(input: {
   readonly entries: ReadonlyArray<ThreadStatusEntry>;
   readonly filter: Exclude<ThreadListStatusFilter, "all">;
   readonly now: string;
-  readonly decorate: (items: ReadonlyArray<ThreadListV2Item>) => ThreadListV2ListItem[];
+  readonly decorate: (items: ReadonlyArray<ThreadListItem>) => ThreadListRowItem[];
   readonly projectGroups: ReadonlyMap<string, ThreadStatusProjectGroup> | null;
-  readonly pendingRows: () => ThreadListV2ListItem[];
+  readonly pendingRows: () => ThreadListRowItem[];
 }): {
-  readonly items: ThreadListV2ListItem[];
+  readonly items: ThreadListRowItem[];
   readonly split: {
-    readonly done: ThreadListV2ListItem[];
-    readonly working: ThreadListV2ListItem[];
+    readonly done: ThreadListRowItem[];
+    readonly working: ThreadListRowItem[];
   } | null;
 } {
   const rowsFor = (filter: "waiting" | "working" | "done") => {
@@ -286,19 +286,19 @@ function groupByProject(
   );
 }
 
-function markLast(items: ThreadListV2Item[], last = true): ThreadListV2Item[] {
+function markLast(items: ThreadListItem[], last = true): ThreadListItem[] {
   const final = items.at(-1);
   if (!last || final === undefined) return items;
   return [...items.slice(0, -1), { ...final, isLast: true }];
 }
 
 /** A row draws its divider only above another row, never above a heading. */
-function withDividers(items: ThreadListV2ListItem[]): ThreadListV2ListItem[] {
+function withDividers(items: ThreadListRowItem[]): ThreadListRowItem[] {
   return items.map((entry, index) => {
-    if (entry.type !== "v2-thread" && entry.type !== "v2-pending") return entry;
+    if (entry.type !== "list-thread" && entry.type !== "list-pending") return entry;
     const next = items[index + 1];
     const showTrailingDivider =
-      next?.type === "v2-thread" || (next?.type === "v2-pending" && !next.showPendingDivider);
+      next?.type === "list-thread" || (next?.type === "list-pending" && !next.showPendingDivider);
     return showTrailingDivider === entry.showTrailingDivider
       ? entry
       : { ...entry, showTrailingDivider };

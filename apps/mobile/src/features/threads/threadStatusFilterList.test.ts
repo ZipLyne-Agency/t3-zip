@@ -4,7 +4,7 @@ import { EnvironmentId, ProjectId, ProviderInstanceId, RunId, ThreadId } from "@
 import { describe, expect, it } from "vite-plus/test";
 
 import { makeThreadShellFixture } from "../../test-fixtures";
-import type { ThreadListV2ListItem } from "./threadListV2";
+import type { ThreadListRowItem } from "./threadList";
 import {
   applyClearMarks,
   buildThreadStatusEntries,
@@ -62,26 +62,26 @@ const unseen = (id: string, minutesAgo: number) =>
 const opened = (id: string, minutesAgo: number) =>
   thread(id, { latestRun: completedRun(id, minutesAgo), lastVisitedAt: at(minutesAgo - 1) });
 
-const titles = (items: ReadonlyArray<ThreadListV2ListItem>) =>
+const titles = (items: ReadonlyArray<ThreadListRowItem>) =>
   items.map((item) =>
-    item.type === "v2-thread"
+    item.type === "list-thread"
       ? `${item.item.thread.title}${item.doneSection ? `@${item.doneSection}` : ""}`
-      : item.type === "v2-status-section"
+      : item.type === "list-status-section"
         ? `[${item.section} ${item.count}/${item.clearAllCount}]`
-        : item.type === "v2-status-project"
+        : item.type === "list-status-project"
           ? `<${item.title ?? "?"} ${item.count}>`
           : item.type,
   );
 
 const decorate = (items: ReadonlyArray<{ readonly thread: EnvironmentThreadShell }>) =>
   items.map(
-    (item): ThreadListV2ListItem =>
+    (item): ThreadListRowItem =>
       ({
-        type: "v2-thread",
+        type: "list-thread",
         key: threadStatusKey(item.thread),
         item,
         showTrailingDivider: false,
-      }) as unknown as ThreadListV2ListItem,
+      }) as unknown as ThreadListRowItem,
   );
 
 describe("buildThreadStatusEntries", () => {
@@ -156,7 +156,7 @@ describe("Working · Done", () => {
   ];
   const clears = { reviewSince: at(120), clearedAt: {} };
   const pendingRows = () => [
-    { type: "v2-pending", key: "draft" } as unknown as ThreadListV2ListItem,
+    { type: "list-pending", key: "draft" } as unknown as ThreadListRowItem,
   ];
 
   it("keeps Done above and Working below as two lists, drafts leading Working", () => {
@@ -175,7 +175,7 @@ describe("Working · Done", () => {
       "[opened 1/0]",
       "opened@opened",
     ]);
-    expect(rows.split && titles(rows.split.working)).toEqual(["v2-pending", "running"]);
+    expect(rows.split && titles(rows.split.working)).toEqual(["list-pending", "running"]);
     expect(rows.items).toEqual([...rows.split!.done, ...rows.split!.working]);
   });
 
@@ -190,7 +190,7 @@ describe("Working · Done", () => {
       pendingRows,
     });
     expect(rows.split).toBeNull();
-    expect(titles(rows.items)).toEqual(["v2-pending", "running"]);
+    expect(titles(rows.items)).toEqual(["list-pending", "running"]);
   });
 });
 
@@ -258,7 +258,7 @@ describe("Done by project", () => {
       "beta-opened@opened",
     ]);
     const lastRows = items.flatMap((item) =>
-      item.type === "v2-thread" && item.item.isLast ? [item.item.thread.title] : [],
+      item.type === "list-thread" && item.item.isLast ? [item.item.thread.title] : [],
     );
     expect(lastRows).toEqual(["beta-opened"]);
     const keys = items.map((item) => item.key);
@@ -268,7 +268,7 @@ describe("Done by project", () => {
   it("keeps one list when no project groups are given", () => {
     const entries = buildThreadStatusEntries({ threads, now: NOW, clears });
     const items = buildThreadStatusListItems({ entries, filter: "done", now: NOW, decorate });
-    expect(items.some((item) => item.type === "v2-status-project")).toBe(false);
+    expect(items.some((item) => item.type === "list-status-project")).toBe(false);
   });
 });
 
