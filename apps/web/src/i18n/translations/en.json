@@ -3467,6 +3467,71 @@
   "0a85b907cb9dc873": "Done",
   "7648cd8201317d85": "Failed",
   "cfc3f175863ddf0f": "Stopped",
+  "1e50fd5b1500b7ba": [["count"], " more"],
+  "86b72ae931f5b6ba": "Settle Anyway",
+  "fce46ec2cc7023e2": "Settle Thread?",
+  "446d813f2b24865c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["This thread has 1 automation: ", ["names"], "."],
+        "other": ["This thread has ", ["count"], " automations: ", ["names"], "."]
+      }
+    ]
+  ],
+  "dd62cfcb90f05787": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Settling doesn't pause it. It still posts here, and the thread stays settled while muted.",
+        "other": "Settling doesn't pause them. They still post here, and the thread stays settled while muted."
+      }
+    ]
+  ],
+  "22633042c70c3229": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Settling doesn't pause it. Its next run posts here and makes the thread active again.",
+        "other": "Settling doesn't pause them. Their next run posts here and makes the thread active again."
+      }
+    ]
+  ],
+  "b1ea6e73e2887861": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Settling doesn't pause them. Runs still post into that thread, and it stays settled while muted.",
+        "other": "Settling doesn't pause them. Runs still post into those threads, and they stay settled while muted."
+      }
+    ]
+  ],
+  "418a5f8f0c6df091": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Settling doesn't pause them. The next run posts into that thread and makes it active again.",
+        "other": "Settling doesn't pause them. The next run in each thread posts there and makes it active again."
+      }
+    ]
+  ],
+  "9f06607edd6b9154": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Settle Thread?",
+        "other": ["Settle ", ["count"], " Threads?"]
+      }
+    ]
+  ],
+  "9f9aa8d983c41c5b": ["Automations run in ", ["names"], "."],
+  "d78ab76c73059253": "Muted threads stay settled.",
   "914c456caa0095e0": ["Loading ", ["provider"], " plugins"],
   "51922e4821d3a5fd": ["Starting ", ["provider"], " MCP servers"],
   "c357fbf49a743a2a": ["Loading ", ["provider"], " hooks"],
@@ -3534,6 +3599,10 @@
   "1bd9dfcadea4c554": ["Running ", ["groups"]],
   "4b4347a583a51a97": "Needs you",
   "2b33fbdee40824e8": "Needs you",
+  "b9cb3aef2f469844": "Limited",
+  "b30169b47788955f": "Input",
+  "bfa569cce5a43944": [["age"], " ago"],
+  "c9b269508ed34e0f": "Failed to undo clear",
   "94d9357656f20c22": ["Waiting on you · ", ["tasks"]],
   "d0a56145cb89b208": "Waiting on a subagent",
   "b20c254fc4f4c948": "Running a subagent",
@@ -3827,11 +3896,19 @@
   "9993eae2878cea04": "Compacting context",
   "652d49a870f94e28": ["Context compacted ", ["before"], " → ", ["after"], " tokens"],
   "16c02d4e869171fd": "Context compacted",
+  "5ef0f0c490befdec": ["Declined · ", ["label"]],
+  "dd7a0e610bf902ea": ["Stopped · ", ["label"]],
+  "9853fc48123a72bc": ["Failed · ", ["label"]],
   "72161971be7a78f6": "Running command",
   "0ab0a23e9ef2d537": "Failed command",
   "f1a5c9265c6696b0": "Declined command",
   "0e2fac3a29f00795": "Stopped command",
   "88a050751d858e0e": "Ran command",
+  "07376fb60aafbb40": ["Declined · ", ["path"]],
+  "fab434b13ad60559": ["Stopped · ", ["path"]],
+  "ab679a5ba95bf9b2": ["Failed to create ", ["label"]],
+  "ff98175d9ea0ed3b": ["Failed to edit ", ["label"]],
+  "2c35be7a859941f0": ["Creating ", ["label"]],
   "c86bded629290a45": [
     [
       "count",
@@ -6730,6 +6807,16 @@
   "72291148e8383f9f": "Could not approve the device",
   "1b724aa461039271": "Deny",
   "2d761e289538592f": "Could not deny the device",
+  "45dd827cfc1c409c": "Custom snooze",
+  "a9f4225939597292": "Choose when snoozed threads return to your inbox.",
+  "38da54309d1848d5": "Snooze for",
+  "506ed202dac0a8e3": "Snooze",
+  "09e1a5328503aaab": "Snooze project",
+  "6fe123a7ca7f1a9c": "Choose when this project comes back to your sidebar.",
+  "017cacda42e881bb": "Mute until",
+  "e1ca6fc7d892a6d1": "Choose when this thread can notify you again.",
+  "ae115be72cfd5f9c": "Mute for",
+  "b15fdd28a10ecc1e": "Mute",
   "e1406cb6c1428090": "Choose a valid date and time in the future.",
   "578d93cf12c118e9": "Enter a positive duration.",
   "a7e9f255bcf28417": "Schedule type",
@@ -7729,7 +7816,9 @@
   "290697130e4e1406": "Reconnecting",
   "63017a5a1c6eb4e8": "Offline",
   "6268469827bc3657": "Plan Ready",
+  "2e29dbca22debc15": "Could not mute thread",
   "1afc6188772d29dd": "Could not snooze thread",
+  "01e87a2d09866235": "That mute end has passed. Choose another time.",
   "feb74aaaa671c005": "That snooze time has passed. Choose another time.",
   "9fc9c45ad6a9bd17": "Thread action unavailable",
   "c09ae2eda0c0bdb5": "This connection cannot change one or more selected threads.",
@@ -7764,6 +7853,9 @@
   "a775ec2c21165f4b": "Failed to snooze threads",
   "f6781685f0d26730": "Add to group…",
   "78b96e6088c4cb45": "Remove from group",
+  "83f4910b9deaae96": "Unmute notifications",
+  "b9d2f18d8979851f": "Mute notifications",
+  "3a8bde3f593b8117": "Until I unmute",
   "67b15904fced4288": [
     [
       "count",
@@ -7780,6 +7872,11 @@
   "d83ad0e030e11756": "Project created",
   "34a59f5a86403a52": "Could not turn thread into a project",
   "47ceb9578c6420dc": "Failed to update auto-settle",
+  "dfb77fa1cd6f7aed": "Failed to unmute notifications",
+  "16d8ec320c99da55": "Failed to move the thread to Later",
+  "e395f63f2ac9a032": "Failed to bring the thread back",
+  "c8a37d8d19599e8c": "Failed to lock thread",
+  "ca9decd4ae8c38c1": "Failed to unlock thread",
   "d496164500ab1b6d": "Path unavailable",
   "aed3c03f29d8a756": "This thread does not have a workspace path to copy.",
   "4bc62b1c19ddcfc8": ["Archive thread \"", ["title"], "\"?"],
@@ -8305,6 +8402,8 @@
   "455a49ba1fb24aef": "New Terminal",
   "cbbd08753f9cc234": ["Close Terminal (", ["shortcut"], ")"],
   "c058cbab7f260701": "Close Terminal",
+  "f438fadd0a448d3c": ["Hide Terminal (", ["shortcut"], ")"],
+  "e78f574e0e98f656": "Hide Terminal",
   "9b1326a11cfe3308": "No terminal sessions for this thread yet.",
   "f49a87f1d9610d58": "Runs when a worktree thread starts, and when its folder is restored",
   "98afc858aabb8604": "Runs when a thread's worktree is removed",
@@ -8427,6 +8526,7 @@
   "bb8efb117b692fd9": "Update downloaded",
   "cfd874b32f0c1855": "Read more",
   "9592253e7bd2bc04": "Restart the app from the update button to install it.",
+  "217d0eed489c3241": "Until I wake it",
   "d79fec3060cebf1f": "Play",
   "4bd6d5c945dae995": "Test",
   "e31ab43e664b6759": "Lint",
@@ -8484,6 +8584,12 @@
     " use your own login and its lower rate limit."
   ],
   "00170ec99e166656": "Install",
+  "36537d11963f7e3d": "Running threads stop for the restart and continue when T3 Zip reopens. Commands they had running start over.",
+  "010168b469c0a44a": "Running threads stop for the restart. Those in projects set to continue after restarts pick up again when T3 Zip reopens; the rest stay stopped.",
+  "d9f27cca4446619e": "Running threads stop for the restart and stay stopped. Continue threads after restarts is off in Settings.",
+  "9b113d41ebfc2caf": ["Install update ", ["version"], " and restart T3 Zip?"],
+  "ba42b2e0ce71cd77": "Install update and restart T3 Zip?",
+  "b1be636aa22f91e9": "Last update did not finish",
   "6a8b89b94e69fc3b": "Copy",
   "c5fc2d75a8e09dbd": "Path",
   "e33e526a47f7ef55": "Branch",
@@ -8494,7 +8600,9 @@
   "2d8ddf92810b7fc5": "Pin thread",
   "f3d6329e49155a25": "Un-settle thread",
   "62430a10261a50af": "Settle thread",
+  "76d995746ef06710": "Unlock first",
   "b4ed06cfd051c3f4": "Wake thread",
+  "0548ac19d0d5517b": "Back to lists",
   "05c1a270adf3cba8": "Snooze",
   "c15e52da0ef2e91b": "Move to group…",
   "acddde18cffaf642": "Move to group",
@@ -8612,6 +8720,17 @@
       }
     ]
   ],
+  "ce94500a60dd7861": [
+    "Cleared ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
   "7863022caf672849": [
     "Snoozed ",
     [
@@ -8656,8 +8775,53 @@
       }
     ]
   ],
+  "98d0172cd0ed5af0": [
+    "Muted ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
+  "3fff1d69608dd154": [
+    "Unmuted ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
+  "714b1394786aa116": [
+    "Moved ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ],
+    " to Later"
+  ],
   "0571a101175a0207": [
     "Undid settle of ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
+  "0ea00495a1a43705": [
+    "Undid clear of ",
     [
       "count",
       "plural",
@@ -8710,6 +8874,40 @@
         "other": [["count"], " drafts"]
       }
     ]
+  ],
+  "5ec79a4e40867730": [
+    "Undid mute of ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
+  "608123e8a42e2484": [
+    "Undid unmute of ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
+  "135d2461c4dcef2c": [
+    "Brought back ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ],
+    " from Later"
   ],
   "5c08b15651d839e7": [["shortcut"], " to undo"],
   "c9d86f68f5e2e61f": "Undo",
@@ -8769,9 +8967,11 @@
   "540d71acaee1e158": "T3 Code could not open a new thread.",
   "6e01e12de3f3f856": "This machine cannot start threads without a project.",
   "2154e532c4f5d9e7": "Starting triage…",
+  "acdca01b1d8bb726": "Failed to mute notifications",
   "73a5d7d37a9886ae": "Thread actions unavailable",
   "26510fdbb3f18bcb": "This thread has not loaded yet.",
   "bc7f37aa902e403d": "Cannot archive while the provider is active.",
+  "5e3dc8f36c149236": "This thread is locked. Unlock it from its menu first.",
   "00fd39155f15d018": "This environment's server does not support settling yet. Update the server to use Settle.",
   "2fe165f267edbf80": "This environment's server does not support snoozing yet. Update the server to use Snooze.",
   "57496b93966ad0f7": "This thread is waiting on you. Respond to the pending request before snoozing it.",
@@ -8794,6 +8994,10 @@
   "172d26ad9ab3c6e3": ["Could not remove ", ["path"], ". ", ["message"]],
   "397b79de870fa784": "Pinned 1 thread",
   "f61766fb193b1c87": "Failed to undo unpin",
+  "91c06cdf60d8bab5": "Failed to undo mute",
+  "ada11dfaefb503b4": "Failed to undo unmute",
+  "932764a823ea923b": "Thread is locked",
+  "ec8a50c0d817399b": "Unlock it from its menu to settle it.",
   "94a54b6af4ff09a7": "Failed to undo settle",
   "d87195520fdeccd9": "Delete thread \"this thread\"?",
   "73ea724d46b688d0": "Sidebar shown",
@@ -9702,9 +9906,11 @@
   "790f22fda326432d": "The link works once and expires in 24 hours.",
   "22b64f4a5b05269d": "Creating...",
   "ec5e89ce54bc1048": "Create link",
+  "288cfb50194962f8": ["Auto-sending until ", ["time"]],
   "e2b5f170e6809236": [["guestName"], " is a guest"],
   "012e3236dca5e881": "Guest link active",
   "46215f972e430c49": "Guest",
+  "3889758d32ef11b3": "Send, then auto-send until the link ends",
   "360366a33f235a20": [
     [
       "count",
@@ -9717,10 +9923,23 @@
   ],
   "ff14af278ec777a8": ["Dismiss message from ", ["guestName"]],
   "8f08cbfce09b2162": ["Send message from ", ["guestName"]],
+  "e2e4b635122a53eb": ["Send and auto-send ", ["guestName"], "'s next messages"],
+  "09bdc584e88c7b47": ["Send, then auto-send for ", ["minutes"], " minutes"],
+  "89d2aa0bd0d5b618": [
+    [
+      "hours",
+      "plural",
+      {
+        "one": ["Send, then auto-send for ", ["hours"], " hour"],
+        "other": ["Send, then auto-send for ", ["hours"], " hours"]
+      }
+    ]
+  ],
   "1b8e5125412bfefb": "Share with guest",
   "356ec2ce33231586": "The guest sees the thread as you do, including command output and the agent's reasoning. Each message they send waits for you.",
   "abd89e9eefedf11b": "Done",
   "18d166056c1ab6ff": "Stop sharing",
+  "d45b75c8683a53d5": "Stop auto-send",
   "7a2d510eac9e4587": "Guest link expired",
   "a43197fc01c3931b": "The thread could not be moved.",
   "f8aff030f772cdeb": "Machine to continue on",
@@ -10000,9 +10219,6 @@
     " tokens"
   ],
   "5e304d3afa0b58f1": "Cut off by a steer",
-  "4e3942af3dfcf2dc": "Sync minimap to system audio",
-  "73b77a70fe8f8de2": "When the minimap is in view, automatically follow all audio on this device, including calls and alerts. Screen access is required to start. Video stops immediately. Audio stays on this device and is never saved.",
-  "823d3d690f50920d": "Could not start system audio sync. Check screen and system audio permissions.",
   "a060187e70ab99ff": "New model",
   "9c02cb24883723b8": "New",
   "6be60e9733a1cef6": "Remove from favorites",
@@ -10736,6 +10952,7 @@
   ],
   "92347683e33e9f02": "Forward to this machine, for any app here",
   "3c7763243445b28d": "Stop server",
+  "289a26d3d03e0125": "Snoozed until you wake it",
   "98221e86b713e652": "Checking…",
   "82bae19370780d87": "Check again",
   "16a8dea865f34121": "Destination project",
@@ -11200,6 +11417,8 @@
   "8adb8d5bf0dd8021": "Machine load",
   "65ffeb57c792abf4": "Lineage and side chats",
   "be81ceabbb653b72": ["Editing ", ["label"]],
+  "0f8f5455c3cd666f": ["Created ", ["label"]],
+  "e33b2780c2056117": ["Edited ", ["label"]],
   "42f51f3ddf0d05fa": ["Searching the web for ", ["label"]],
   "d5e49858274cf431": ["Searching for ", ["label"]],
   "d68b45e475008816": [["text"], " More in the thread."],
@@ -12192,6 +12411,7 @@
   "56d3f4a265db57b9": "Refreshing…",
   "17b6d4a362afabc4": "Refresh files",
   "3e7ac644de5ef747": "Search files",
+  "fa7de5b27d4622aa": "Open in new tab",
   "c505637f45050dc1": "Open preview",
   "9b06e8601b5b3727": "Copy mention",
   "b0e67819483ba238": "Failed to copy mention",
@@ -12210,6 +12430,8 @@
   "d3712f31ab236465": "This file is unavailable.",
   "7cf00bd57f039338": "File",
   "d78cfeb7477ba03b": "This connection cannot read host files.",
+  "c4e538c8b20640d4": "Edit markdown source",
+  "be53fcb88a74fd09": "Edit",
   "9fff0b93f46f5dc7": "Open file in preview browser",
   "66d2a0e6e11d4d16": "Hide file explorer",
   "7d27e8133c7cd702": "Show file explorer",
@@ -12513,6 +12735,33 @@
   "ba30c99f384b47e2": ["'", ["path"], "' does not exist."],
   "889dc706634b035f": "Unable to load folder.",
   "5b1c5de444b1e917": "Could not download file",
+  "343bb0a43eb29020": "Enter a name",
+  "464f86ea27f09627": "Names can't contain / or \\",
+  "555cfb9a315f49e4": "Names can't contain ..",
+  "2c52d10eaaae8194": "Enter a name, not a path",
+  "da254ded538b251b": "Could not rename folder",
+  "99edf3a374d691ad": "Could not rename file",
+  "dc7e7202d7cd8e5d": "Could not create folder",
+  "014a8ff871c29dba": "Could not create file",
+  "f3ed0410449e33f5": "That name is taken",
+  "d508de8fec4d84b3": "Unsaved changes could not be saved. Try again.",
+  "51a23cd4d7f5e252": "Could not read the clipboard",
+  "2b45793e31ce3d12": "Clipboard has no text",
+  "746812da0c51255d": "New File",
+  "4a64d2ba3b533269": "New Folder",
+  "5e593ad920171811": "Paste as New File",
+  "7a210b9e6a93dd19": ["Could not move ", ["name"], " to the Trash"],
+  "71a0325b1f894a27": ["Could not delete ", ["name"]],
+  "bc6fe541570f8737": "The Trash isn't available on this Mac.",
+  "fd9ac12edaf6adcc": ["Delete the folder ", ["name"], "?"],
+  "54cc409f4767ddae": ["Delete ", ["name"], "?"],
+  "9ec78b713ec10e5b": "Everything inside it goes too. You can restore it from the Trash.",
+  "1ab5b505bd95d5a4": "Everything inside it is deleted permanently. This can't be undone.",
+  "27d0694a92078f0a": "You can restore it from the Trash.",
+  "61ac24c6ae110b8e": "It is deleted permanently. This can't be undone.",
+  "f57ea5fc5cc3c944": "Move to Trash",
+  "c0b8e1bf16c6d75a": "Delete Permanently",
+  "dda0b75fc5854fda": "Delete",
   "d498e8e9a32fe62b": "Could not reach the server.",
   "0f6d03b1323bca27": "Something went wrong. Try again.",
   "7227c80299491e90": "Sent",
@@ -15371,6 +15620,8 @@
     ]
   ],
   "095a31bac63ac346": "Unable to update the thread pull request",
+  "2cfcbb023fe45801": [["name"], " is back"],
+  "9ff14bc5b712e614": "Its snooze ended, so it is in the sidebar again.",
   "9ac86d9a92dfda2c": "current",
   "bbfee7d6375fc94b": [["position"], " of ", ["count"]],
   "f52752fa2ecef485": "Current",
@@ -16463,6 +16714,69 @@
   "5e38f7b8074332c7": ["Remove option ", ["number"]],
   "3679cb3d5dfacae3": "Copy options from a built-in model",
   "d4703b165d6e7c97": "Custom…",
+  "1325205a784d9d0d": "Remove Folder",
+  "82deb3c43882541d": "Its projects stay in the list.",
+  "a24a80e1a0d1fb55": "No projects yet. Drag one here.",
+  "43e30ceb756f87ec": "Always Show No Project",
+  "4678245e64b63f91": "At the Top",
+  "bc65f0af389e7e2a": "At the Bottom",
+  "385273b4f0f6e0ff": "Needs You",
+  "1efc29eb825917be": "Some threads could not be unmuted",
+  "f5ddfab313c26ef0": "Failed to mute again",
+  "e771d547e37edc2c": "Later",
+  "efdb3cce0785db51": "Finish Later",
+  "481d666422fcbf9a": "Bring Back",
+  "0308bab3285da649": "Snoozed",
+  "38c6726db3bb5fe1": "Until You Wake It",
+  "8f061692e703803d": ["Until ", ["time"]],
+  "6a80d673b6819ae7": "Wake",
+  "ef84de1d6d09d9da": "Muted",
+  "535ca543c9844b42": "Muted Threads",
+  "5d56426fb517cf41": "Alerts are off for these. Each one comes back on its own at the time shown.",
+  "d37946a7b52058a4": "Until Unmuted",
+  "fa081cfca6657e83": "Unmute",
+  "4bb8158523c79f68": "Failed to unmute thread",
+  "8e4718c779c60cce": "Settled",
+  "3c6803b360ab41fa": "Settled Threads",
+  "0cd4f46a7e9837d0": "Settled threads did not load.",
+  "7ed2bb48dd843b74": "Nothing is settled yet.",
+  "677900cad1e0a864": "Failed to reopen thread",
+  "20e173c153a43e37": "Show More",
+  "7929f030d5ef0bef": "Hidden",
+  "f29e0ac092a1012b": "Hidden Projects",
+  "a8fea65de7117ae3": "Hidden projects stay in their folders. Show one to put it back where it was.",
+  "ed0e83be5c4c238b": "Show",
+  "5967328654e6072c": "Show lists",
+  "8bddcc866a5c6286": "Nothing set aside. Choose Finish later from a thread's menu.",
+  "3a16e63273d7d383": "Projects",
+  "7de6cc7b1fe0d9e6": "Threads",
+  "1a297bdb1a4733eb": "Nothing is snoozed. Snooze a thread, or a project from its ⋯ menu.",
+  "8498353a967793e3": "Nothing is muted. Mute a thread from the bell in its header, or right-click its tab.",
+  "b309c425847e47b7": "Click a row to open the thread.",
+  "ee73d5cf38f526ae": "Unmute All",
+  "d5cfefaf7011c288": "Try Again",
+  "6a307d69ddb819a9": "Nothing is hidden. Hide a project from its ⋯ menu.",
+  "3cbe85c045b3216e": "Show lists",
+  "1aaa1035c91f20db": "Lists",
+  "189f0ba3e3edc4ca": "Search results",
+  "27af307d73bf5239": "No projects or threads found",
+  "aad5a5d9845ece1b": ["Settle ", ["title"]],
+  "a3e867a4c22abcf0": "Settle",
+  "99c5db69d99e4e46": "Settle Thread",
+  "2e84de87cad7ede1": ["Clear ", ["title"]],
+  "e1774830a33d3d23": "Clear",
+  "ea3e8b776d327fc4": "Clear from Done",
+  "f74506c87a96e4d2": "Project Rail",
+  "d1955587f5105648": "Classic",
+  "5651687488d83621": "Project Rail lists your projects with what needs you, in your own order and folders. Classic lists every thread. Narrow windows always use Classic.",
+  "90086e6808f1c804": "Reset sidebar layout to default",
+  "22df1a632255e43f": "Sidebar layout",
+  "bc1ed504b8121d10": "Working",
+  "2da883f7434a5754": "Done",
+  "48baf1cacd767b93": "Unknown Project",
+  "8d6f1d6e0806d0b9": "Draft",
+  "c0ccd39ce2913190": [["label"], " ", ["age"]],
+  "0c89d55d58ee7b60": [["count"], " running in background"],
   "a3ff891f04a7a07f": "Choices",
   "0eef76cf8ecee457": "Add choice",
   "ee21fef822c4f18b": "Display name",
@@ -17269,6 +17583,8 @@
   "7e162f5e585f704e": "Thread: Stop",
   "fc6b079f314157b8": "Thread: Previous",
   "1c49865d3474a6fc": "Thread: Next",
+  "b81f5fc9003057ee": "Thread: Previous Turn",
+  "173fd40dfa216f55": "Thread: Next Turn",
   "30d79ff11cedf981": "Thread: Toggle Read/Unread",
   "f3d8f81de0f3f663": "Thread: Settle",
   "81af34b9e2bb4ed7": "Thread: Pin",
@@ -17796,6 +18112,72 @@
   "c2f0a1ca6aa41d1e": "Add a project from the sidebar to configure it here.",
   "fcb3e06b291f007b": "Project title cannot be empty",
   "beb08f0a87c17a7a": "Failed to rename project",
+  "61eb4b3061c7057d": ["Removed ", ["name"]],
+  "6edabc2e23c45deb": "Its projects stay in the list.",
+  "aa25f255800028bc": ["Hid ", ["name"]],
+  "6edc3af1763f814e": "Find it under Hidden at the bottom of the sidebar.",
+  "9aa3c6373cc69e3d": ["Snoozed ", ["name"]],
+  "f182dcc63bda405f": "It stays under Snoozed until you wake it.",
+  "b85f2b3b0ad908b7": ["Back at ", ["time"], "."],
+  "bc7b5171d0a1a959": "Show All Projects",
+  "3b2c5aa1be8c89b3": ["Show Favorites Only (", ["count"], ")"],
+  "14b8702521bec696": "Show Thread List",
+  "263443c5bc5016bf": "Add a project or folder",
+  "55aa63b73ccd4599": "Hidden",
+  "fe50b273069d5d9e": ["Snoozed until ", ["time"]],
+  "46af29d7c6e908b2": "Search projects and threads",
+  "25af99839bcb8c0b": "Favorite Projects",
+  "4ca3e1c061429df9": "New Project…",
+  "3e3cc0db5e665a64": "New Folder",
+  "1b04220ea5f72f6d": "No favorites yet. Right-click a project and choose Add to Favorites.",
+  "c7a562a2eadb20a1": "No projects yet. Add one with the + above.",
+  "729d809166cc796c": "No Project",
+  "8df6f0ccb9718b2c": "No open threads",
+  "8a135e63b19b5636": "Settings",
+  "c94535d3ccbe6c50": "All",
+  "09a089fd7a65f71c": "Waiting",
+  "69b428dfe78b17e7": "Working",
+  "9f835b397b52618c": "Done",
+  "a21c6e0d380fccac": "Nothing is waiting for you.",
+  "54e9c53989b3809f": "Nothing is running right now.",
+  "aa8aa21cd8028ddc": "No finished threads to check.",
+  "a069b8e067b76254": "Waiting for you",
+  "5b46d9a9b8226879": "Working",
+  "3973d2e7fcdc2455": "Done",
+  "bc1690f7c419aa70": "New",
+  "174fd56a9eacfe06": "Opened",
+  "89a1e29b5892b5e3": ["Working: ", ["working"], ", Done: ", ["done"]],
+  "f6d4c0412ecfa239": [["label"], ": ", ["count"]],
+  "c21e7a502aa40735": "Show",
+  "98d2cf3dfb540271": ["Clear All ", ["section"]],
+  "e13121c85b52f04a": "Unknown project",
+  "bb7ae6ab8531f22d": "Clear All",
+  "a31111d68439285f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " running in background"],
+        "other": [["count"], " running in background"]
+      }
+    ]
+  ],
+  "a67c5bc7c93f6537": "Favorite",
+  "263a68303cccdf1c": ["Actions for ", ["name"]],
+  "e88f25e6de13ce59": "Remove from Favorites",
+  "4ccb6f79421f196e": "Add to Favorites",
+  "d5c8fa1b5d3127db": "Folder name",
+  "acf3f0f461cb1830": "Actions for No Project",
+  "de798259b1a7004a": "All Projects",
+  "257fce3b58eefaf5": "New Thread",
+  "9b20df3e21a3d401": "Rename",
+  "7af280822dcb8446": "Move Up",
+  "94621b229ab96858": "Move Down",
+  "d9c0b197c7460053": "Folder",
+  "710f5386e6603a9d": "No Folder",
+  "49f64c609c0b5db5": "New Folder…",
+  "44ae9042ac2429b2": "Snooze Project",
+  "b0aca425827bd20a": "Hide Project",
   "fcd608ad734737d9": "Failed to update project icon",
   "e74d12d1f5e705c4": ["Failed to remove \"", ["title"], "\""],
   "f6847180c0cc3391": ["Remove checkout ", ["path"]],
@@ -18316,6 +18698,33 @@
   "e55b6868eba798d4": "Session",
   "b0e31fd17b86d6cb": "Suspended",
   "9119efe941b9fc8c": "Locked",
+  "43f403e1841c6af8": "Now",
+  "eb61a3b5f74c6a29": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " needs you"],
+        "other": [["count"], " need you"]
+      }
+    ]
+  ],
+  "26ef9e231b0dc3c2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " open thread"],
+        "other": [["count"], " open threads"]
+      }
+    ]
+  ],
+  "a4fdd775a69954f1": "No open threads in any project.",
+  "2f97c16adfc37a27": "No open threads in this project.",
+  "60dfe491fd263487": "Thread List",
+  "6345e086011e3512": "New Thread",
+  "e87602c067eb4aec": "Hide Thread List",
+  "688fefe633059e3b": "Approvals",
   "70088606cb5fb2ec": "Unlocked",
   "96a9ccd6e9470b62": "Thermal",
   "ce00692a2d8e4fd6": "Native process monitor",
@@ -19516,6 +19925,8 @@
   "29f56c2d422b090a": "Optional. Include text and controls from the captured app.",
   "53f76ee2090045cd": "Shortcut permissions",
   "4411516c61edff34": "Finish later",
+  "6e7771b5c4dfa617": "Unlock thread",
+  "f64da20ac129bc0e": "Lock thread",
   "9d6000103f37b142": "Update helper",
   "acd359d081f9b33f": "Install helper",
   "cb1660ea32c16e1b": "Working…",
@@ -20474,7 +20885,9 @@
   "c8d5543577ecec87": "Reset thread title instructions to default",
   "4a1a459e284d0d3e": "Keep titles to a few words. Lead with the main subject.",
   "66029954dc3532cb": "MCP servers",
-  "c5f83d20a9dc96d6": "MCP servers apply to the whole environment. Select All projects to change them.",
+  "1ed037385c0ab77b": "This project's servers",
+  "c05d6d0dace18dc4": "Only agents working in this project get these.",
+  "a9a28873cfcc18bd": "These servers apply to the whole environment. Select All projects to change them.",
   "87fb3f6be3f8e816": ["Revoke approval for ", ["tool"]],
   "f0636125267e255b": ["Couldn't sign out of ", ["server"]],
   "7f29049c25857579": ["Signed out of ", ["server"]],
@@ -20511,8 +20924,10 @@
   "56f2dbd498ad43c7": "Couldn't reach it to check for a sign-in.",
   "6e26e63dc5feafca": "Uses headers",
   "f32721eb9465ffc3": "Uses the headers set here. Every agent gets it.",
+  "2c61b7165fa9c4bb": "Uses the headers set here. Every agent in this project gets it.",
   "599789f783e8fee1": "No sign-in",
   "9eac33b5dfe37339": "Needs no sign-in. Every agent gets it.",
+  "c81395b5770debd2": "Needs no sign-in. Every agent in this project gets it.",
   "df44fd2648fe2216": "Runs on this machine; agents start it themselves.",
   "9707bea3eb79cb1a": "Plain HTTP to another machine; T3 Code won't send it a sign-in.",
   "87f474254f5564fe": "Turned off in settings.",
@@ -20633,6 +21048,7 @@
   "635dac88b4f0e978": ["Cancel ", ["name"], " download"],
   "0387aace40c65bee": ["Stop using your ", ["name"], " file; the file stays on disk"],
   "d810ec7c6078968a": ["Delete ", ["name"]],
+  "929573e3cfc82ae9": "Only one model can be downloaded or changed at a time. Wait for the current one to finish, then try again.",
   "07eef13e9bd59a25": "Add words, separated by commas",
   "79bd76f73cb78738": ["Add a word or phrase to the ", ["label"]],
   "77c7740b0f77268b": ["Alias for ", ["term"]],
@@ -21188,6 +21604,7 @@
   "5d79960ab601b701": "Choose shortcut",
   "2fbd421139ce3c29": "Go back",
   "c4828c33d09ed09c": "Go forward",
+  "9e9cf54808a7ff24": [["app"], " home"],
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -21393,6 +21810,46 @@
       }
     ]
   ],
+  "6191910d9ac2c0c8": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Cleared,",
+        "other": ["Cleared ", ["count"], ","]
+      }
+    ]
+  ],
+  "ccb905f6fd5043e3": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Muted,",
+        "other": ["Muted ", ["count"], ","]
+      }
+    ]
+  ],
+  "633d9ca5226d152b": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Unmuted,",
+        "other": ["Unmuted ", ["count"], ","]
+      }
+    ]
+  ],
+  "d9aebf1f2a6e0c78": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Moved to Later,",
+        "other": ["Moved ", ["count"], " to Later,"]
+      }
+    ]
+  ],
   "74285ef9addd8e87": ["restarts in ", ["seconds"], "s"],
   "c277f3ed47d88909": "restarting",
   "5d4ce58a69bafd3b": "downloading",
@@ -21410,6 +21867,24 @@
   "9dd53d8800e2c835": "Intel build on Apple Silicon",
   "e5c53813e256fccc": "today",
   "9775810a912ece0a": [["days"], "d ago"],
+  "a1d046a5595cda93": [["open"], " open"],
+  "dd330e3342549da8": [["open"], " open · ", ["age"]],
+  "7806019415edaa60": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread needs you"],
+        "other": [["count"], " threads need you"]
+      }
+    ]
+  ],
+  "41280930e9aa4382": "Failed",
+  "a24cf8a27d3db136": "Done",
+  "2213861fd677d74c": "Setting up",
+  "d17b78bf9b33a08a": "Working",
+  "13a1105dd054bc74": "Approval",
+  "d3d64f4e3dce8c48": "Request",
   "1e6116e85bb1f518": "View release on GitHub",
   "bc16a7ddd4f105fc": [
     [
@@ -21795,6 +22270,106 @@
     ["version"],
     " again from the update button."
   ],
+  "106fa0e6d10c31fa": ["Until ", ["end"]],
+  "13108175946423a2": ["All Tabs, ", ["count"], " open"],
+  "6636da3c9a3b38c4": "Find a Thread",
+  "28daa83c1a4633c7": "No threads match.",
+  "57b462bd405f8cd1": "Muted",
+  "dd5d547e94af5892": [["first"], " to ", ["last"]],
+  "7e72c1dca170dd41": "All Tabs",
+  "6275f0b79d074a51": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    "Jump to Tab"
+  ],
+  "5a5774378114d8f2": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " Next That Needs You"
+  ],
+  "7956e10a749b3793": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " Next Done"
+  ],
+  "f3f40789d3c09270": [
+    "Done, ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ],
+    " finished"
+  ],
+  "3626c0478fcb54df": "Open Next",
+  "1d24ed2b377db7c6": "Oldest First",
+  "680811af0ae6e5f4": "Mute Notifications",
+  "c8472f0e7eb1b31f": "Unmuting...",
+  "74e46a834cda00b8": "Unmute",
+  "be33193a38179b6a": "Unmute Now",
+  "1e400189fe554321": "Change Time",
+  "83a24798669be49b": "Custom Time…",
+  "8b5adda4a502bf3e": "Discard Draft",
+  "04ff02a68250dde7": "Scroll Tabs Left",
+  "7a22e6c290674fea": "Open Threads",
+  "a7b11e8d4ae70155": "Scroll Tabs Right",
+  "a0f788d064be33d6": "Thread Title",
+  "4328e4f79364721f": [
+    [
+      "days",
+      "plural",
+      {
+        "one": [["days"], " day left"],
+        "other": [["days"], " days left"]
+      }
+    ]
+  ],
+  "060f65a418637a76": [["rest"], " min left"],
+  "e57bf1913325e96e": [["hours"], " h left"],
+  "d6ef09530f9b85d5": [["hours"], " h ", ["rest"], " min left"],
+  "6e194a7478006165": "Until I Unmute",
+  "2f5fe50deeb25dae": "Mute",
+  "f051b64c47b71703": "No alerts and no Done marker. The tab stays where it is.",
+  "70df7ef94624867c": "Muted",
+  "baec5314bbc207fb": "Muted until you unmute",
+  "e358875ce58437f8": "Runs finish quietly until you turn alerts back on.",
+  "ee19bf0256484a08": "Muted until you unmute. Runs finish quietly with no Done marker.",
+  "c3413620ab5d45a1": ["Muted until ", ["end"]],
+  "e816ccf576f5bc26": [["left"], ". Alerts come back on their own."],
+  "36154b2aac653448": [
+    "Muted until ",
+    ["end"],
+    " (",
+    ["left"],
+    "). Runs finish quietly with no Done marker."
+  ],
+  "29eec7c75691919b": "Waiting",
+  "1563cf7cd6420c39": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Attachment"],
+        "other": [["count"], " Attachments"]
+      }
+    ]
+  ],
+  "e7e6a58da443e4d6": "Needs You",
+  "3bd009a895a0e049": "Failed",
+  "800c8802eca0f8aa": "Working",
+  "9ea14b19ffaf5cbe": "Done",
+  "08b85e39335aeae6": "Idle",
+  "8d019c047495dba4": "Muted",
   "9e415f0ae5ad30e1": "Provider update interrupted",
   "aed147971ae54e39": "Failed to copy",
   "6f1987ad33d55517": [["label"], " saturation and brightness"],
@@ -22182,6 +22757,14 @@
   "42db5ac20ca78625": "No question matches the filter.",
   "9df234c85ea4dd13": "Runs",
   "cf89c8609f7d9be1": "Questions",
+  "4cce60b2b85c5fb0": "Requests",
+  "eaaff507e57b5fac": "Usage Limits",
+  "ef459f5d2c38d692": "Failed",
+  "9c8fdcaab9658f5c": "All quiet",
+  "be186309bc160b94": "No projects",
+  "783950d5e5f6a4b6": [["projects"], " · ", ["count"], " failed"],
+  "8764ad5f9410d0e3": [["minutes"], "m ago"],
+  "6c5b2e15fa6344de": [["hours"], "h ago"],
   "ddb4eff81475fcdd": "Closed elsewhere",
   "53df0600313b6fc3": [
     [
@@ -23155,6 +23738,8 @@
   "a045b52b2f442f74": "Commit SHA copied",
   "04e228d8ab05eeb2": "Failed to copy commit SHA",
   "10f133661b6c6ca9": "Copy Link: Right Panel or Thread",
+  "3a23d73a3a244890": "Thread: Next That Needs You",
+  "87494c2e377c7bb8": "Thread: Next Done",
   "cb6e80b32c4159b4": "Queue",
   "a49146194dd37d55": "Waits for the current turn to finish, then starts a new turn.",
   "db00c929f2ff47c0": "Steer or start",
@@ -23407,572 +23992,7 @@
       ]
     }
   ],
-  "1e50fd5b1500b7ba": [["count"], " more"],
-  "86b72ae931f5b6ba": "Settle Anyway",
-  "fce46ec2cc7023e2": "Settle Thread?",
-  "446d813f2b24865c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["This thread has 1 automation: ", ["names"], "."],
-        "other": ["This thread has ", ["count"], " automations: ", ["names"], "."]
-      }
-    ]
-  ],
-  "dd62cfcb90f05787": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "Settling doesn't pause it. It still posts here, and the thread stays settled while muted.",
-        "other": "Settling doesn't pause them. They still post here, and the thread stays settled while muted."
-      }
-    ]
-  ],
-  "22633042c70c3229": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "Settling doesn't pause it. Its next run posts here and makes the thread active again.",
-        "other": "Settling doesn't pause them. Their next run posts here and makes the thread active again."
-      }
-    ]
-  ],
-  "b1ea6e73e2887861": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "Settling doesn't pause them. Runs still post into that thread, and it stays settled while muted.",
-        "other": "Settling doesn't pause them. Runs still post into those threads, and they stay settled while muted."
-      }
-    ]
-  ],
-  "418a5f8f0c6df091": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "Settling doesn't pause them. The next run posts into that thread and makes it active again.",
-        "other": "Settling doesn't pause them. The next run in each thread posts there and makes it active again."
-      }
-    ]
-  ],
-  "9f06607edd6b9154": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "Settle Thread?",
-        "other": ["Settle ", ["count"], " Threads?"]
-      }
-    ]
-  ],
-  "9f9aa8d983c41c5b": ["Automations run in ", ["names"], "."],
-  "d78ab76c73059253": "Muted threads stay settled.",
-  "45dd827cfc1c409c": "Custom snooze",
-  "a9f4225939597292": "Choose when snoozed threads return to your inbox.",
-  "38da54309d1848d5": "Snooze for",
-  "506ed202dac0a8e3": "Snooze",
-  "09e1a5328503aaab": "Snooze project",
-  "6fe123a7ca7f1a9c": "Choose when this project comes back to your sidebar.",
-  "017cacda42e881bb": "Mute until",
-  "e1ca6fc7d892a6d1": "Choose when this thread can notify you again.",
-  "ae115be72cfd5f9c": "Mute for",
-  "b15fdd28a10ecc1e": "Mute",
-  "2e29dbca22debc15": "Could not mute thread",
-  "01e87a2d09866235": "That mute end has passed. Choose another time.",
-  "acdca01b1d8bb726": "Failed to mute notifications",
-  "dfb77fa1cd6f7aed": "Failed to unmute notifications",
-  "217d0eed489c3241": "Until I wake it",
-  "36537d11963f7e3d": "Running threads stop for the restart and continue when T3 Zip reopens. Commands they had running start over.",
-  "010168b469c0a44a": "Running threads stop for the restart. Those in projects set to continue after restarts pick up again when T3 Zip reopens; the rest stay stopped.",
-  "d9f27cca4446619e": "Running threads stop for the restart and stay stopped. Continue threads after restarts is off in Settings.",
-  "9b113d41ebfc2caf": ["Install update ", ["version"], " and restart T3 Zip?"],
-  "ba42b2e0ce71cd77": "Install update and restart T3 Zip?",
-  "b1be636aa22f91e9": "Last update did not finish",
-  "83f4910b9deaae96": "Unmute notifications",
-  "b9d2f18d8979851f": "Mute notifications",
-  "3a8bde3f593b8117": "Until I unmute",
-  "76d995746ef06710": "Unlock first",
-  "0548ac19d0d5517b": "Back to lists",
-  "6e7771b5c4dfa617": "Unlock thread",
-  "f64da20ac129bc0e": "Lock thread",
-  "ce94500a60dd7861": [
-    "Cleared ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
-  "98d0172cd0ed5af0": [
-    "Muted ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
-  "3fff1d69608dd154": [
-    "Unmuted ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
-  "714b1394786aa116": [
-    "Moved ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ],
-    " to Later"
-  ],
-  "0ea00495a1a43705": [
-    "Undid clear of ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
-  "5ec79a4e40867730": [
-    "Undid mute of ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
-  "608123e8a42e2484": [
-    "Undid unmute of ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ]
-  ],
-  "135d2461c4dcef2c": [
-    "Brought back ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ],
-    " from Later"
-  ],
-  "16d8ec320c99da55": "Failed to move the thread to Later",
-  "e395f63f2ac9a032": "Failed to bring the thread back",
-  "c8a37d8d19599e8c": "Failed to lock thread",
-  "ca9decd4ae8c38c1": "Failed to unlock thread",
-  "5e3dc8f36c149236": "This thread is locked. Unlock it from its menu first.",
-  "91c06cdf60d8bab5": "Failed to undo mute",
-  "ada11dfaefb503b4": "Failed to undo unmute",
-  "932764a823ea923b": "Thread is locked",
-  "ec8a50c0d817399b": "Unlock it from its menu to settle it.",
-  "288cfb50194962f8": ["Auto-sending until ", ["time"]],
-  "3889758d32ef11b3": "Send, then auto-send until the link ends",
-  "e2e4b635122a53eb": ["Send and auto-send ", ["guestName"], "'s next messages"],
-  "09bdc584e88c7b47": ["Send, then auto-send for ", ["minutes"], " minutes"],
-  "89d2aa0bd0d5b618": [
-    [
-      "hours",
-      "plural",
-      {
-        "one": ["Send, then auto-send for ", ["hours"], " hour"],
-        "other": ["Send, then auto-send for ", ["hours"], " hours"]
-      }
-    ]
-  ],
-  "d45b75c8683a53d5": "Stop auto-send",
-  "289a26d3d03e0125": "Snoozed until you wake it",
-  "c4e538c8b20640d4": "Edit markdown source",
-  "be53fcb88a74fd09": "Edit",
-  "343bb0a43eb29020": "Enter a name",
-  "464f86ea27f09627": "Names can't contain / or \\",
-  "555cfb9a315f49e4": "Names can't contain ..",
-  "2c52d10eaaae8194": "Enter a name, not a path",
-  "da254ded538b251b": "Could not rename folder",
-  "99edf3a374d691ad": "Could not rename file",
-  "dc7e7202d7cd8e5d": "Could not create folder",
-  "014a8ff871c29dba": "Could not create file",
-  "f3ed0410449e33f5": "That name is taken",
-  "d508de8fec4d84b3": "Unsaved changes could not be saved. Try again.",
-  "51a23cd4d7f5e252": "Could not read the clipboard",
-  "2b45793e31ce3d12": "Clipboard has no text",
-  "746812da0c51255d": "New File",
-  "4a64d2ba3b533269": "New Folder",
-  "5e593ad920171811": "Paste as New File",
-  "7a210b9e6a93dd19": ["Could not move ", ["name"], " to the Trash"],
-  "71a0325b1f894a27": ["Could not delete ", ["name"]],
-  "bc6fe541570f8737": "The Trash isn't available on this Mac.",
-  "fd9ac12edaf6adcc": ["Delete the folder ", ["name"], "?"],
-  "54cc409f4767ddae": ["Delete ", ["name"], "?"],
-  "9ec78b713ec10e5b": "Everything inside it goes too. You can restore it from the Trash.",
-  "1ab5b505bd95d5a4": "Everything inside it is deleted permanently. This can't be undone.",
-  "27d0694a92078f0a": "You can restore it from the Trash.",
-  "61ac24c6ae110b8e": "It is deleted permanently. This can't be undone.",
-  "f57ea5fc5cc3c944": "Move to Trash",
-  "c0b8e1bf16c6d75a": "Delete Permanently",
-  "dda0b75fc5854fda": "Delete",
-  "2cfcbb023fe45801": [["name"], " is back"],
-  "9ff14bc5b712e614": "Its snooze ended, so it is in the sidebar again.",
-  "61eb4b3061c7057d": ["Removed ", ["name"]],
-  "6edabc2e23c45deb": "Its projects stay in the list.",
-  "aa25f255800028bc": ["Hid ", ["name"]],
-  "6edc3af1763f814e": "Find it under Hidden at the bottom of the sidebar.",
-  "9aa3c6373cc69e3d": ["Snoozed ", ["name"]],
-  "f182dcc63bda405f": "It stays under Snoozed until you wake it.",
-  "b85f2b3b0ad908b7": ["Back at ", ["time"], "."],
-  "bc7b5171d0a1a959": "Show All Projects",
-  "3b2c5aa1be8c89b3": ["Show Favorites Only (", ["count"], ")"],
-  "14b8702521bec696": "Show Thread List",
-  "263443c5bc5016bf": "Add a project or folder",
-  "55aa63b73ccd4599": "Hidden",
-  "fe50b273069d5d9e": ["Snoozed until ", ["time"]],
-  "46af29d7c6e908b2": "Search projects and threads",
-  "25af99839bcb8c0b": "Favorite Projects",
-  "4ca3e1c061429df9": "New Project…",
-  "3e3cc0db5e665a64": "New Folder",
-  "1b04220ea5f72f6d": "No favorites yet. Right-click a project and choose Add to Favorites.",
-  "c7a562a2eadb20a1": "No projects yet. Add one with the + above.",
-  "729d809166cc796c": "No Project",
-  "8df6f0ccb9718b2c": "No open threads",
-  "8a135e63b19b5636": "Settings",
-  "c94535d3ccbe6c50": "All",
-  "09a089fd7a65f71c": "Waiting",
-  "69b428dfe78b17e7": "Working",
-  "9f835b397b52618c": "Done",
-  "a21c6e0d380fccac": "Nothing is waiting for you.",
-  "54e9c53989b3809f": "Nothing is running right now.",
-  "aa8aa21cd8028ddc": "No finished threads to check.",
-  "a069b8e067b76254": "Waiting for you",
-  "5b46d9a9b8226879": "Working",
-  "3973d2e7fcdc2455": "Done",
-  "bc1690f7c419aa70": "New",
-  "174fd56a9eacfe06": "Opened",
-  "89a1e29b5892b5e3": ["Working: ", ["working"], ", Done: ", ["done"]],
-  "f6d4c0412ecfa239": [["label"], ": ", ["count"]],
-  "c21e7a502aa40735": "Show",
-  "98d2cf3dfb540271": ["Clear All ", ["section"]],
-  "e13121c85b52f04a": "Unknown project",
-  "bb7ae6ab8531f22d": "Clear All",
-  "a31111d68439285f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " running in background"],
-        "other": [["count"], " running in background"]
-      }
-    ]
-  ],
-  "a67c5bc7c93f6537": "Favorite",
-  "263a68303cccdf1c": ["Actions for ", ["name"]],
-  "e88f25e6de13ce59": "Remove from Favorites",
-  "4ccb6f79421f196e": "Add to Favorites",
-  "d5c8fa1b5d3127db": "Folder name",
-  "acf3f0f461cb1830": "Actions for No Project",
-  "de798259b1a7004a": "All Projects",
-  "257fce3b58eefaf5": "New Thread",
-  "9b20df3e21a3d401": "Rename",
-  "7af280822dcb8446": "Move Up",
-  "94621b229ab96858": "Move Down",
-  "d9c0b197c7460053": "Folder",
-  "710f5386e6603a9d": "No Folder",
-  "49f64c609c0b5db5": "New Folder…",
-  "44ae9042ac2429b2": "Snooze Project",
-  "b0aca425827bd20a": "Hide Project",
-  "1325205a784d9d0d": "Remove Folder",
-  "82deb3c43882541d": "Its projects stay in the list.",
-  "a24a80e1a0d1fb55": "No projects yet. Drag one here.",
-  "43e30ceb756f87ec": "Always Show No Project",
-  "4678245e64b63f91": "At the Top",
-  "bc65f0af389e7e2a": "At the Bottom",
-  "385273b4f0f6e0ff": "Needs You",
-  "1efc29eb825917be": "Some threads could not be unmuted",
-  "f5ddfab313c26ef0": "Failed to mute again",
-  "e771d547e37edc2c": "Later",
-  "efdb3cce0785db51": "Finish Later",
-  "481d666422fcbf9a": "Bring Back",
-  "0308bab3285da649": "Snoozed",
-  "38c6726db3bb5fe1": "Until You Wake It",
-  "8f061692e703803d": ["Until ", ["time"]],
-  "6a80d673b6819ae7": "Wake",
-  "ef84de1d6d09d9da": "Muted",
-  "535ca543c9844b42": "Muted Threads",
-  "5d56426fb517cf41": "Alerts are off for these. Each one comes back on its own at the time shown.",
-  "d37946a7b52058a4": "Until Unmuted",
-  "fa081cfca6657e83": "Unmute",
-  "4bb8158523c79f68": "Failed to unmute thread",
-  "8e4718c779c60cce": "Settled",
-  "3c6803b360ab41fa": "Settled Threads",
-  "0cd4f46a7e9837d0": "Settled threads did not load.",
-  "7ed2bb48dd843b74": "Nothing is settled yet.",
-  "677900cad1e0a864": "Failed to reopen thread",
-  "20e173c153a43e37": "Show More",
-  "7929f030d5ef0bef": "Hidden",
-  "f29e0ac092a1012b": "Hidden Projects",
-  "a8fea65de7117ae3": "Hidden projects stay in their folders. Show one to put it back where it was.",
-  "ed0e83be5c4c238b": "Show",
-  "5967328654e6072c": "Show lists",
-  "8bddcc866a5c6286": "Nothing set aside. Choose Finish later from a thread's menu.",
-  "3a16e63273d7d383": "Projects",
-  "7de6cc7b1fe0d9e6": "Threads",
-  "1a297bdb1a4733eb": "Nothing is snoozed. Snooze a thread, or a project from its ⋯ menu.",
-  "8498353a967793e3": "Nothing is muted. Mute a thread from the bell in its header, or right-click its tab.",
-  "b309c425847e47b7": "Click a row to open the thread.",
-  "ee73d5cf38f526ae": "Unmute All",
-  "d5cfefaf7011c288": "Try Again",
-  "6a307d69ddb819a9": "Nothing is hidden. Hide a project from its ⋯ menu.",
-  "3cbe85c045b3216e": "Show lists",
-  "1aaa1035c91f20db": "Lists",
-  "189f0ba3e3edc4ca": "Search results",
-  "27af307d73bf5239": "No projects or threads found",
-  "aad5a5d9845ece1b": ["Settle ", ["title"]],
-  "a3e867a4c22abcf0": "Settle",
-  "99c5db69d99e4e46": "Settle Thread",
-  "2e84de87cad7ede1": ["Clear ", ["title"]],
-  "e1774830a33d3d23": "Clear",
-  "ea3e8b776d327fc4": "Clear from Done",
-  "f74506c87a96e4d2": "Project Rail",
-  "d1955587f5105648": "Classic",
-  "5651687488d83621": "Project Rail lists your projects with what needs you, in your own order and folders. Classic lists every thread. Narrow windows always use Classic.",
-  "90086e6808f1c804": "Reset sidebar layout to default",
-  "22df1a632255e43f": "Sidebar layout",
-  "bc1ed504b8121d10": "Working",
-  "2da883f7434a5754": "Done",
-  "48baf1cacd767b93": "Unknown Project",
-  "8d6f1d6e0806d0b9": "Draft",
-  "c0ccd39ce2913190": [["label"], " ", ["age"]],
-  "0c89d55d58ee7b60": [["count"], " running in background"],
-  "43f403e1841c6af8": "Now",
-  "eb61a3b5f74c6a29": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " needs you"],
-        "other": [["count"], " need you"]
-      }
-    ]
-  ],
-  "26ef9e231b0dc3c2": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " open thread"],
-        "other": [["count"], " open threads"]
-      }
-    ]
-  ],
-  "a4fdd775a69954f1": "No open threads in any project.",
-  "2f97c16adfc37a27": "No open threads in this project.",
-  "60dfe491fd263487": "Thread List",
-  "6345e086011e3512": "New Thread",
-  "e87602c067eb4aec": "Hide Thread List",
-  "688fefe633059e3b": "Approvals",
-  "4cce60b2b85c5fb0": "Requests",
-  "eaaff507e57b5fac": "Usage Limits",
-  "ef459f5d2c38d692": "Failed",
-  "9c8fdcaab9658f5c": "All quiet",
-  "be186309bc160b94": "No projects",
-  "783950d5e5f6a4b6": [["projects"], " · ", ["count"], " failed"],
-  "8764ad5f9410d0e3": [["minutes"], "m ago"],
-  "6c5b2e15fa6344de": [["hours"], "h ago"],
-  "a1d046a5595cda93": [["open"], " open"],
-  "dd330e3342549da8": [["open"], " open · ", ["age"]],
-  "7806019415edaa60": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread needs you"],
-        "other": [["count"], " threads need you"]
-      }
-    ]
-  ],
-  "41280930e9aa4382": "Failed",
-  "a24cf8a27d3db136": "Done",
-  "2213861fd677d74c": "Setting up",
-  "d17b78bf9b33a08a": "Working",
-  "13a1105dd054bc74": "Approval",
-  "d3d64f4e3dce8c48": "Request",
-  "b9cb3aef2f469844": "Limited",
-  "b30169b47788955f": "Input",
-  "bfa569cce5a43944": [["age"], " ago"],
-  "c9b269508ed34e0f": "Failed to undo clear",
-  "3a23d73a3a244890": "Thread: Next That Needs You",
-  "87494c2e377c7bb8": "Thread: Next Done",
-  "9e9cf54808a7ff24": [["app"], " home"],
-  "6191910d9ac2c0c8": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Cleared,",
-        "other": ["Cleared ", ["count"], ","]
-      }
-    ]
-  ],
-  "ccb905f6fd5043e3": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Muted,",
-        "other": ["Muted ", ["count"], ","]
-      }
-    ]
-  ],
-  "633d9ca5226d152b": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Unmuted,",
-        "other": ["Unmuted ", ["count"], ","]
-      }
-    ]
-  ],
-  "d9aebf1f2a6e0c78": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Moved to Later,",
-        "other": ["Moved ", ["count"], " to Later,"]
-      }
-    ]
-  ],
-  "106fa0e6d10c31fa": ["Until ", ["end"]],
-  "13108175946423a2": ["All Tabs, ", ["count"], " open"],
-  "6636da3c9a3b38c4": "Find a Thread",
-  "28daa83c1a4633c7": "No threads match.",
-  "57b462bd405f8cd1": "Muted",
-  "dd5d547e94af5892": [["first"], " to ", ["last"]],
-  "7e72c1dca170dd41": "All Tabs",
-  "6275f0b79d074a51": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    "Jump to Tab"
-  ],
-  "5a5774378114d8f2": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " Next That Needs You"
-  ],
-  "7956e10a749b3793": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " Next Done"
-  ],
-  "f3f40789d3c09270": [
-    "Done, ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread"],
-        "other": [["count"], " threads"]
-      }
-    ],
-    " finished"
-  ],
-  "3626c0478fcb54df": "Open Next",
-  "1d24ed2b377db7c6": "Oldest First",
-  "680811af0ae6e5f4": "Mute Notifications",
-  "c8472f0e7eb1b31f": "Unmuting...",
-  "74e46a834cda00b8": "Unmute",
-  "be33193a38179b6a": "Unmute Now",
-  "1e400189fe554321": "Change Time",
-  "83a24798669be49b": "Custom Time…",
-  "8b5adda4a502bf3e": "Discard Draft",
-  "04ff02a68250dde7": "Scroll Tabs Left",
-  "7a22e6c290674fea": "Open Threads",
-  "a7b11e8d4ae70155": "Scroll Tabs Right",
-  "a0f788d064be33d6": "Thread Title",
-  "4328e4f79364721f": [
-    [
-      "days",
-      "plural",
-      {
-        "one": [["days"], " day left"],
-        "other": [["days"], " days left"]
-      }
-    ]
-  ],
-  "060f65a418637a76": [["rest"], " min left"],
-  "e57bf1913325e96e": [["hours"], " h left"],
-  "d6ef09530f9b85d5": [["hours"], " h ", ["rest"], " min left"],
-  "6e194a7478006165": "Until I Unmute",
-  "2f5fe50deeb25dae": "Mute",
-  "f051b64c47b71703": "No alerts and no Done marker. The tab stays where it is.",
-  "70df7ef94624867c": "Muted",
-  "baec5314bbc207fb": "Muted until you unmute",
-  "e358875ce58437f8": "Runs finish quietly until you turn alerts back on.",
-  "ee19bf0256484a08": "Muted until you unmute. Runs finish quietly with no Done marker.",
-  "c3413620ab5d45a1": ["Muted until ", ["end"]],
-  "e816ccf576f5bc26": [["left"], ". Alerts come back on their own."],
-  "36154b2aac653448": [
-    "Muted until ",
-    ["end"],
-    " (",
-    ["left"],
-    "). Runs finish quietly with no Done marker."
-  ],
-  "29eec7c75691919b": "Waiting",
-  "1563cf7cd6420c39": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Attachment"],
-        "other": [["count"], " Attachments"]
-      }
-    ]
-  ],
-  "e7e6a58da443e4d6": "Needs You",
-  "3bd009a895a0e049": "Failed",
-  "800c8802eca0f8aa": "Working",
-  "9ea14b19ffaf5cbe": "Done",
-  "08b85e39335aeae6": "Idle",
-  "8d019c047495dba4": "Muted"
+  "1d39176684bf17b3": "Couldn't insert skill instructions. Choose a complete, readable local skill file.",
+  "215ec8bfe5df602c": "Still inserting skill instructions into this message.",
+  "3f03e263cdc77407": "Send again once they appear in the draft."
 }

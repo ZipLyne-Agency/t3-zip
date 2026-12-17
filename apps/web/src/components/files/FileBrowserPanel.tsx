@@ -314,10 +314,9 @@ export default function FileBrowserPanel({
         isDirectory: item.kind === "directory",
       };
       const fileMenuItems = fileContextMenu.buildItems(fileTarget);
+      const isFile = entryKindsRef.current.get(relativePath) === "file";
       const canOpenPreview =
-        onOpenFilePreview !== undefined &&
-        entryKindsRef.current.get(relativePath) === "file" &&
-        isMarkdownPreviewFile(relativePath);
+        onOpenFilePreview !== undefined && isFile && isMarkdownPreviewFile(relativePath);
       const createMenuItems = create.menuItems();
       const changeMenuItems = [
         ...(create.canRenameEntries ? [{ id: "rename-entry", label: gt`Rename` }] : []),
@@ -328,6 +327,7 @@ export default function FileBrowserPanel({
         createMenuItems,
         changeMenuItems,
         [
+          ...(isFile ? [{ id: "open-in-new-tab", label: gt`Open in new tab` }] : []),
           ...(canOpenPreview ? [{ id: "open-preview", label: gt`Open preview` }] : []),
           ...fileMenuItems,
           ...(downloadFile && item.kind !== "directory"
@@ -368,6 +368,10 @@ export default function FileBrowserPanel({
           fileMenuItems.some((entry) => entry.id === clicked) || clicked.startsWith("editor:");
         if (isFileMenuAction) {
           await fileContextMenu.activate(clicked as FileContextMenuAction, fileTarget);
+          return;
+        }
+        if (clicked === "open-in-new-tab") {
+          onOpenFile(panelPath(relativePath), "kept");
           return;
         }
         if (clicked === "open-preview") {

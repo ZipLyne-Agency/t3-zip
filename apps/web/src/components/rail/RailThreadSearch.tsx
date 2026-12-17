@@ -274,7 +274,7 @@ export function useRailThreadSearch(input: {
     }
   };
   const onFileDropThreads = (threadRef: ScopedThreadRef, files: File[]) => {
-    const dropId = queuePendingFileDrop({ threadRef, files });
+    const dropId = queuePendingFileDrop({ target: threadRef, files });
     void Promise.resolve(input.navigateToThread(threadRef)).catch(() =>
       clearPendingFileDrop(dropId),
     );

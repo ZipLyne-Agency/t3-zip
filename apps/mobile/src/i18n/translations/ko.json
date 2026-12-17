@@ -7504,6 +7504,71 @@
   "775c4a4f12684201": "입력 필요",
   "7648cd8201317d85": "실패",
   "cfc3f175863ddf0f": "중지됨",
+  "1e50fd5b1500b7ba": [["count"], " more"],
+  "86b72ae931f5b6ba": "Settle Anyway",
+  "fce46ec2cc7023e2": "Settle Thread?",
+  "446d813f2b24865c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["This thread has 1 automation: ", ["names"], "."],
+        "other": ["This thread has ", ["count"], " automations: ", ["names"], "."]
+      }
+    ]
+  ],
+  "dd62cfcb90f05787": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Settling doesn't pause it. It still posts here, and the thread stays settled while muted.",
+        "other": "Settling doesn't pause them. They still post here, and the thread stays settled while muted."
+      }
+    ]
+  ],
+  "22633042c70c3229": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Settling doesn't pause it. Its next run posts here and makes the thread active again.",
+        "other": "Settling doesn't pause them. Their next run posts here and makes the thread active again."
+      }
+    ]
+  ],
+  "b1ea6e73e2887861": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Settling doesn't pause them. Runs still post into that thread, and it stays settled while muted.",
+        "other": "Settling doesn't pause them. Runs still post into those threads, and they stay settled while muted."
+      }
+    ]
+  ],
+  "418a5f8f0c6df091": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Settling doesn't pause them. The next run posts into that thread and makes it active again.",
+        "other": "Settling doesn't pause them. The next run in each thread posts there and makes it active again."
+      }
+    ]
+  ],
+  "9f06607edd6b9154": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Settle Thread?",
+        "other": ["Settle ", ["count"], " Threads?"]
+      }
+    ]
+  ],
+  "9f9aa8d983c41c5b": ["Automations run in ", ["names"], "."],
+  "d78ab76c73059253": "Muted threads stay settled.",
   "914c456caa0095e0": [["provider"], " 플러그인 불러오는 중"],
   "51922e4821d3a5fd": [["provider"], " MCP 서버 시작 중"],
   "c357fbf49a743a2a": [["provider"], " 훅 불러오는 중"],
@@ -7832,11 +7897,22 @@
   "e6f8df86f9a695b1": "컨텍스트 압축 중지됨",
   "652d49a870f94e28": ["컨텍스트 압축됨: 토큰 ", ["before"], " → ", ["after"]],
   "16c02d4e869171fd": "컨텍스트 압축됨",
+  "5ef0f0c490befdec": ["거부됨 · ", ["label"]],
+  "dd7a0e610bf902ea": ["중지됨 · ", ["label"]],
+  "9853fc48123a72bc": ["실패 · ", ["label"]],
   "72161971be7a78f6": "명령 실행 중",
   "0ab0a23e9ef2d537": "명령 실패",
   "f1a5c9265c6696b0": "명령 거부됨",
   "0e2fac3a29f00795": "명령 중지됨",
   "88a050751d858e0e": "명령 실행함",
+  "07376fb60aafbb40": ["거부됨 · ", ["path"]],
+  "fab434b13ad60559": ["중지됨 · ", ["path"]],
+  "ab679a5ba95bf9b2": [["label"], " 생성 실패"],
+  "ff98175d9ea0ed3b": [["label"], " 편집 실패"],
+  "2c35be7a859941f0": [["label"], " 생성 중"],
+  "be81ceabbb653b72": [["label"], " 편집 중"],
+  "0f8f5455c3cd666f": [["label"], " 생성 완료"],
+  "e33b2780c2056117": [["label"], " 편집 완료"],
   "c86bded629290a45": [
     [
       "count",
@@ -10711,12 +10787,137 @@
       ]
     }
   ],
+  "de798259b1a7004a": "All Projects",
+  "729d809166cc796c": "No Project",
+  "a21c6e0d380fccac": "Nothing is waiting for you.",
+  "a3440f4368d2ccb4": "Questions, approvals and failed runs show up here.",
+  "54e9c53989b3809f": "Nothing is running right now.",
+  "c8fafc0f45d4ce3b": "Threads show up here while they work.",
+  "aa8aa21cd8028ddc": "No finished threads to check.",
+  "e119b3a639176eb2": "Finished threads stay here until you clear them.",
   "da26d922c7e1895b": [["name"], " 강제 중지"],
+  "a67c5bc7c93f6537": "Favorite",
+  "58caf5cabd6e3c82": "Rename Project",
+  "3fd9a8f0dd6408a5": "Rename",
+  "4a64d2ba3b533269": "New Folder",
+  "50438f6f8c6a1bfd": "Create",
+  "39dcf8696acfc4a4": "Could not snooze project",
+  "05a29b8794be616c": "Rename Folder",
+  "c8f1a564df775b96": "Rename",
+  "99e3b7e934017358": [
+    ["name"],
+    ", folder, ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [0, " project"],
+        "other": [0, " projects"]
+      }
+    ]
+  ],
+  "5b0c53809ff9551e": [
+    ["name"],
+    ", ",
+    [
+      "count",
+      "plural",
+      {
+        "=0": "none need you",
+        "one": [0, " needs you"],
+        "other": [0, " need you"]
+      }
+    ]
+  ],
+  "27af307d73bf5239": "No projects or threads found",
+  "8d8202a65303cc31": "Projects",
+  "50c32e6ae4275b24": "Threads",
+  "772d8b2426c2b166": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [0, " more thread"],
+        "other": [0, " more threads"]
+      }
+    ],
+    ". Keep typing to narrow the list."
+  ],
+  "e0461848d69b88f0": "Hidden",
+  "289a26d3d03e0125": "Snoozed until you wake it",
+  "fe50b273069d5d9e": ["Snoozed until ", ["time"]],
+  "59c707250c455a90": "Folders and the full project menu appear after you update T3 Zip on your Mac.",
+  "0308bab3285da649": "Snoozed",
+  "ef84de1d6d09d9da": "Muted",
+  "535ca543c9844b42": "Muted Threads",
+  "8e4718c779c60cce": "Settled",
+  "3c6803b360ab41fa": "Settled Threads",
+  "7929f030d5ef0bef": "Hidden",
+  "f29e0ac092a1012b": "Hidden Projects",
+  "f6d4c0412ecfa239": [["label"], ": ", ["count"]],
+  "8f061692e703803d": ["Until ", ["time"]],
+  "fe0e8dbd565c6f37": "Nothing is snoozed.",
+  "38c6726db3bb5fe1": "Until You Wake It",
+  "6a80d673b6819ae7": "Wake",
+  "77d007e4a5d5c20f": "Nothing is muted.",
+  "d37946a7b52058a4": "Until Unmuted",
+  "fa081cfca6657e83": "Unmute",
+  "b87262ce6329b27e": "Unmute All",
+  "0cd4f46a7e9837d0": "Settled threads did not load.",
+  "7ed2bb48dd843b74": "Nothing is settled yet.",
+  "9f25feb90583ab95": "Reopen",
+  "20e173c153a43e37": "Show More",
+  "4f350f8b0ba7e662": "Nothing is hidden.",
+  "cefe591cfd8cbec5": ["Switch Project, ", ["scope"]],
+  "0869d08e0e8e64b3": "Close Projects",
+  "e38678624ceb2687": "Back to Projects",
+  "51a7129109dda785": "Favorites",
+  "adf1f1e1c2c4671c": "Projects",
+  "46af29d7c6e908b2": "Search projects and threads",
+  "8185b45f325a70ef": "Recent",
+  "df13f2468f44b3fe": "No favorites yet. Hold a project and choose Add to Favorites.",
+  "bc7b5171d0a1a959": "Show All Projects",
+  "3b2c5aa1be8c89b3": ["Show Favorites Only (", ["count"], ")"],
+  "03d1b9520dee41bd": "Clear Environment Filter",
+  "4e2606e4d69f2084": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Cleared ", ["count"], " thread from Done"],
+        "other": ["Cleared ", ["count"], " threads from Done"]
+      }
+    ]
+  ],
+  "5d7262b0733b806f": "Cleared from Done",
   "f046283284b14165": "환경 설정을 엽니다",
+  "3c3a15cbcd7f98f4": "Move Up",
+  "c4963998061cbae1": "Move Down",
+  "6345e086011e3512": "New Thread",
+  "e88f25e6de13ce59": "Remove from Favorites",
+  "4ccb6f79421f196e": "Add to Favorites",
+  "ccd9e5f6219a9332": "No Folder",
+  "0396edf976f6e551": "Folder",
+  "cb436f3a8331e433": "New Folder…",
+  "78b3e175320a67b7": "Snooze Project",
+  "d3a88c7707f9ec7b": "Until I Wake It",
+  "e1a2dd7753e5b878": "Hide Project",
+  "da4b88e45a087696": "Remove Folder",
+  "6edabc2e23c45deb": "Its projects stay in the list.",
   "c9490daa2b447b64": "초안을 삭제할까요?",
   "002002033d8524aa": ["“", ["title"], "”이(가) 제거됩니다."],
   "1abf6226cbbaa6cb": "삭제",
   "12a912f709be37d3": "보류 중인 작업을 제거할 수 없습니다.",
+  "1efc29eb825917be": "Some threads could not be unmuted",
+  "5082e9cbbe72c391": "Could not save the project list",
+  "93f4c901be3b3a06": "This thread is locked. Unlock it first, then try again.",
+  "1460e727aca3aa91": "Could not update notifications",
+  "a50c9eed813900e8": "The notification setting could not be changed.",
+  "d2ddae4ca828ce41": "Could not set thread aside",
+  "8c0562464c203824": "Could not bring thread back",
+  "0afc7aad932d55c1": "Could not lock thread",
+  "edef77bbc8d4507d": "Could not unlock thread",
+  "fbb6ba2edb0ffdab": "A locked thread is selected. Unlock it first, then try again.",
   "6a66deb361123960": "댓글 게시 중",
   "75a44bdd14d5f8f2": "댓글 달기",
   "77a81425efc4d055": "댓글 공개 범위",
@@ -11657,6 +11858,11 @@
   "66f7a4348b77956c": "기간 값",
   "409315b93a11c682": "기간 단위",
   "5b5b588ee3da3387": "사용자 지정 다시 알림 취소",
+  "b9d2f18d8979851f": "Mute notifications",
+  "58ca99b94980ed98": "Mute mode",
+  "017cacda42e881bb": "Mute until",
+  "152b146a30d442b5": "Mute",
+  "84d16c810cbd767f": "Cancel muting",
   "0ced932c4cb4e668": ["환경 선택, ", ["label"], ", 오프라인"],
   "bfb9a8421ee70d25": ["환경 선택, ", ["label"], ", 연결됨"],
   "df5fdc7a4d8c2be3": [
@@ -12038,6 +12244,20 @@
   "e4cc0c9d2dab4b7a": "이 프로젝트에는 아직 저장된 스크립트가 없습니다",
   "ff14af278ec777a8": [["guestName"], "님의 메시지 닫기"],
   "8f08cbfce09b2162": [["guestName"], "님의 메시지 보내기"],
+  "2f0220fb0128d0c0": "Send, then auto-send for",
+  "e2e4b635122a53eb": ["Send and auto-send ", ["guestName"], "'s next messages"],
+  "24c4610165b25dcd": "Auto-send",
+  "8b063a1aaa4d9386": [["minutes"], " minutes"],
+  "5c1a9047e19c6da5": [
+    [
+      "hours",
+      "plural",
+      {
+        "one": [0, " hour"],
+        "other": [0, " hours"]
+      }
+    ]
+  ],
   "fc276e57fc0e5c99": "링크를 공유할 수 없습니다",
   "3e1fb0fa426dd629": "대신 복사하세요.",
   "c0a91279ab9b7a3e": "한 사람에게 보내세요. 링크는 한 번만 사용할 수 있으며 24시간 후 만료됩니다.",
@@ -12109,6 +12329,50 @@
   "fb66d39aaa1fec32": ["사이드 채팅 ", ["title"], " 열기, 승인 필요"],
   "3ed6c4abd72e6b31": ["사이드 채팅 ", ["title"], " 열기, 입력 필요"],
   "0393de22f4c75ab3": "사이드 채팅",
+  "9a5a262ba58ccf7e": "All",
+  "3e380be0f61b912f": "Waiting",
+  "bdb44462e6a77e33": "Working",
+  "12e715a060149d9f": "Done",
+  "b888aff41256aaac": "Working · Done",
+  "52cf86d200a2083c": ["Working: ", ["working"], ", Done: ", ["done"]],
+  "46bd0538b5dc906a": [
+    ["name"],
+    ", ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [0, " thread"],
+        "other": [0, " threads"]
+      }
+    ]
+  ],
+  "ec16906cdb802152": "New",
+  "d058a9d8d972b948": "Opened",
+  "ac1cef78dc2b5bc0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Clear ", 0, " thread from Done"],
+        "other": ["Clear all ", 0, " threads from Done"]
+      }
+    ]
+  ],
+  "09e820be12eb99f7": "Clear All",
+  "48baf1cacd767b93": "Unknown Project",
+  "9eeb311b7facaef4": [
+    ["title"],
+    ", ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [0, " thread"],
+        "other": [0, " threads"]
+      }
+    ]
+  ],
   "7f2677966de2725a": [["label"], " 워크플로, ", ["status"]],
   "f59949f88261d67a": "워크플로를 접습니다",
   "b176915355b94aa1": "현재 단계를 엽니다",
@@ -12153,6 +12417,16 @@
   "6837963e9a802a65": "현재 폴더",
   "e3c5b4c1821c139f": "요청을 복사할 수 없습니다. 다시 시도하세요.",
   "e2dd1df33d37f171": "ChatGPT 사용량 한도에 도달함",
+  "9ba67487e0d0a446": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [0, " working thread"],
+        "other": [0, " working threads"]
+      }
+    ]
+  ],
   "10521545b6e92148": "선택한 프로젝트를 사용할 수 없습니다. 다시 연결한 뒤 시도하세요.",
   "d34728de093178e2": "서버가 이 프로젝트가 저장소 루트에 있는지 보고하지 않아 이 워크트리를 안전하게 재사용할 수 없습니다. 서버를 업데이트하거나 다른 브랜치를 선택하세요.",
   "19884bc2089327b0": "이 프로젝트는 저장소의 하위 디렉터리입니다. 이 워크트리를 재사용하려면 다른 브랜치를 선택하거나 저장소 루트를 프로젝트로 추가하세요.",
@@ -12210,6 +12484,19 @@
       }
     ]
   ],
+  "783d87c79a57cb44": "Later",
+  "1880d25a2981ee0f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread for later"],
+        "other": [["count"], " threads for later"]
+      }
+    ]
+  ],
+  "816a3c6f0d040e92": "Collapses the threads for later.",
+  "40bf88cef3d33ec0": "Expands the threads for later.",
   "ef26178bd63b5b75": "작업 중인 스레드를 접습니다.",
   "59f956b4745a8a17": "작업 중인 스레드를 펼칩니다.",
   "e590a7ed65dffcee": [
@@ -12251,7 +12538,21 @@
     ]
   ],
   "44cce1ae2a0c6181": "스레드 정렬…",
+  "83f4910b9deaae96": "Unmute notifications",
+  "3a8bde3f593b8117": "Until I unmute",
+  "bc5ec5a92e253965": "Custom…",
+  "6e7771b5c4dfa617": "Unlock thread",
+  "f64da20ac129bc0e": "Lock thread",
+  "0548ac19d0d5517b": "Back to lists",
+  "4411516c61edff34": "Finish later",
+  "e5bcdfe8d5a9102e": "Clear from Done",
+  "2e29dbca22debc15": "Could not mute thread",
+  "01e87a2d09866235": "That mute end has passed. Choose another time.",
   "76381aba1fa60acd": "이 스레드를 다시 복사해 보세요.",
+  "5b04775ad1e383cd": ["Clear ", ["title"], " from Done"],
+  "0f96bbba575c4fa5": "Clear",
+  "2d9e53a394fa0e5b": "Opens the thread. Swipe left to clear it from Done.",
+  "bdd2bc8963bf0991": "Opens the thread. Swipe left for clear and snooze actions.",
   "3f2c947ba5cd21d9": "스레드를 엽니다. 보관하려면 왼쪽으로 스와이프하세요.",
   "efa198520bc8e843": "스레드를 엽니다. 보관 및 다시 알림 작업을 보려면 왼쪽으로 스와이프하세요.",
   "5d62b7e79f946033": "스레드를 엽니다. 깨우려면 왼쪽으로 스와이프하세요.",
@@ -12260,6 +12561,8 @@
   "2dbe79234d049223": "스레드를 엽니다. 정리 취소 및 다시 알림 작업을 보려면 왼쪽으로 스와이프하세요.",
   "612d4933262f05d8": "스레드를 엽니다. 정리하려면 왼쪽으로 스와이프하세요.",
   "b24786c2d168ef2b": "스레드를 엽니다. 정리 및 다시 알림 작업을 보려면 왼쪽으로 스와이프하세요.",
+  "b84685a1e62cecd6": "Opens the thread. Swipe left to settle it or clear it from Done.",
+  "8940ab449e762f5a": "Opens the thread. Swipe left for settle, clear and snooze actions.",
   "898d04352debc06e": "스레드를 엽니다",
   "a94f4f487f873c7c": "초안",
   "79e1c2414afe8ab5": "다시 연결 시 전송",
@@ -12306,6 +12609,9 @@
   "b93a0fc300745519": "메시지를 동기화할 수 없습니다",
   "31bba4f1e8eedc76": "메시지 동기화 중…",
   "df4264a13829e7f0": "메시지 불러오는 중…",
+  "1c21ae4f641f9fdc": "Unlock to settle",
+  "9a7ba91e45ad54a9": "Unlock to archive",
+  "1b401c4dede9c2fe": "Unlock to delete",
   "ed12ae36a17a12b7": [
     [
       "count",
@@ -12316,7 +12622,9 @@
     ]
   ],
   "c28d4acb59f3bc45": "전송 대기 중인 메시지",
+  "edb38fdc9f7c97fa": "Unsent draft",
   "c222cb94d9e147e5": "제목 다시 생성 중",
+  "52106339816f22a8": "locked",
   "2dc9aa6d357cd5bd": "대기열 메시지 제거",
   "8354df41546ca2a0": [
     [
@@ -12954,6 +13262,7 @@
   "afbadb4e8f9cf280": "OpenRouter에서 로그인을 마친 후 여기로 돌아오세요.",
   "394673f8222519ae": "또는 API 키 붙여넣기",
   "e26f668651d90a25": "음성 모델을 불러올 수 없습니다. 환경 연결과 음성 서버 설정을 확인하세요.",
+  "929573e3cfc82ae9": "모델은 한 번에 하나만 다운로드하거나 변경할 수 있습니다. 현재 작업이 끝난 후 다시 시도하세요.",
   "d36051f565e7adbe": "모델을 다운로드할 수 없습니다. 환경의 연결 상태와 디스크 공간을 확인하세요.",
   "0a75e07822f0a9dc": "모델을 변경할 수 없습니다. 다시 시도하세요.",
   "60558c23fb38674e": [
@@ -13034,6 +13343,11 @@
   "15cf1e5f6faf65ee": "일치하는 음성이 없습니다.",
   "2a2fa55f8a6965af": "목표",
   "a49ef781dc54ea85": "목표 복사",
+  "e41e058301b0d5f1": "Could not stop auto-send",
+  "288cfb50194962f8": ["Auto-sending until ", ["time"]],
+  "24f8ecf571efc177": "Stop auto-send",
+  "84d24e2ff7b64637": "Could not turn on auto-send",
+  "a39c524f318971e1": "Until the link ends",
   "8a4854e7c82b6069": "목표 내용과 사용량을 표시합니다",
   "48be2e3b88eaa9d1": "선택",
   "eef86042b35e9374": "스레드 선택",
@@ -13557,306 +13871,6 @@
     ["title"],
     "”을(를) 선택하세요."
   ],
-  "1e50fd5b1500b7ba": [["count"], " more"],
-  "86b72ae931f5b6ba": "Settle Anyway",
-  "fce46ec2cc7023e2": "Settle Thread?",
-  "446d813f2b24865c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["This thread has 1 automation: ", ["names"], "."],
-        "other": ["This thread has ", ["count"], " automations: ", ["names"], "."]
-      }
-    ]
-  ],
-  "dd62cfcb90f05787": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "Settling doesn't pause it. It still posts here, and the thread stays settled while muted.",
-        "other": "Settling doesn't pause them. They still post here, and the thread stays settled while muted."
-      }
-    ]
-  ],
-  "22633042c70c3229": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "Settling doesn't pause it. Its next run posts here and makes the thread active again.",
-        "other": "Settling doesn't pause them. Their next run posts here and makes the thread active again."
-      }
-    ]
-  ],
-  "b1ea6e73e2887861": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "Settling doesn't pause them. Runs still post into that thread, and it stays settled while muted.",
-        "other": "Settling doesn't pause them. Runs still post into those threads, and they stay settled while muted."
-      }
-    ]
-  ],
-  "418a5f8f0c6df091": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "Settling doesn't pause them. The next run posts into that thread and makes it active again.",
-        "other": "Settling doesn't pause them. The next run in each thread posts there and makes it active again."
-      }
-    ]
-  ],
-  "9f06607edd6b9154": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "Settle Thread?",
-        "other": ["Settle ", ["count"], " Threads?"]
-      }
-    ]
-  ],
-  "9f9aa8d983c41c5b": ["Automations run in ", ["names"], "."],
-  "d78ab76c73059253": "Muted threads stay settled.",
-  "de798259b1a7004a": "All Projects",
-  "729d809166cc796c": "No Project",
-  "a21c6e0d380fccac": "Nothing is waiting for you.",
-  "a3440f4368d2ccb4": "Questions, approvals and failed runs show up here.",
-  "54e9c53989b3809f": "Nothing is running right now.",
-  "c8fafc0f45d4ce3b": "Threads show up here while they work.",
-  "aa8aa21cd8028ddc": "No finished threads to check.",
-  "e119b3a639176eb2": "Finished threads stay here until you clear them.",
-  "a67c5bc7c93f6537": "Favorite",
-  "58caf5cabd6e3c82": "Rename Project",
-  "3fd9a8f0dd6408a5": "Rename",
-  "4a64d2ba3b533269": "New Folder",
-  "50438f6f8c6a1bfd": "Create",
-  "39dcf8696acfc4a4": "Could not snooze project",
-  "05a29b8794be616c": "Rename Folder",
-  "c8f1a564df775b96": "Rename",
-  "99e3b7e934017358": [
-    ["name"],
-    ", folder, ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [0, " project"],
-        "other": [0, " projects"]
-      }
-    ]
-  ],
-  "5b0c53809ff9551e": [
-    ["name"],
-    ", ",
-    [
-      "count",
-      "plural",
-      {
-        "=0": "none need you",
-        "one": [0, " needs you"],
-        "other": [0, " need you"]
-      }
-    ]
-  ],
-  "27af307d73bf5239": "No projects or threads found",
-  "8d8202a65303cc31": "Projects",
-  "50c32e6ae4275b24": "Threads",
-  "772d8b2426c2b166": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [0, " more thread"],
-        "other": [0, " more threads"]
-      }
-    ],
-    ". Keep typing to narrow the list."
-  ],
-  "e0461848d69b88f0": "Hidden",
-  "289a26d3d03e0125": "Snoozed until you wake it",
-  "fe50b273069d5d9e": ["Snoozed until ", ["time"]],
-  "59c707250c455a90": "Folders and the full project menu appear after you update T3 Zip on your Mac.",
-  "0308bab3285da649": "Snoozed",
-  "ef84de1d6d09d9da": "Muted",
-  "535ca543c9844b42": "Muted Threads",
-  "8e4718c779c60cce": "Settled",
-  "3c6803b360ab41fa": "Settled Threads",
-  "7929f030d5ef0bef": "Hidden",
-  "f29e0ac092a1012b": "Hidden Projects",
-  "f6d4c0412ecfa239": [["label"], ": ", ["count"]],
-  "8f061692e703803d": ["Until ", ["time"]],
-  "fe0e8dbd565c6f37": "Nothing is snoozed.",
-  "38c6726db3bb5fe1": "Until You Wake It",
-  "6a80d673b6819ae7": "Wake",
-  "77d007e4a5d5c20f": "Nothing is muted.",
-  "d37946a7b52058a4": "Until Unmuted",
-  "fa081cfca6657e83": "Unmute",
-  "b87262ce6329b27e": "Unmute All",
-  "0cd4f46a7e9837d0": "Settled threads did not load.",
-  "7ed2bb48dd843b74": "Nothing is settled yet.",
-  "9f25feb90583ab95": "Reopen",
-  "20e173c153a43e37": "Show More",
-  "4f350f8b0ba7e662": "Nothing is hidden.",
-  "cefe591cfd8cbec5": ["Switch Project, ", ["scope"]],
-  "0869d08e0e8e64b3": "Close Projects",
-  "e38678624ceb2687": "Back to Projects",
-  "51a7129109dda785": "Favorites",
-  "adf1f1e1c2c4671c": "Projects",
-  "46af29d7c6e908b2": "Search projects and threads",
-  "8185b45f325a70ef": "Recent",
-  "df13f2468f44b3fe": "No favorites yet. Hold a project and choose Add to Favorites.",
-  "bc7b5171d0a1a959": "Show All Projects",
-  "3b2c5aa1be8c89b3": ["Show Favorites Only (", ["count"], ")"],
-  "03d1b9520dee41bd": "Clear Environment Filter",
-  "4e2606e4d69f2084": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Cleared ", ["count"], " thread from Done"],
-        "other": ["Cleared ", ["count"], " threads from Done"]
-      }
-    ]
-  ],
-  "5d7262b0733b806f": "Cleared from Done",
-  "3c3a15cbcd7f98f4": "Move Up",
-  "c4963998061cbae1": "Move Down",
-  "6345e086011e3512": "New Thread",
-  "e88f25e6de13ce59": "Remove from Favorites",
-  "4ccb6f79421f196e": "Add to Favorites",
-  "ccd9e5f6219a9332": "No Folder",
-  "0396edf976f6e551": "Folder",
-  "cb436f3a8331e433": "New Folder…",
-  "78b3e175320a67b7": "Snooze Project",
-  "d3a88c7707f9ec7b": "Until I Wake It",
-  "e1a2dd7753e5b878": "Hide Project",
-  "da4b88e45a087696": "Remove Folder",
-  "6edabc2e23c45deb": "Its projects stay in the list.",
-  "1efc29eb825917be": "Some threads could not be unmuted",
-  "5082e9cbbe72c391": "Could not save the project list",
-  "93f4c901be3b3a06": "This thread is locked. Unlock it first, then try again.",
-  "1460e727aca3aa91": "Could not update notifications",
-  "a50c9eed813900e8": "The notification setting could not be changed.",
-  "d2ddae4ca828ce41": "Could not set thread aside",
-  "8c0562464c203824": "Could not bring thread back",
-  "0afc7aad932d55c1": "Could not lock thread",
-  "edef77bbc8d4507d": "Could not unlock thread",
-  "fbb6ba2edb0ffdab": "A locked thread is selected. Unlock it first, then try again.",
-  "e41e058301b0d5f1": "Could not stop auto-send",
-  "288cfb50194962f8": ["Auto-sending until ", ["time"]],
-  "24f8ecf571efc177": "Stop auto-send",
-  "84d24e2ff7b64637": "Could not turn on auto-send",
-  "a39c524f318971e1": "Until the link ends",
-  "2f0220fb0128d0c0": "Send, then auto-send for",
-  "e2e4b635122a53eb": ["Send and auto-send ", ["guestName"], "'s next messages"],
-  "24c4610165b25dcd": "Auto-send",
-  "8b063a1aaa4d9386": [["minutes"], " minutes"],
-  "5c1a9047e19c6da5": [
-    [
-      "hours",
-      "plural",
-      {
-        "one": [0, " hour"],
-        "other": [0, " hours"]
-      }
-    ]
-  ],
-  "9a5a262ba58ccf7e": "All",
-  "3e380be0f61b912f": "Waiting",
-  "bdb44462e6a77e33": "Working",
-  "12e715a060149d9f": "Done",
-  "b888aff41256aaac": "Working · Done",
-  "52cf86d200a2083c": ["Working: ", ["working"], ", Done: ", ["done"]],
-  "46bd0538b5dc906a": [
-    ["name"],
-    ", ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [0, " thread"],
-        "other": [0, " threads"]
-      }
-    ]
-  ],
-  "ec16906cdb802152": "New",
-  "d058a9d8d972b948": "Opened",
-  "ac1cef78dc2b5bc0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Clear ", 0, " thread from Done"],
-        "other": ["Clear all ", 0, " threads from Done"]
-      }
-    ]
-  ],
-  "09e820be12eb99f7": "Clear All",
-  "48baf1cacd767b93": "Unknown Project",
-  "9eeb311b7facaef4": [
-    ["title"],
-    ", ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [0, " thread"],
-        "other": [0, " threads"]
-      }
-    ]
-  ],
-  "9ba67487e0d0a446": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [0, " working thread"],
-        "other": [0, " working threads"]
-      }
-    ]
-  ],
-  "b9d2f18d8979851f": "Mute notifications",
-  "58ca99b94980ed98": "Mute mode",
-  "017cacda42e881bb": "Mute until",
-  "152b146a30d442b5": "Mute",
-  "84d16c810cbd767f": "Cancel muting",
-  "783d87c79a57cb44": "Later",
-  "1880d25a2981ee0f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread for later"],
-        "other": [["count"], " threads for later"]
-      }
-    ]
-  ],
-  "816a3c6f0d040e92": "Collapses the threads for later.",
-  "40bf88cef3d33ec0": "Expands the threads for later.",
-  "83f4910b9deaae96": "Unmute notifications",
-  "3a8bde3f593b8117": "Until I unmute",
-  "bc5ec5a92e253965": "Custom…",
-  "6e7771b5c4dfa617": "Unlock thread",
-  "f64da20ac129bc0e": "Lock thread",
-  "0548ac19d0d5517b": "Back to lists",
-  "4411516c61edff34": "Finish later",
-  "e5bcdfe8d5a9102e": "Clear from Done",
-  "2e29dbca22debc15": "Could not mute thread",
-  "01e87a2d09866235": "That mute end has passed. Choose another time.",
-  "5b04775ad1e383cd": ["Clear ", ["title"], " from Done"],
-  "0f96bbba575c4fa5": "Clear",
-  "2d9e53a394fa0e5b": "Opens the thread. Swipe left to clear it from Done.",
-  "bdd2bc8963bf0991": "Opens the thread. Swipe left for clear and snooze actions.",
-  "b84685a1e62cecd6": "Opens the thread. Swipe left to settle it or clear it from Done.",
-  "8940ab449e762f5a": "Opens the thread. Swipe left for settle, clear and snooze actions.",
-  "1c21ae4f641f9fdc": "Unlock to settle",
-  "9a7ba91e45ad54a9": "Unlock to archive",
-  "1b401c4dede9c2fe": "Unlock to delete",
-  "edb38fdc9f7c97fa": "Unsent draft",
-  "52106339816f22a8": "locked"
+  "1d39176684bf17b3": "스킬 지침을 삽입하지 못했습니다. 완전하고 읽을 수 있는 로컬 스킬 파일을 선택하세요.",
+  "184a922d82984a2b": "이 스킬 지침을 넣으면 메시지가 너무 길어 보낼 수 없습니다. 초안을 줄이거나 더 짧은 스킬을 선택하세요."
 }
