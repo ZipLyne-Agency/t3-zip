@@ -52,7 +52,7 @@ import {
   RailEmptyFolderRow,
   RailFolderRow,
   RailNoProjectRow,
-  RailAllProjectsRow,
+  RailViewRow,
   RailProjectRow,
   type RailRowActions,
 } from "./RailRows";
@@ -81,17 +81,17 @@ import {
   type RailLayoutState,
   type RailRowEntry,
 } from "./railLayout.logic";
-import {
-  addRailCounts,
-  EMPTY_RAIL_COUNTS,
-  pickRailProjectThread,
-  summarizeRailCounts,
-} from "./railStatus.logic";
+import { addRailCounts, EMPTY_RAIL_COUNTS, pickRailProjectThread } from "./railStatus.logic";
 import { bringBackRailProject, RAIL_QUEUE_FILTERS, useProjectRailStore } from "./railStore";
 import { railThreadKey, useRailModel, type RailProject } from "./useRailModel";
 import { useOpenTab, useThreadTabsSource } from "../tabs/useThreadTabs";
 import { firstColumnThread } from "./ThreadColumn";
-import { ALL_PROJECTS_SCOPE, nextThreadAfterRemoval, threadColumnFits } from "./threadColumn.logic";
+import {
+  ALL_PROJECTS_SCOPE,
+  AUTOMATIONS_SCOPE,
+  nextThreadAfterRemoval,
+  threadColumnFits,
+} from "./threadColumn.logic";
 import { useThreadColumnScope, useThreadColumnShown, useViewportWidth } from "./useThreadColumn";
 import { useClearFromDone } from "./useClearFromDone";
 import { useSettleFromList } from "./useSettleFromList";
@@ -252,6 +252,8 @@ export function ProjectRail() {
   // With the thread column, the highlighted row is the list the column shows; without it, the
   // open thread's project, as before.
   const highlightKey = columnShown ? column.scope : selectedProjectKey;
+  const showAutomations =
+    columnShown && (model.automations.counts.open > 0 || highlightKey === AUTOMATIONS_SCOPE);
   // Snoozed projects leave the rail like hidden ones, and keep their place for when they wake.
   const entries = buildRailEntries(layout, projectKeys, [...hiddenProjects, ...snoozedKeys]);
   const hiddenList = hiddenProjects.flatMap((key) => projects.get(key) ?? []);
@@ -612,6 +614,15 @@ export function ProjectRail() {
         showNoProject={showNoProject}
         noProjectPosition={noProjectPosition}
         selectedProjectKey={highlightKey}
+        automations={
+          showAutomations
+            ? {
+                counts: model.automations.counts,
+                selected: highlightKey === AUTOMATIONS_SCOPE,
+                onOpen: () => column.choose(AUTOMATIONS_SCOPE),
+              }
+            : null
+        }
         onOpenProject={actions.openProject}
         onOpenNoProject={openNoProject}
         onToggleFolder={actions.toggleFolder}
@@ -786,21 +797,34 @@ export function ProjectRail() {
                 searchResultCount={search.resultCount}
                 activeSearchResultIndex={search.activeIndex}
                 onClearSearch={search.clear}
+                // T3 Zip: the rail search has no recent-searches dropdown yet.
+                onSearchFocus={() => undefined}
                 searchLabel={gt`Search projects and threads`}
               />
             </SidebarGroup>
-            {/* No Project, All Projects and the Projects header stay put; the list scrolls below. */}
+            {/* No Project, the views and the Projects header stay put; the list scrolls below. */}
             {noProjectPosition === "top" && !search.isSearching ? noProjectRow : null}
             <div className={cn("px-(--sidebar-content-inset)", search.isSearching && "hidden")}>
               {columnShown ? (
                 <div className={noProjectPosition === "top" && showNoProject ? "pt-px" : "pt-2"}>
-                  <RailAllProjectsRow
+                  <RailViewRow
+                    view="all"
                     counts={allCounts}
                     running={allRunning}
-                    detail={summarizeRailCounts(allCounts)}
                     selected={highlightKey === ALL_PROJECTS_SCOPE}
                     onOpen={() => column.choose(ALL_PROJECTS_SCOPE)}
                   />
+                  {showAutomations ? (
+                    <div className="pt-px">
+                      <RailViewRow
+                        view="automations"
+                        counts={model.automations.counts}
+                        running={model.automations.running}
+                        selected={highlightKey === AUTOMATIONS_SCOPE}
+                        onOpen={() => column.choose(AUTOMATIONS_SCOPE)}
+                      />
+                    </div>
+                  ) : null}
                 </div>
               ) : (
                 <RailFilterBar

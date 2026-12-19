@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { SettingsIcon } from "lucide-react";
+import { CalendarClockIcon, SettingsIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
@@ -14,7 +14,9 @@ import {
   addRailCounts,
   EMPTY_RAIL_COUNTS,
   railNeedsLabel,
+  summarizeRailCounts,
   summarizeRailFolder,
+  type RailCounts,
 } from "./railStatus.logic";
 import type { RailProject } from "./useRailModel";
 import { NoProjectChip } from "./RailRows";
@@ -108,6 +110,12 @@ export function RailCollapsed(props: {
   showNoProject: boolean;
   noProjectPosition: NoProjectPosition;
   selectedProjectKey: string | null;
+  /** The threads with an automation turned on; null when there are none to list. */
+  automations: {
+    readonly counts: RailCounts;
+    readonly selected: boolean;
+    readonly onOpen: () => void;
+  } | null;
   onOpenProject: (projectKey: string) => void;
   onOpenNoProject: () => void;
   onToggleFolder: (folderId: string) => void;
@@ -197,9 +205,26 @@ export function RailCollapsed(props: {
     <div className="flex h-full min-h-0 flex-col">
       {/* The sidebar toggle floats over the top of the window, so the badges start below it. */}
       <div aria-hidden className="h-(--workspace-topbar-height) shrink-0" />
-      {props.noProjectPosition === "top" && noProjectBadge ? (
+      {(props.noProjectPosition === "top" && noProjectBadge) || props.automations ? (
         <div className="flex shrink-0 flex-col pb-1">
-          {noProjectBadge}
+          {props.noProjectPosition === "top" ? noProjectBadge : null}
+          {props.automations ? (
+            <Badge
+              label={gt`Automations`}
+              detail={summarizeRailCounts(props.automations.counts)}
+              needs={props.automations.counts.needs}
+              working={props.automations.counts.working > 0}
+              selected={props.automations.selected}
+              onClick={props.automations.onOpen}
+            >
+              <span
+                aria-hidden
+                className="inline-flex size-6 items-center justify-center rounded-md bg-muted text-muted-foreground"
+              >
+                <CalendarClockIcon className="size-3.5" />
+              </span>
+            </Badge>
+          ) : null}
           <Divider />
         </div>
       ) : null}

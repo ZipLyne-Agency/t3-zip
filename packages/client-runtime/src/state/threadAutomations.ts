@@ -9,29 +9,97 @@ import {
 import { isThreadMuted, type ThreadMuteFields } from "@t3tools/shared/threadMute";
 import { mSource, msg, part, plural } from "gt-i18n";
 import type { M } from "gt-i18n";
-import { AsyncResult, type Atom, type AtomRegistry } from "effect/reactivity";
+import * as Option from "effect/Option";
+import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 
 import { formatConjunctionList } from "../listFormat.ts";
+import type { EnvironmentThreadShell } from "./models.ts";
 
 const NAMED_LIMIT = 3;
 const TASKS_WAIT_MS = 2_000;
 
 /**
- * The automations that will still run in `threadId`: enabled, not blocked by policy, posting into
- * this thread (a "new thread" task launches a fresh thread each run), and with a run ahead. A
+ * An automation that will still run in its thread: enabled, not blocked by policy, posting into
+ * the thread (a "new thread" task launches a fresh thread each run), and with a run ahead. A
  * webhook can fire at any time; a one-time task that already ran has no next run.
  */
+function runsInItsThread(task: ScheduledTask): boolean {
+  return (
+    task.enabled &&
+    task.blockedByPolicy === undefined &&
+    scheduledTaskThreadMode(task) !== "new_thread" &&
+    (task.schedule.type === "webhook" || task.nextRunAt !== null)
+  );
+}
+
+/** The automations that will still run in `threadId`. */
 export function connectedThreadAutomations(
   tasks: ReadonlyArray<ScheduledTask>,
   threadId: ThreadId,
 ): ScheduledTask[] {
-  return tasks.filter(
-    (task) =>
-      task.threadId === threadId &&
-      task.enabled &&
-      task.blockedByPolicy === undefined &&
-      scheduledTaskThreadMode(task) !== "new_thread" &&
-      (task.schedule.type === "webhook" || task.nextRunAt !== null),
+  return tasks.filter((task) => task.threadId === threadId && runsInItsThread(task));
+}
+
+/** T3 Zip: the threads with an automation turned on, as `environmentId:threadId`, sorted. */
+export function automatedThreadKeys(
+  environmentId: EnvironmentId,
+  tasks: ReadonlyArray<ScheduledTask>,
+): string[] {
+  const keys = new Set<string>();
+  for (const task of tasks) {
+    if (task.threadId && runsInItsThread(task)) keys.add(`${environmentId}:${task.threadId}`);
+  }
+  return [...keys].sort();
+}
+
+/**
+ * T3 Zip: whether an automated thread lists under Automations. A muted or snoozed one does, since
+ * its automation still runs; one that is archived, settled or set aside for later does not.
+ */
+export function listsUnderAutomations(
+  thread: Pick<EnvironmentThreadShell, "archivedAt" | "laterAt" | "settledOverride">,
+): boolean {
+  return (
+    thread.archivedAt === null && thread.laterAt == null && thread.settledOverride !== "settled"
+  );
+}
+
+/** Where a client keeps the last known keys, so lists start separated before the tasks load. */
+export interface AutomatedThreadKeysCache {
+  readonly read: (environmentId: EnvironmentId) => string;
+  readonly write: (environmentId: EnvironmentId, keys: string) => void;
+}
+
+/**
+ * T3 Zip: the automated threads of several environments as one newline-separated string, keyed by
+ * the newline-separated environment ids. A string, so a run that only moves a task's next run time
+ * does not re-render the thread lists.
+ */
+export function createAutomatedThreadKeysAtom(options: {
+  readonly label: string;
+  readonly tasks: (
+    environmentId: EnvironmentId,
+  ) => Atom.Atom<AsyncResult.AsyncResult<ScheduledTaskListResult, unknown>>;
+  readonly cache?: AutomatedThreadKeysCache;
+}): (environmentIds: string) => Atom.Atom<string> {
+  const forEnvironment = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make((get) => {
+      const loaded = AsyncResult.value(get(options.tasks(environmentId)));
+      if (Option.isNone(loaded)) return options.cache?.read(environmentId) ?? "";
+      const keys = automatedThreadKeys(environmentId, loaded.value.tasks).join("\n");
+      options.cache?.write(environmentId, keys);
+      return keys;
+    }).pipe(Atom.withLabel(`${options.label}:${environmentId}`)),
+  );
+  return Atom.family((environmentIds: string) =>
+    Atom.make((get) =>
+      environmentIds === ""
+        ? ""
+        : (environmentIds.split("\n") as EnvironmentId[])
+            .map((environmentId) => get(forEnvironment(environmentId)))
+            .filter((keys) => keys !== "")
+            .join("\n"),
+    ).pipe(Atom.withLabel(`${options.label}:${environmentIds}`)),
   );
 }
 

@@ -67,9 +67,11 @@ import {
 } from "./ThreadStatusFilterBar";
 import {
   buildThreadStatusProjectGroups,
+  AUTOMATIONS_FILTER_KEY,
   combinesWorkingAndDone,
   threadStatusDoneThreads,
 } from "./threadStatusFilterList";
+import { useAutomatedThreadKeys } from "../../state/automated-threads";
 import { useThreadStatusFilter } from "./use-thread-status-filter";
 import { useSidebarRowThreadKey } from "./useSidebarRowThreadKey";
 import { useThreadJumpShortcuts } from "../keyboard/threadKeyboardShortcuts";
@@ -128,7 +130,8 @@ import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useContentTopInset } from "../../components/ui/useBarInset";
 import { threadStatusFilters } from "@t3tools/client-runtime/state/thread-status-filter";
 import { WorkingDoneHalfEmpty, WorkingDoneHalves } from "./WorkingDoneHalves";
-import { useThreadSearchHistory } from "../home/useThreadSearchHistory";
+import { RecentSearchList } from "../home/RecentSearchList";
+import { useRememberThreadSearch } from "../home/useThreadSearchHistory";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useThreadListSelection } from "./ThreadListSelectionBar";
 
@@ -175,7 +178,8 @@ export function ThreadNavigationSidebar(props: ThreadNavigationSidebarProps) {
 
 function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const gt = useGT();
-  const searchHistory = useThreadSearchHistory(props.onSearchQueryChange);
+  const rememberSearch = useRememberThreadSearch();
+  const [searchActive, setSearchActive] = useState(false);
   const rowLayout = useThreadRowLayout();
   const threadSwipes = useThreadSwipes();
   const messages = useMessages();
@@ -318,7 +322,13 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     projectRefs: selectedProjectScope?.projectRefs ?? null,
     query: props.searchQuery,
   });
-  const selectedProjectKey = selectedProjectScope?.key ?? null;
+  const automatedThreadKeys = useAutomatedThreadKeys(threads);
+  // With no automation left on, the filter reads as all projects.
+  const automationsOnly =
+    options.selectedProjectKey === AUTOMATIONS_FILTER_KEY && automatedThreadKeys.size > 0;
+  const selectedProjectKey = automationsOnly
+    ? AUTOMATIONS_FILTER_KEY
+    : (selectedProjectScope?.key ?? null);
   const projectByKey = useMemo(() => {
     const map = new Map<string, EnvironmentProject>();
     for (const project of projects) {
@@ -443,6 +453,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     snoozedShelfExpanded,
     settledShelfExpanded,
     selectedThreadKey,
+    automatedThreadKeys,
+    automationsOnly,
     statusFilter,
     doneClears,
     toggledGroupKeys,
@@ -548,7 +560,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     if (messageId) {
       requestThreadMessageJump(scopedThreadKey(thread.environmentId, thread.id), messageId);
     }
-    searchHistory.remember(searchQuery);
+    rememberSearch(searchQuery);
     onSelectThread(thread);
     openSwipeableRef.current?.close();
   };
@@ -871,6 +883,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
       search={{
         value: props.searchQuery,
         onChangeText: props.onSearchQueryChange,
+        onActiveChange: setSearchActive,
         placeholder: gt({ context: "search field placeholder" })`Search`,
         accessibilityLabel: gt`Search threads`,
       }}
@@ -882,6 +895,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             projects: projectFilterOptions,
             selectedEnvironmentId: options.selectedEnvironmentId,
             selectedProjectKey,
+            ...(automatedThreadKeys.size > 0 ? { automationsKey: AUTOMATIONS_FILTER_KEY } : {}),
             onEnvironmentChange: setSelectedEnvironmentId,
             onProjectChange: setSelectedProjectKey,
             ...(visibleThreads.length > 0 && !selectionMode
@@ -1031,6 +1045,18 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
         </SwipeableScrollGateProvider>
       </View>
     );
+  const recentSearchesOverlay = (
+    <RecentSearchList
+      active={searchActive && !searching}
+      onSelect={props.onSearchQueryChange}
+      surface="drawer"
+      contentInsetAdjustmentBehavior={Platform.OS === "ios" ? "automatic" : "never"}
+      contentContainerStyle={{
+        paddingTop: 6,
+        paddingBottom: Platform.OS === "ios" ? iosListPaddingBottom : androidListPaddingBottom,
+      }}
+    />
+  );
 
   if (Platform.OS === "ios") {
     return (
@@ -1080,6 +1106,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
               </GestureDetector>
             </SwipeableScrollGateProvider>
           )}
+          {recentSearchesOverlay}
           <ThreadUndoNotice
             visible={props.visible}
             onOpenThread={props.onOpenThread}
@@ -1146,6 +1173,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
               </GestureDetector>
             </SwipeableScrollGateProvider>
           ))}
+        {recentSearchesOverlay}
       </View>
       {header}
       <ThreadUndoNotice

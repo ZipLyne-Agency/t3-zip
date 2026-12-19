@@ -122,6 +122,17 @@ export function resolveDoneSection(
 }
 
 /**
+ * All Projects lists a finished thread only until you open it. Its own project keeps it under
+ * Opened until you clear it, so All Projects holds just what you have not looked at.
+ */
+export function doneSectionForScope(
+  section: DoneSection | null,
+  allProjects: boolean,
+): DoneSection | null {
+  return allProjects && section === "opened" ? null : section;
+}
+
+/**
  * Every thread, the ones waiting on you (or failed), the running ones, the finished ones, or the
  * running and finished ones together, the single tab thread lists show in their place.
  */

@@ -113,6 +113,13 @@ export function DrawerRow(props: {
   );
 }
 
+const VIEW_ICON = {
+  all: "square.grid.2x2",
+  automations: "calendar.badge.clock",
+  none: "circle.dashed",
+  project: "circle.dashed",
+} as const satisfies Record<ProjectSwitcherRow["kind"], string>;
+
 export function RowIcon(props: { readonly row: ProjectSwitcherRow }) {
   const { project } = props.row;
   if (props.row.kind === "project" && project) {
@@ -138,7 +145,7 @@ export function RowIcon(props: { readonly row: ProjectSwitcherRow }) {
       style={{ width: DRAWER_ICON_SIZE, height: DRAWER_ICON_SIZE }}
     >
       <SymbolView
-        name={props.row.kind === "all" ? "square.grid.2x2" : "circle.dashed"}
+        name={VIEW_ICON[props.row.kind]}
         size={16}
         tintColorClassName="accent-foreground-muted"
       />

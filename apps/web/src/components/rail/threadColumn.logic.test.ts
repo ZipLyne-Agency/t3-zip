@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   ALL_PROJECTS_SCOPE,
+  AUTOMATIONS_SCOPE,
   buildThreadColumnSections,
   buildWorkingDoneHalves,
   countThreadColumnFilters,
@@ -23,7 +24,7 @@ describe("resolveThreadColumnScope", () => {
       resolveThreadColumnScope({
         choice: null,
         routeKey: "t1",
-        routeProjectKey: "p:a",
+        routeScope: "p:a",
         knownScopes: known,
       }),
     ).toBe("p:a");
@@ -34,7 +35,7 @@ describe("resolveThreadColumnScope", () => {
       resolveThreadColumnScope({
         choice: { scope: "p:b", madeUnder: "t1" },
         routeKey: "t1",
-        routeProjectKey: "p:a",
+        routeScope: "p:a",
         knownScopes: known,
       }),
     ).toBe("p:b");
@@ -45,7 +46,7 @@ describe("resolveThreadColumnScope", () => {
       resolveThreadColumnScope({
         choice: { scope: "p:b", madeUnder: "t1" },
         routeKey: "t2",
-        routeProjectKey: "p:a",
+        routeScope: "p:a",
         knownScopes: known,
       }),
     ).toBe("p:a");
@@ -56,10 +57,18 @@ describe("resolveThreadColumnScope", () => {
       resolveThreadColumnScope({
         choice: { scope: ALL_PROJECTS_SCOPE, madeUnder: "t1" },
         routeKey: null,
-        routeProjectKey: null,
+        routeScope: null,
         knownScopes: known,
       }),
     ).toBe(ALL_PROJECTS_SCOPE);
+  });
+
+  it("shows Automations while one is on, and every project once none is left", () => {
+    const input = { choice: null, routeKey: "t1", routeScope: AUTOMATIONS_SCOPE };
+    expect(
+      resolveThreadColumnScope({ ...input, knownScopes: new Set([...known, AUTOMATIONS_SCOPE]) }),
+    ).toBe(AUTOMATIONS_SCOPE);
+    expect(resolveThreadColumnScope({ ...input, knownScopes: known })).toBe(ALL_PROJECTS_SCOPE);
   });
 
   it("falls back to every project when the chosen project is gone", () => {
@@ -67,7 +76,7 @@ describe("resolveThreadColumnScope", () => {
       resolveThreadColumnScope({
         choice: { scope: "p:gone", madeUnder: null },
         routeKey: null,
-        routeProjectKey: null,
+        routeScope: null,
         knownScopes: known,
       }),
     ).toBe(ALL_PROJECTS_SCOPE);

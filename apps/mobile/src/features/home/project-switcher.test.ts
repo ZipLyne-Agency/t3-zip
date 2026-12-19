@@ -90,10 +90,16 @@ describe("buildProjectSwitcherRows", () => {
       ]),
       allTitle: "All Projects",
       noProjectTitle: "No Project",
+      automations: {
+        key: "automations",
+        title: "Automations",
+        entries: [entry(local, "site", "needs"), entry(local, "site", "done", "new")],
+      },
     });
     expect(rows.fixed.map((row) => [row.key, row.kind, row.title, row.waitingCount])).toEqual([
       ["scratch", "none", "No Project", 1],
       [null, "all", "All Projects", 2],
+      ["automations", "automations", "Automations", 1],
     ]);
     expect(
       rows.recent.map((row) => [row.key, row.title, row.waitingCount, row.lastActiveMs]),
@@ -103,7 +109,7 @@ describe("buildProjectSwitcherRows", () => {
     ]);
   });
 
-  it("leaves out No Project when no thread lacks a project", () => {
+  it("leaves out No Project and Automations when nothing lists there", () => {
     const rows = buildProjectSwitcherRows({
       scopes: scopes.filter((candidate) => candidate.key !== "scratch"),
       noProjectKey: null,
@@ -111,6 +117,7 @@ describe("buildProjectSwitcherRows", () => {
       activityByScope: new Map(),
       allTitle: "All Projects",
       noProjectTitle: "No Project",
+      automations: null,
     });
     expect(rows.fixed.map((row) => row.kind)).toEqual(["all"]);
     expect(rows.recent.map((row) => row.key)).toEqual(["app", "site"]);

@@ -36,9 +36,11 @@ import type {
   ThreadListStatusFilter,
 } from "../../persistence/mobile-preferences";
 import {
+  allProjectsStatusEntries,
   buildThreadStatusEntries,
   buildThreadStatusFilterRows,
   countThreadStatusEntries,
+  separateAutomatedThreads,
   type ThreadStatusProjectGroup,
 } from "./threadStatusFilterList";
 
@@ -75,6 +77,7 @@ function threadListMinute(now: string) {
 type LayoutInput = Parameters<typeof buildThreadListItems>[0];
 
 const EMPTY_ENVIRONMENT_IDS: ReadonlySet<EnvironmentId> = new Set();
+const NO_THREAD_KEYS: ReadonlySet<string> = new Set();
 
 function reorderableSectionMask(
   ordered: ReadonlyArray<LayoutInput["threads"][number]>,
@@ -206,6 +209,10 @@ export function useThreadList(input: {
   readonly snoozedShelfExpanded: boolean;
   readonly settledShelfExpanded: boolean;
   readonly selectedThreadKey: string | null;
+  /** Threads with an automation turned on; they list only under Automations. */
+  readonly automatedThreadKeys?: ReadonlySet<string>;
+  /** The project filter is on Automations. */
+  readonly automationsOnly?: boolean;
   /** Which threads to list; a search lists every match whatever the filter. */
   readonly statusFilter?: ThreadListStatusFilter;
   /** Done's clear marks on this device; null until they load. */
@@ -218,6 +225,21 @@ export function useThreadList(input: {
   const layoutTime = useMemo(
     () => threadListLayoutTime({ threads, now: input.now, searchQuery: input.searchQuery }),
     [threads, input.now, input.searchQuery],
+  );
+  const searching = input.searchQuery.trim().length > 0;
+  const automationsOnly = input.automationsOnly ?? false;
+  // A search looks through every thread. Order and moves still plan over every thread.
+  const listedThreads = useMemo(
+    () =>
+      searching
+        ? threads
+        : separateAutomatedThreads({
+            threads,
+            automatedKeys: input.automatedThreadKeys ?? NO_THREAD_KEYS,
+            automationsOnly,
+            now: layoutTime,
+          }),
+    [threads, searching, input.automatedThreadKeys, automationsOnly, layoutTime],
   );
   // A thread can stop working when the threads change, or when its exit grace expires.
   const inboxVersion = useSyncExternalStore(
@@ -301,12 +323,21 @@ export function useThreadList(input: {
   // Older settled threads load in pages; the shelf lists them only as far as they are loaded.
   const scopes = useMemo(
     () =>
-      olderSettledScopes({
-        environmentId: input.environmentId,
-        projectRefs: input.projectRefs,
-        settlementEnvironmentIds: input.settlementEnvironmentIds,
-      }),
-    [input.environmentId, input.projectRefs, input.settlementEnvironmentIds],
+      // Older settled threads would not be automated ones, so Automations loads none.
+      automationsOnly && !searching
+        ? []
+        : olderSettledScopes({
+            environmentId: input.environmentId,
+            projectRefs: input.projectRefs,
+            settlementEnvironmentIds: input.settlementEnvironmentIds,
+          }),
+    [
+      input.environmentId,
+      input.projectRefs,
+      input.settlementEnvironmentIds,
+      automationsOnly,
+      searching,
+    ],
   );
   const olderSettledShelf = useOlderSettledShelf({
     scopes,
@@ -319,7 +350,7 @@ export function useThreadList(input: {
     () =>
       buildThreadListItems({
         pendingOrder: input.pendingOrder,
-        threads: threads.filter((thread) => thread.archivedAt === null),
+        threads: listedThreads.filter((thread) => thread.archivedAt === null),
         environmentId: input.environmentId,
         projectRefs: input.projectRefs,
         searchQuery: input.searchQuery,
@@ -359,6 +390,7 @@ export function useThreadList(input: {
     [
       input.pendingOrder,
       threads,
+      listedThreads,
       input.environmentId,
       input.projectRefs,
       input.searchQuery,
@@ -396,6 +428,8 @@ export function useThreadList(input: {
             input.projectRefs.map((ref) => scopedProjectKey(ref.environmentId, ref.projectId)),
           );
     const searchQuery = input.searchQuery.trim().toLocaleLowerCase();
+    // A task not sent yet has no automation.
+    if (automationsOnly && searchQuery.length === 0) return [];
     return input.pendingTasks.filter(
       (pendingTask) =>
         (input.environmentId === null || pendingTask.environmentId === input.environmentId) &&
@@ -405,7 +439,13 @@ export function useThreadList(input: {
           )) &&
         (searchQuery.length === 0 || pendingTask.title.toLocaleLowerCase().includes(searchQuery)),
     );
-  }, [input.projectRefs, input.searchQuery, input.pendingTasks, input.environmentId]);
+  }, [
+    input.projectRefs,
+    input.searchQuery,
+    input.pendingTasks,
+    input.environmentId,
+    automationsOnly,
+  ]);
   const visibleReorderMask = visibleReorderSupportMask(
     layout.items,
     input.pinReorderEnvironmentIds,
@@ -464,7 +504,7 @@ export function useThreadList(input: {
   ]);
   // The status filters count and list the open threads in scope by the desktop's rules. Every
   // project's entries come first, so the project switcher counts each project by the same rules.
-  const environmentStatusEntries = useMemo(
+  const allStatusEntries = useMemo(
     () =>
       buildThreadStatusEntries({
         threads: threads.filter(
@@ -486,18 +526,25 @@ export function useThreadList(input: {
       input.queuedThreadKeys,
     ],
   );
+  const { automationStatusEntries, environmentStatusEntries } = useMemo(() => {
+    const keys = input.automatedThreadKeys ?? NO_THREAD_KEYS;
+    return {
+      automationStatusEntries: allStatusEntries.filter((entry) => keys.has(entry.key)),
+      environmentStatusEntries: allStatusEntries.filter((entry) => !keys.has(entry.key)),
+    };
+  }, [allStatusEntries, input.automatedThreadKeys]);
   const statusEntries = useMemo(() => {
-    if (input.projectRefs == null) return environmentStatusEntries;
+    if (automationsOnly) return automationStatusEntries;
+    if (input.projectRefs == null) return allProjectsStatusEntries(environmentStatusEntries);
     const projectKeys = new Set(
       input.projectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`),
     );
     return environmentStatusEntries.filter((entry) =>
       projectKeys.has(`${entry.thread.environmentId}:${entry.thread.projectId}`),
     );
-  }, [environmentStatusEntries, input.projectRefs]);
+  }, [automationsOnly, automationStatusEntries, environmentStatusEntries, input.projectRefs]);
   const statusCounts = useMemo(() => countThreadStatusEntries(statusEntries), [statusEntries]);
   const statusFilter = input.statusFilter ?? "all";
-  const searching = input.searchQuery.trim().length > 0;
   const statusProjectGroups =
     input.projectRefs == null ? (input.statusProjectGroups ?? null) : null;
   const filteredRows = useMemo(() => {
@@ -550,6 +597,8 @@ export function useThreadList(input: {
     statusEntries,
     /** The open threads of every project in the environment scope, for the project switcher. */
     environmentStatusEntries,
+    /** The open threads with an automation turned on, for the switcher's Automations row. */
+    automationStatusEntries,
     statusCounts,
     /** The filter the list applies now: All while searching. */
     appliedStatusFilter: searching ? ("all" as const) : statusFilter,

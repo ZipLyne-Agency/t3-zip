@@ -15,6 +15,7 @@ import {
 import type { MessageResolver } from "../../i18n/messages";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useSidebarProjectGroups } from "../../hooks/useSidebarProjectGroups";
+import { useAutomatedThreadKeys } from "../../state/automatedThreads";
 import {
   useDelegatedUnderParent,
   useQuietThreadShells,
@@ -24,6 +25,7 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import type { SidebarThreadSummary } from "../../types";
 import { useUiStateStore } from "../../uiStateStore";
 import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
+import { listsUnderAutomations } from "@t3tools/client-runtime/state/thread-automations";
 import { resolveThreadListRowStatus } from "@t3tools/client-runtime/state/thread-status";
 import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
 import { activeMute } from "./threadMute.logic";
@@ -38,7 +40,8 @@ import {
   threadTabKey,
   type ThreadTabView,
 } from "./threadTabs.logic";
-import { resolveOpenThreadStatus } from "../rail/railStatus.logic";
+import { isRailOpenThread, resolveOpenThreadStatus } from "../rail/railStatus.logic";
+import { useThreadColumnShown } from "../rail/useThreadColumn";
 
 export interface ThreadTabEntry extends ThreadTabView {
   readonly kind: "thread";
@@ -62,6 +65,8 @@ export function useNowMinuteMs(): number {
   return Date.parse(`${useNowMinute()}:00.000Z`);
 }
 
+const NO_THREAD_KEYS: ReadonlySet<string> = new Set();
+
 /** Everything the strip, All Tabs and the next-needs-you jump read, from one subscription. */
 export function useThreadTabsSource() {
   const threads = useQuietThreadShells();
@@ -70,7 +75,12 @@ export function useThreadTabsSource() {
   const serverConfigs = useServerConfigs();
   const lastVisitedById = useUiStateStore((state) => state.threadLastVisitedAtById);
   const nowMs = useNowMinuteMs();
+  // T3 Zip: only the thread column has an Automations list. Without it, automated threads stay
+  // in the ordinary lists so none goes missing.
+  const automatedKeys = useAutomatedThreadKeys();
+  const columnShown = useThreadColumnShown();
   return {
+    automatedKeys: columnShown ? automatedKeys : NO_THREAD_KEYS,
     threads,
     delegatedUnderParent,
     groups,
@@ -82,7 +92,10 @@ export function useThreadTabsSource() {
 
 export type ThreadTabsSource = ReturnType<typeof useThreadTabsSource>;
 
-/** The open threads of the given projects, in tab order, with what each tab shows. */
+/**
+ * The open threads of the given projects, in tab order, with what each tab shows. Threads with an
+ * automation turned on are left out; `buildAutomationThreadTabEntries` lists those.
+ */
 export function buildThreadTabEntries(
   source: ThreadTabsSource,
   projectKeys: ReadonlySet<string> | null,
@@ -95,11 +108,43 @@ export function buildThreadTabEntries(
     loadedEnvironmentIds: source.loadedEnvironmentIds,
     nowIso: new Date(source.nowMs).toISOString(),
   });
-  const { tabs, pinnedCount } = orderThreadTabs(open);
+  const { tabs, pinnedCount } = orderThreadTabs(
+    open.filter((thread) => !source.automatedKeys.has(threadTabKey(thread))),
+  );
   return {
     pinnedCount,
     tabs: tabs.map((thread) => threadTabEntry(source, thread, resolve)),
   };
+}
+
+/**
+ * T3 Zip: the threads of the given projects with an automation turned on, in tab order. Muted and
+ * snoozed ones list too, quietly, since their automation still runs; settled ones and those set
+ * aside for later do not.
+ */
+export function buildAutomationThreadTabEntries(
+  source: ThreadTabsSource,
+  projectKeys: ReadonlySet<string> | null,
+  resolve: MessageResolver = mSource,
+): ThreadTabEntry[] {
+  const nowIso = new Date(source.nowMs).toISOString();
+  const listed = filterVisibleThreadListThreads(source.threads, {
+    scopedProjectKeys: projectKeys,
+    delegatedUnderParent: source.delegatedUnderParent,
+  }).filter(
+    (thread) => source.automatedKeys.has(threadTabKey(thread)) && listsUnderAutomations(thread),
+  );
+  return orderThreadTabs(listed).tabs.map((thread) =>
+    threadTabEntry(
+      source,
+      thread,
+      resolve,
+      !isRailOpenThread(thread, {
+        nowIso,
+        configLoaded: source.loadedEnvironmentIds.has(thread.environmentId),
+      }),
+    ),
+  );
 }
 
 /** T3 Zip: the threads of the given projects set aside on the Later shelf, newest first. */
@@ -121,6 +166,8 @@ function threadTabEntry(
   source: ThreadTabsSource,
   thread: ThreadTabsSource["threads"][number],
   resolve: MessageResolver,
+  /** Shows no status, as a muted thread does; for a snoozed one. */
+  quiet = false,
 ) {
   const key = threadTabKey(thread);
   const mute = activeMute(thread, source.nowMs);
@@ -128,7 +175,7 @@ function threadTabEntry(
     ...thread,
     lastVisitedAt: resolveThreadLastVisitedAt(thread.lastVisitedAt, source.lastVisitedById[key]),
   };
-  const status = resolveOpenThreadStatus(visited, mute !== null);
+  const status = resolveOpenThreadStatus(visited, quiet || mute !== null);
   return {
     kind: "thread" as const,
     key,

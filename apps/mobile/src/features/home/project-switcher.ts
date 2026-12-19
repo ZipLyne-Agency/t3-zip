@@ -47,9 +47,9 @@ export function countWaitingThreadsByScope(input: {
 }
 
 export interface ProjectSwitcherRow {
-  /** The project filter key the row picks: null for every project. */
+  /** The project filter key the row picks: null for every project, or Automations. */
   readonly key: string | null;
-  readonly kind: "all" | "none" | "project";
+  readonly kind: "all" | "automations" | "none" | "project";
   readonly title: string;
   readonly waitingCount: number;
   /** When the scope was last active, for a project row. */
@@ -59,8 +59,8 @@ export interface ProjectSwitcherRow {
 }
 
 /**
- * The drawer's rows: No Project (when that scope exists) and All Projects on top, then every
- * other project in the order given, which is most recently active first.
+ * The drawer's rows: No Project (when that scope exists), All Projects and Automations (when a
+ * thread has one turned on) on top, then every other project in the order given, which is most recently active first.
  */
 export function buildProjectSwitcherRows(input: {
   readonly scopes: ReadonlyArray<{
@@ -74,6 +74,12 @@ export function buildProjectSwitcherRows(input: {
   readonly activityByScope: ReadonlyMap<string, number>;
   readonly allTitle: string;
   readonly noProjectTitle: string;
+  /** Null when no thread has an automation turned on. */
+  readonly automations: {
+    readonly key: string;
+    readonly title: string;
+    readonly entries: ReadonlyArray<ProjectSwitcherStatusEntry>;
+  } | null;
 }): { readonly fixed: ProjectSwitcherRow[]; readonly recent: ProjectSwitcherRow[] } {
   const counts = countWaitingThreadsByScope({ scopes: input.scopes, entries: input.entries });
   const fixed: ProjectSwitcherRow[] = [];
@@ -96,6 +102,17 @@ export function buildProjectSwitcherRows(input: {
     lastActiveMs: null,
     project: null,
   });
+  if (input.automations !== null) {
+    fixed.push({
+      key: input.automations.key,
+      kind: "automations",
+      title: input.automations.title,
+      waitingCount: countWaitingThreadsByScope({ scopes: [], entries: input.automations.entries })
+        .total,
+      lastActiveMs: null,
+      project: null,
+    });
+  }
   const recent = input.scopes
     .filter((scope) => scope !== noProjectScope)
     .map((scope): ProjectSwitcherRow => {

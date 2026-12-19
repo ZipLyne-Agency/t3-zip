@@ -7,12 +7,17 @@ import { useClientSettings } from "../../hooks/useSettings";
 import { useShownThreadRouteTarget } from "../../hooks/useShownThreadRouteTarget";
 import { useSidebarProjectGroups } from "../../hooks/useSidebarProjectGroups";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
+import { useAutomatedThreadKeys } from "../../state/automatedThreads";
 import { useQuietThreadShells } from "../../state/entities";
 import { resolveActiveThreadRouteRef } from "../../threadRoutes";
 import { findThreadGroup } from "../tabs/threadTabs.logic";
 import { useSidebar } from "../ui/sidebar";
 import { useProjectRailStore } from "./railStore";
-import { resolveThreadColumnScope, threadColumnFits } from "./threadColumn.logic";
+import {
+  AUTOMATIONS_SCOPE,
+  resolveThreadColumnScope,
+  threadColumnFits,
+} from "./threadColumn.logic";
 
 function subscribeToViewportWidth(onChange: () => void): () => void {
   window.addEventListener("resize", onChange);
@@ -65,14 +70,22 @@ function useThreadColumnRoute(groups: readonly SidebarProjectSnapshot[]) {
  */
 export function useThreadColumnScope() {
   const groups = pickableProjectGroups(useSidebarProjectGroups());
+  const automatedKeys = useAutomatedThreadKeys();
   const route = useThreadColumnRoute(groups);
   const choice = useProjectRailStore((store) => store.threadColumnScope);
   const chooseScope = useProjectRailStore((store) => store.chooseThreadColumnScope);
   const scope = resolveThreadColumnScope({
     choice,
     routeKey: route.routeKey,
-    routeProjectKey: route.routeProjectKey,
-    knownScopes: new Set(groups.map((group) => group.projectKey)),
+    routeScope:
+      route.routeKey !== null && automatedKeys.has(route.routeKey)
+        ? AUTOMATIONS_SCOPE
+        : route.routeProjectKey,
+    // With no automation left on, Automations goes away and the column shows every project.
+    knownScopes: new Set([
+      ...groups.map((group) => group.projectKey),
+      ...(automatedKeys.size > 0 ? [AUTOMATIONS_SCOPE] : []),
+    ]),
   });
   return {
     scope,

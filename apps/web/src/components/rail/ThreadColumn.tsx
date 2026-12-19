@@ -10,6 +10,7 @@ import * as Schema from "effect/Schema";
 import {
   BellOffIcon,
   BookmarkIcon,
+  CalendarClockIcon,
   ChevronDownIcon,
   LayoutGridIcon,
   LockIcon,
@@ -38,6 +39,7 @@ import { muteCopy } from "../tabs/threadMute.logic";
 import { groupMemberKeys, orderGroupsByRail } from "../tabs/threadTabs.logic";
 import { useThreadMuteActions } from "../tabs/useThreadMuteActions";
 import {
+  buildAutomationThreadTabEntries,
   buildLaterThreadTabEntries,
   buildThreadTabEntries,
   useDraftTabs,
@@ -57,6 +59,7 @@ import { useProjectRailStore } from "./railStore";
 import { useUiStateStore } from "../../uiStateStore";
 import {
   backgroundRunningCount,
+  doneSectionForScope,
   resolveDoneSection,
   sortRailMutedThreads,
   type DoneSection,
@@ -64,6 +67,7 @@ import {
 } from "./railStatus.logic";
 import {
   ALL_PROJECTS_SCOPE,
+  AUTOMATIONS_SCOPE,
   buildThreadColumnSections,
   buildWorkingDoneHalves,
   countThreadColumnFilters,
@@ -162,7 +166,10 @@ export function firstColumnThread(
   group: SidebarProjectSnapshot,
   rememberedKey: string | null = null,
 ): ThreadTabEntry | null {
-  const tabs = buildThreadTabEntries(source, new Set(groupMemberKeys(group))).tabs;
+  const projectKeys = new Set(groupMemberKeys(group));
+  const open = buildThreadTabEntries(source, projectKeys).tabs;
+  // A project whose only threads are automated opens one of those instead of starting a new one.
+  const tabs = open.length > 0 ? open : buildAutomationThreadTabEntries(source, projectKeys);
   // T3 Zip: coming back to a project opens the thread you were last on, while it is still open.
   const remembered =
     rememberedKey === null ? undefined : tabs.find((tab) => tab.key === rememberedKey);
@@ -200,19 +207,69 @@ function ProjectSubheader(props: {
   );
 }
 
-function ScopeMark(props: { readonly group: SidebarProjectSnapshot | null }) {
+function ScopeMark(props: {
+  readonly group: SidebarProjectSnapshot | null;
+  readonly automations: boolean;
+}) {
   if (props.group === null) {
+    const Icon = props.automations ? CalendarClockIcon : LayoutGridIcon;
     return (
       <span
         aria-hidden
         className="inline-flex size-5 shrink-0 items-center justify-center rounded-md bg-sidebar-row-active text-sidebar-muted-foreground"
       >
-        <LayoutGridIcon className="size-3" />
+        <Icon className="size-3" />
       </span>
     );
   }
   if (props.group.isScratch) return <NoProjectChip className="size-5 text-3xs" />;
   return <ProjectFavicon project={props.group} className="size-5 shrink-0" />;
+}
+
+/**
+ * T3 Zip: threads kept out of the lists above, in a bar at the bottom that stays closed until
+ * opened. Its list stays short so the lists above keep their room, and scrolls past a handful.
+ */
+function ColumnBar(props: {
+  readonly label: string;
+  readonly icon: ReactNode;
+  readonly count: number;
+  /** The thread whose status the closed bar shows; null for none. */
+  readonly status?: TabEntry | null;
+  readonly children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const icon = !open && props.status?.kind === "thread" ? props.status.icon : null;
+  return (
+    <section
+      aria-label={props.label}
+      className="shrink-0 border-t border-(--rail-divider,var(--sidebar-border)) px-2 py-1"
+    >
+      <CollapsibleSectionHeader
+        expanded={open}
+        onClick={() => setOpen((current) => !current)}
+        accessory={
+          <span className="flex shrink-0 items-center gap-1.5 tabular-nums">
+            {icon ? (
+              <>
+                <TopStatusIcon icon={icon.icon} className={cn("size-3", icon.className)} />
+                <span className="sr-only">{icon.label}</span>
+              </>
+            ) : null}
+            {props.icon}
+            {props.count}
+          </span>
+        }
+      >
+        {props.label}
+      </CollapsibleSectionHeader>
+      {open ? (
+        <ul className="flex max-h-56 flex-col gap-px overflow-y-auto overscroll-contain pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {props.children}
+        </ul>
+      ) : null}
+    </section>
+  );
 }
 
 function HeaderButton(props: {
@@ -432,7 +489,7 @@ function ColumnRow(props: {
 
 /**
  * The second column of the Project Rail layout: the threads of the project picked in the rail
- * (or of every project), grouped by what needs you and then by day. It sits between the rail
+ * (or of every project, or those with an automation turned on), grouped by what needs you and then by day. It sits between the rail
  * and the chat, so folding the rail keeps it, and it hides when the window has no room for it.
  */
 export function ThreadColumn() {
@@ -463,9 +520,6 @@ function ThreadColumnPanel() {
   const settleFromList = useSettleFromList();
   const [menuRequest, setMenuRequest] = useState<MenuRequest | null>(null);
   const [renamingKey, setRenamingKey] = useState<string | null>(null);
-  // T3 Zip: the scope's muted threads sit in a bar at the bottom, closed until you open it.
-  const [mutedOpen, setMutedOpen] = useState(false);
-  const [laterOpen, setLaterOpen] = useState(false);
   // Remembered, so a Working half put away stays put away.
   const [workingCollapsed, setWorkingCollapsed] = useLocalStorage(
     WORKING_COLLAPSED_STORAGE_KEY,
@@ -487,7 +541,10 @@ function ThreadColumnPanel() {
   }
 
   const allScope = column.scope === ALL_PROJECTS_SCOPE;
-  const group = allScope
+  const automationsScope = column.scope === AUTOMATIONS_SCOPE;
+  // Both list threads from every project, so each section splits by project.
+  const grouped = allScope || automationsScope;
+  const group = grouped
     ? null
     : (column.groups.find((candidate) => candidate.projectKey === column.scope) ?? null);
   const memberKeys = new Set(
@@ -504,57 +561,43 @@ function ThreadColumnPanel() {
   for (const member of column.groups) {
     for (const key of groupMemberKeys(member)) groupByMember.set(key, member);
   }
-  // Muted threads stay off the lists; the Muted bar at the bottom lists the scope's own. All
-  // Projects also leaves out snoozed projects until they wake.
-  const scopeTabs = buildThreadTabEntries(
-    source,
-    allScope ? null : memberKeys,
-    resolve,
-  ).tabs.filter(
-    (tab) =>
-      !(
-        allScope &&
-        snoozedProjectKeys.has(
-          groupByMember.get(`${tab.thread.environmentId}:${tab.thread.projectId}`)?.projectKey ??
-            "",
-        )
-      ),
-  );
-  const threadTabs = scopeTabs.filter((tab) => tab.mute === null);
+  const groupOf = (tab: ThreadTabEntry) =>
+    groupByMember.get(`${tab.thread.environmentId}:${tab.thread.projectId}`) ?? null;
+  // All Projects and Automations leave out snoozed projects until they wake.
+  const awake = (tab: ThreadTabEntry) =>
+    group !== null || !snoozedProjectKeys.has(groupOf(tab)?.projectKey ?? "");
+  const scopeKeys = group === null ? null : memberKeys;
+  // T3 Zip: threads with an automation turned on have their own list. Every other scope keeps its
+  // own in a closed bar at the bottom.
+  const automationTabs = buildAutomationThreadTabEntries(source, scopeKeys, resolve).filter(awake);
+  // Muted threads stay off the lists; the Muted bar at the bottom lists the scope's own.
+  const scopeTabs = automationsScope
+    ? []
+    : buildThreadTabEntries(source, scopeKeys, resolve).tabs.filter(awake);
+  const threadTabs = automationsScope
+    ? automationTabs
+    : scopeTabs.filter((tab) => tab.mute === null);
+  const automationEntries = automationsScope
+    ? []
+    : buildThreadColumnSections(
+        automationTabs.map((tab) => threadEntry(tab, groupOf(tab), false)),
+        "all",
+        source.nowMs,
+      ).flatMap((section) => section.items);
   // Soonest to come back first, as on the rail's Muted shelf.
   const mutedEntries = sortRailMutedThreads(
     scopeTabs
       .filter((tab) => tab.mute !== null)
-      .map((tab) => ({
-        ...tab.thread,
-        entry: threadEntry(
-          tab,
-          groupByMember.get(`${tab.thread.environmentId}:${tab.thread.projectId}`) ?? null,
-          false,
-        ),
-      })),
+      .map((tab) => ({ ...tab.thread, entry: threadEntry(tab, groupOf(tab), false) })),
     source.nowMs,
   ).map((thread) => thread.entry);
   // T3 Zip: threads set aside to finish later list only in the Later bar at the bottom.
-  const laterEntries = buildLaterThreadTabEntries(source, allScope ? null : memberKeys, resolve)
-    .filter(
-      (tab) =>
-        !(
-          allScope &&
-          snoozedProjectKeys.has(
-            groupByMember.get(`${tab.thread.environmentId}:${tab.thread.projectId}`)?.projectKey ??
-              "",
-          )
-        ),
-    )
-    .map((tab) =>
-      threadEntry(
-        tab,
-        groupByMember.get(`${tab.thread.environmentId}:${tab.thread.projectId}`) ?? null,
-        false,
-      ),
-    );
-  const drafts = useDraftTabs(memberKeys, column.routeDraftId);
+  const laterEntries = buildLaterThreadTabEntries(source, scopeKeys, resolve)
+    .filter((tab) => awake(tab) && (!automationsScope || source.automatedKeys.has(tab.key)))
+    .map((tab) => threadEntry(tab, groupOf(tab), false));
+  const projectDrafts = useDraftTabs(memberKeys, column.routeDraftId);
+  // An unsent thread has no automation yet.
+  const drafts = automationsScope ? [] : projectDrafts;
   const unsentKeys = new Set(
     useComposerDraftStore(
       useShallow((state) =>
@@ -580,15 +623,18 @@ function ThreadColumnPanel() {
           : tab.status;
       return threadEntry(
         tab,
-        groupByMember.get(`${tab.thread.environmentId}:${tab.thread.projectId}`) ?? null,
+        groupOf(tab),
         drafted.draftedKeys.has(tab.key),
         status,
-        resolveDoneSection(
-          status,
-          tab.mute !== null,
-          tab.thread,
-          clearedAtById[tab.key],
-          doneReviewSince,
+        doneSectionForScope(
+          resolveDoneSection(
+            status,
+            tab.mute !== null,
+            tab.thread,
+            clearedAtById[tab.key],
+            doneReviewSince,
+          ),
+          allScope,
         ),
         // As in the sidebar and the tabs, the open thread does not flag its own draft.
         unsentKeys.has(tab.key) && tab.key !== column.routeKey,
@@ -637,7 +683,8 @@ function ThreadColumnPanel() {
   );
   const openCount = threadTabs.length;
 
-  const title = group === null ? gt`All Projects` : groupName(group, gt);
+  const title =
+    group !== null ? groupName(group, gt) : automationsScope ? gt`Automations` : gt`All Projects`;
   const summary = [
     counts.waiting > 0
       ? gt`${plural({ count: counts.waiting }, { one: part`${{ count: counts.waiting }} needs you`, other: part`${{ count: counts.waiting }} need you` })}`
@@ -674,7 +721,7 @@ function ThreadColumnPanel() {
   const shownOrder = () =>
     sections
       .flatMap((section) =>
-        allScope && section.id !== "drafts"
+        grouped && section.id !== "drafts"
           ? groupThreadColumnItemsByProject(section.items, projectOrder).flatMap(
               (projectGroup) => projectGroup.items,
             )
@@ -727,9 +774,11 @@ function ThreadColumnPanel() {
 
   const emptyCopy =
     filter === "all" || filter === "workingDone"
-      ? group === null
-        ? gt`No open threads in any project.`
-        : gt`No open threads in this project.`
+      ? automationsScope
+        ? gt`No threads with automations.`
+        : group === null
+          ? gt`No open threads in any project.`
+          : gt`No open threads in this project.`
       : resolve(RAIL_FILTER_EMPTY_COPY[filter]);
 
   /** One section's heading and rows; `showLabel` is off where the half's heading names it. */
@@ -749,7 +798,7 @@ function ThreadColumnPanel() {
           </span>
         </h3>
       ) : null}
-      {allScope && section.id !== "drafts" ? (
+      {grouped && section.id !== "drafts" ? (
         // Every project is listed, so each section splits by project under its own heading.
         groupThreadColumnItemsByProject(section.items, projectOrder).map((projectGroup) => (
           <section
@@ -769,7 +818,7 @@ function ThreadColumnPanel() {
         ))
       ) : (
         <ul className="flex flex-col gap-px">
-          {section.items.map((entry) => renderRow(entry, allScope))}
+          {section.items.map((entry) => renderRow(entry, grouped))}
         </ul>
       )}
     </section>
@@ -850,7 +899,7 @@ function ThreadColumnPanel() {
           isElectron && "drag-region",
         )}
       >
-        <ScopeMark group={group} />
+        <ScopeMark group={group} automations={automationsScope} />
         <div className="flex min-w-0 flex-1 flex-col">
           <h2 className="truncate text-sm leading-5 font-semibold">{title}</h2>
           <p className="truncate text-2xs leading-4 text-sidebar-muted-foreground">{detail}</p>
@@ -896,54 +945,37 @@ function ThreadColumnPanel() {
           )}
         </div>
       )}
-      {laterEntries.length > 0 ? (
-        <section
-          aria-label={gt({ context: "threads set aside to finish later" })`Later`}
-          className="shrink-0 border-t border-(--rail-divider,var(--sidebar-border)) px-2 py-1"
+      {automationEntries.length > 0 ? (
+        <ColumnBar
+          label={gt`Automations`}
+          icon={<CalendarClockIcon aria-hidden className="size-3" />}
+          count={automationEntries.length}
+          // Closed, the bar still shows when one of them needs you or failed.
+          status={
+            automationEntries.find((entry) => entry.status === "needs" || entry.status === "failed")
+              ?.tab ?? null
+          }
         >
-          <CollapsibleSectionHeader
-            expanded={laterOpen}
-            onClick={() => setLaterOpen((open) => !open)}
-            accessory={
-              <span className="flex shrink-0 items-center gap-1.5 tabular-nums">
-                <BookmarkIcon aria-hidden className="size-3" />
-                {laterEntries.length}
-              </span>
-            }
-          >
-            {gt({ context: "threads set aside to finish later" })`Later`}
-          </CollapsibleSectionHeader>
-          {laterOpen ? (
-            <ul className="flex max-h-56 flex-col gap-px overflow-y-auto overscroll-contain pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {laterEntries.map((entry) => renderRow(entry, allScope))}
-            </ul>
-          ) : null}
-        </section>
+          {automationEntries.map((entry) => renderRow(entry, allScope))}
+        </ColumnBar>
+      ) : null}
+      {laterEntries.length > 0 ? (
+        <ColumnBar
+          label={gt({ context: "threads set aside to finish later" })`Later`}
+          icon={<BookmarkIcon aria-hidden className="size-3" />}
+          count={laterEntries.length}
+        >
+          {laterEntries.map((entry) => renderRow(entry, grouped))}
+        </ColumnBar>
       ) : null}
       {mutedEntries.length > 0 ? (
-        <section
-          aria-label={gt`Muted`}
-          className="shrink-0 border-t border-(--rail-divider,var(--sidebar-border)) px-2 py-1"
+        <ColumnBar
+          label={gt`Muted`}
+          icon={<BellOffIcon aria-hidden className="size-3" />}
+          count={mutedEntries.length}
         >
-          <CollapsibleSectionHeader
-            expanded={mutedOpen}
-            onClick={() => setMutedOpen((open) => !open)}
-            accessory={
-              <span className="flex shrink-0 items-center gap-1.5 tabular-nums">
-                <BellOffIcon aria-hidden className="size-3" />
-                {mutedEntries.length}
-              </span>
-            }
-          >
-            {gt`Muted`}
-          </CollapsibleSectionHeader>
-          {mutedOpen ? (
-            // Stays short so the lists above keep their room; it scrolls past a handful.
-            <ul className="flex max-h-56 flex-col gap-px overflow-y-auto overscroll-contain pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {mutedEntries.map((entry) => renderRow(entry, allScope))}
-            </ul>
-          ) : null}
-        </section>
+          {mutedEntries.map((entry) => renderRow(entry, allScope))}
+        </ColumnBar>
       ) : null}
       {menuRequest ? (
         <TabActionMenu

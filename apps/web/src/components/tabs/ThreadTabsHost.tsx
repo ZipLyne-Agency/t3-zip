@@ -39,6 +39,7 @@ import {
 import { ThreadTabStrip } from "./ThreadTabStrip";
 import { reportThreadActionFailure } from "./useThreadMuteActions";
 import {
+  buildAutomationThreadTabEntries,
   buildThreadTabEntries,
   type TabEntry,
   useDraftTabs,
@@ -129,11 +130,15 @@ function ThreadTabs(props: ThreadTabsProps) {
   const openNextNeedsYou = () => {
     const rail = useProjectRailStore.getState();
     const ordered = orderGroupsByRail(source.groups, rail.layout, rail.noProjectPosition);
-    const all = ordered.flatMap((projectGroup) =>
-      buildThreadTabEntries(source, groupMemberKeys(projectGroup), resolve).tabs.map((tab) => ({
-        tab,
-        projectKey: projectGroup.projectKey,
-      })),
+    // Automated threads list apart from their projects, so the jump reaches them last.
+    const all = [false, true].flatMap((automated) =>
+      ordered.flatMap((projectGroup) => {
+        const keys = groupMemberKeys(projectGroup);
+        const tabs = automated
+          ? buildAutomationThreadTabEntries(source, keys, resolve)
+          : buildThreadTabEntries(source, keys, resolve).tabs;
+        return tabs.map((tab) => ({ tab, projectKey: projectGroup.projectKey }));
+      }),
     );
     const key = nextNeedsYouKey(
       all.map((entry) => entry.tab.key),

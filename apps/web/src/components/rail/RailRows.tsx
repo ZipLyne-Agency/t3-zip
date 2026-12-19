@@ -3,6 +3,7 @@ import {
   AlarmClockIcon,
   ArrowDownIcon,
   ArrowUpIcon,
+  CalendarClockIcon,
   ChevronDownIcon,
   EyeOffIcon,
   FolderIcon,
@@ -54,6 +55,7 @@ import {
 import {
   railNeedsLabel,
   railStatusDots,
+  summarizeRailCounts,
   summarizeRailFolder,
   type RailCounts,
   type RailDotState,
@@ -898,15 +900,21 @@ export function RailNoProjectRow(props: {
   );
 }
 
-/** The rail's first row while the thread column shows: every project's threads in the column. */
-export function RailAllProjectsRow(props: {
+const RAIL_VIEW_ICON = { all: LayoutGridIcon, automations: CalendarClockIcon } as const;
+
+/**
+ * A view above the project list while the thread column shows: All Projects, or Automations for
+ * the threads with an automation turned on. Its threads list in the column.
+ */
+export function RailViewRow(props: {
+  view: keyof typeof RAIL_VIEW_ICON;
   counts: RailCounts;
   running: number;
-  detail: string;
   selected: boolean;
   onOpen: () => void;
 }) {
   const gt = useGT();
+  const Icon = RAIL_VIEW_ICON[props.view];
   return (
     <button
       type="button"
@@ -918,9 +926,14 @@ export function RailAllProjectsRow(props: {
         aria-hidden
         className="inline-flex size-4 shrink-0 items-center justify-center rounded-sm bg-muted text-muted-foreground"
       >
-        <LayoutGridIcon className="size-2.5" />
+        <Icon className="size-2.5" />
       </span>
-      <RailRowText name={gt`All Projects`} detail={props.detail} counts={props.counts} emphasized />
+      <RailRowText
+        name={props.view === "all" ? gt`All Projects` : gt`Automations`}
+        detail={summarizeRailCounts(props.counts)}
+        counts={props.counts}
+        emphasized
+      />
       <span className="flex shrink-0 items-center gap-1.5">
         <RailStats counts={props.counts} topStatus={null} running={props.running} />
       </span>

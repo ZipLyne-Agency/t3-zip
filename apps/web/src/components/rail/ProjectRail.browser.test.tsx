@@ -9,9 +9,12 @@ import { AppRoot } from "~/AppRoot";
 import "~/components/ChatView";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { getRouter } from "~/router";
+import { WS_METHODS } from "@t3tools/contracts";
 import {
+  answerLiveRpc,
   ENVIRONMENT_ID,
   installFakeEnvironment,
+  PROJECT_ID,
   threadWithHistory,
   type FakeDriver,
 } from "../../../test/fakeEnvironment";
@@ -29,6 +32,12 @@ vi.mock(
     ]);
     return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
   },
+);
+
+// The app keeps its scheduled-task subscription across tests, so one live answer serves the file.
+const scheduledTasks = answerLiveRpc<{ readonly tasks: ReadonlyArray<unknown> }>(
+  WS_METHODS.scheduledTasksSubscribe,
+  { tasks: [] },
 );
 
 it("searches projects and threads from the rail, threads as the classic sidebar does", async () => {
@@ -154,4 +163,68 @@ it("sending a message in a hidden project brings it back to the rail", async () 
   await userEvent.keyboard("keep going");
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(useProjectRailStore.getState().hiddenProjects).toEqual([]));
+});
+
+it("lists threads with an automation turned on under Automations, apart from their project", async () => {
+  const [first, second] = [threadWithHistory("thread-a", 1), threadWithHistory("thread-b", 1)];
+  using _environment = installFakeEnvironment([first, second]);
+  const task = {
+    id: "task-1",
+    title: "Nightly check",
+    prompt: "Check",
+    enabled: true,
+    schedule: { type: "interval", everyMs: 86_400_000 },
+    projectId: PROJECT_ID,
+    threadId: second.id,
+    threadMode: "continue",
+    nextRunAt: "2099-01-01T00:00:00.000Z",
+    lastRunAt: null,
+    lastRunStatus: "never",
+    lastRunError: null,
+    runCount: 0,
+  };
+  scheduledTasks.set({ tasks: [task] });
+  using _tasks = {
+    [Symbol.dispose]: () => {
+      scheduledTasks.set({ tasks: [] });
+      localStorage.removeItem(`t3zip:automated-threads:v1:${ENVIRONMENT_ID}`);
+    },
+  };
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    sidebarLayout: "project-rail",
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  await page.viewport(1400, 900);
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${first.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, { router: false });
+
+  const column = page.getByRole("region", { name: "Thread List" });
+  const automated = new RegExp(`^Thread ${second.id},`);
+  await expect.element(column.getByRole("heading", { name: "render" })).toBeVisible();
+  // The project lists only its other thread; the automated one waits in the closed bar below.
+  const bar = column.getByRole("region", { name: "Automations" });
+  await expect.element(bar).toBeVisible();
+  await expect.element(column.getByRole("button", { name: automated })).not.toBeInTheDocument();
+  await userEvent.click(bar.getByRole("button", { name: /^Automations/ }));
+  await expect.element(bar.getByRole("button", { name: automated })).toBeVisible();
+
+  // The rail's Automations view lists it on its own.
+  await userEvent.click(page.getByRole("button", { name: /^Automations/ }).first());
+  await expect.element(column.getByRole("heading", { name: "Automations" })).toBeVisible();
+  await expect.element(column.getByRole("button", { name: automated })).toBeVisible();
+  await expect
+    .element(column.getByRole("button", { name: new RegExp(`^Thread ${first.id},`) }))
+    .not.toBeInTheDocument();
+
+  // Opened from anywhere else, the column follows it to Automations.
+  await userEvent.click(page.getByRole("button", { name: /All Projects/ }));
+  await router.navigate({
+    to: "/$environmentId/$threadId",
+    params: { environmentId: ENVIRONMENT_ID, threadId: second.id },
+  });
+  await expect.element(column.getByRole("heading", { name: "Automations" })).toBeVisible();
 });

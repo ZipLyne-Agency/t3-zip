@@ -7,6 +7,7 @@ import { makeThreadShellFixture } from "../../test-fixtures";
 import type { ThreadListRowItem } from "./threadList";
 import {
   applyClearMarks,
+  allProjectsStatusEntries,
   buildThreadStatusEntries,
   buildThreadStatusFilterRows,
   buildThreadStatusListItems,
@@ -14,6 +15,7 @@ import {
   countThreadStatusEntries,
   pruneClearMarks,
   restoreClearMarks,
+  separateAutomatedThreads,
   threadStatusDoneThreads,
   threadStatusKey,
 } from "./threadStatusFilterList";
@@ -104,6 +106,17 @@ describe("buildThreadStatusEntries", () => {
   it("counts each thread once, in the filter that lists it", () => {
     const entries = buildThreadStatusEntries({ threads, now: NOW, clears });
     expect(countThreadStatusEntries(entries)).toEqual({ waiting: 3, working: 1, done: 3 });
+  });
+
+  it("drops opened threads from All Projects, list and count, and leaves the project's alone", () => {
+    const entries = buildThreadStatusEntries({ threads, now: NOW, clears });
+    const everywhere = allProjectsStatusEntries(entries);
+    expect(threadStatusDoneThreads(everywhere).map((entry) => entry.thread.title)).toEqual([
+      "new-old",
+      "new-recent",
+    ]);
+    expect(countThreadStatusEntries(everywhere)).toEqual({ waiting: 3, working: 1, done: 2 });
+    expect(threadStatusDoneThreads(entries).map((entry) => entry.thread.title)).toContain("opened");
   });
 
   it("lists Needs You longest waiting first", () => {
@@ -299,5 +312,31 @@ describe("clear marks", () => {
     expect(Object.keys(pruned)).toHaveLength(500);
     expect(pruned.t0).toBe(at(0));
     expect(pruned.t501).toBeUndefined();
+  });
+});
+
+describe("separateAutomatedThreads", () => {
+  const now = "2026-12-18T12:00:00.000Z";
+  const plain = makeThreadShellFixture({ id: ThreadId.make("plain") });
+  const automated = makeThreadShellFixture({ id: ThreadId.make("automated") });
+  const snoozed = makeThreadShellFixture({
+    id: ThreadId.make("snoozed"),
+    snoozedUntil: "2026-12-19T00:00:00.000Z",
+  });
+  const later = makeThreadShellFixture({ id: ThreadId.make("later"), laterAt: now });
+  const threads = [plain, automated, snoozed, later];
+  const automatedKeys = new Set([automated, snoozed, later].map(threadStatusKey));
+  const ids = (list: ReadonlyArray<EnvironmentThreadShell>) => list.map((thread) => thread.id);
+
+  it("lists automated threads only under Automations", () => {
+    expect(
+      ids(separateAutomatedThreads({ threads, automatedKeys, automationsOnly: true, now })),
+    ).toEqual(["automated", "snoozed", "later"]);
+  });
+
+  it("keeps a snoozed or later one on its shelf in the other lists", () => {
+    expect(
+      ids(separateAutomatedThreads({ threads, automatedKeys, automationsOnly: false, now })),
+    ).toEqual(["plain", "snoozed", "later"]);
   });
 });

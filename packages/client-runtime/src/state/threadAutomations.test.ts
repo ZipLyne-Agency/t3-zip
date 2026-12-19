@@ -9,7 +9,9 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
   type AutomatedThread,
+  automatedThreadKeys,
   connectedThreadAutomations,
+  listsUnderAutomations,
   createScheduledTasksReader,
   createSettleAutomationGate,
   settleAutomationsWarning,
@@ -217,5 +219,30 @@ describe("createScheduledTasksReader", () => {
     const result = read(environmentId);
     registry.set(tasks, AsyncResult.success({ tasks: [task()] }));
     await expect(result).resolves.toHaveLength(1);
+  });
+});
+
+describe("automatedThreadKeys", () => {
+  it("lists each thread with an automation that will still run in it, once", () => {
+    const tasks = [
+      task({ id: "a" as ScheduledTask["id"] }),
+      task({ id: "b" as ScheduledTask["id"] }),
+      task({ id: "paused" as ScheduledTask["id"], threadId: otherThreadId, enabled: false }),
+      task({ id: "finished" as ScheduledTask["id"], threadId: otherThreadId, nextRunAt: null }),
+      task({ id: "unbound" as ScheduledTask["id"], threadId: null }),
+    ];
+    expect(automatedThreadKeys(environmentId, tasks)).toEqual([`${environmentId}:${threadId}`]);
+  });
+});
+
+describe("listsUnderAutomations", () => {
+  const thread = { archivedAt: null, laterAt: null, settledOverride: null };
+  it("keeps a thread that is open, muted or snoozed, and drops one put away", () => {
+    expect(listsUnderAutomations(thread)).toBe(true);
+    expect(listsUnderAutomations({ ...thread, settledOverride: "settled" })).toBe(false);
+    expect(listsUnderAutomations({ ...thread, laterAt: "2026-12-18T00:00:00.000Z" })).toBe(false);
+    expect(listsUnderAutomations({ ...thread, archivedAt: "2026-12-18T00:00:00.000Z" })).toBe(
+      false,
+    );
   });
 });

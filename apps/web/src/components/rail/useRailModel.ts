@@ -3,6 +3,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
+import { listsUnderAutomations } from "@t3tools/client-runtime/state/thread-automations";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import { sortSettledThreads } from "@t3tools/client-runtime/state/thread-sort";
 import { msg, useMessages } from "gt-react";
@@ -14,6 +15,7 @@ import { useShownThreadRouteTarget } from "../../hooks/useShownThreadRouteTarget
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useSidebarProjectGroups } from "../../hooks/useSidebarProjectGroups";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
+import { useAutomatedThreadKeys } from "../../state/automatedThreads";
 import {
   useDelegatedUnderParent,
   useQuietThreadShells,
@@ -38,8 +40,11 @@ import {
   sortRailMutedThreads,
   summarizeRailCounts,
   type RailCounts,
+  type RailThreadState,
   type RailTopStatus,
 } from "./railStatus.logic";
+import { useSnoozedProjectKeys } from "./useProjectSnooze";
+import { useThreadColumnShown } from "./useThreadColumn";
 
 export const railThreadKey = (thread: Pick<EnvironmentThreadShell, "environmentId" | "id">) =>
   scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
@@ -67,7 +72,14 @@ export interface RailListedThread {
   readonly projectName: string | null;
 }
 
+/** T3 Zip: what the Automations row shows about the threads it lists. */
+export interface RailAutomations {
+  readonly counts: RailCounts;
+  readonly running: number;
+}
+
 const SETTLED_PAGE_SIZE = 30;
+const NO_THREAD_KEYS: ReadonlySet<string> = new Set();
 
 function buildRailProjects(input: {
   readonly resolve: MessageResolver;
@@ -76,6 +88,9 @@ function buildRailProjects(input: {
   readonly delegatedUnderParent: ReadonlySet<string>;
   readonly configLoaded: (environmentId: EnvironmentId) => boolean;
   readonly localLastVisitedAtById: Readonly<Record<string, string>>;
+  /** Threads that list under Automations instead of their project. */
+  readonly automatedKeys: ReadonlySet<string>;
+  readonly snoozedProjectKeys: ReadonlySet<string>;
   /** Changes with the minute and with each snooze wake, so the counts follow the clock. */
   readonly clockKey: string;
 }) {
@@ -95,21 +110,35 @@ function buildRailProjects(input: {
   const later: EnvironmentThreadShell[] = [];
   const snoozed: EnvironmentThreadShell[] = [];
   const settled: EnvironmentThreadShell[] = [];
+  const withLocalVisit = (shell: EnvironmentThreadShell) => ({
+    ...shell,
+    lastVisitedAt:
+      resolveThreadLastVisitedAt(
+        shell.lastVisitedAt,
+        input.localLastVisitedAtById[railThreadKey(shell)],
+      ) ?? null,
+  });
+  const automationStates: RailThreadState[] = [];
+  const openAutomations: EnvironmentThreadShell[] = [];
   for (const shell of visible) {
     const configLoaded = input.configLoaded(shell.environmentId);
-    if (isRailOpenThread(shell, { nowIso, configLoaded })) {
+    const open = isRailOpenThread(shell, { nowIso, configLoaded });
+    if (input.automatedKeys.has(railThreadKey(shell)) && listsUnderAutomations(shell)) {
+      const projectKey = groupByMember.get(`${shell.environmentId}:${shell.projectId}`)?.projectKey;
+      if (projectKey !== undefined && !input.snoozedProjectKeys.has(projectKey)) {
+        const thread = withLocalVisit(shell);
+        // A snoozed one is listed without a status until it wakes.
+        automationStates.push(open ? resolveRailThreadState(thread, nowMs) : "quiet");
+        if (open && !isThreadMuted(shell, nowMs)) openAutomations.push(thread);
+      }
+      if (open) continue;
+    }
+    if (open) {
       // A muted thread stays out of its project; the Muted shelf lists it.
       if (isThreadMuted(shell, nowMs)) continue;
       const group = groupByMember.get(`${shell.environmentId}:${shell.projectId}`);
       if (group === undefined) continue;
-      const thread = {
-        ...shell,
-        lastVisitedAt:
-          resolveThreadLastVisitedAt(
-            shell.lastVisitedAt,
-            input.localLastVisitedAtById[railThreadKey(shell)],
-          ) ?? null,
-      };
+      const thread = withLocalVisit(shell);
       const list = openByProject.get(group.projectKey);
       if (list) list.push(thread);
       else openByProject.set(group.projectKey, [thread]);
@@ -163,6 +192,10 @@ function buildRailProjects(input: {
     projects,
     projectKeys,
     noProject,
+    automations: {
+      counts: countRailStates(automationStates),
+      running: railProjectRunningCount(openAutomations, nowMs),
+    } satisfies RailAutomations,
     groupByMember,
     visibleThreads: visible,
     // A thread set aside for later lists only on the Later shelf, muted or not.
@@ -204,7 +237,13 @@ export function useRailModel(input: { readonly settledOpen: boolean }) {
   const nowMinute = useNowMinute();
   const snoozeWakeClock = useSnoozeWakeClock(threads);
   const messages = useMessages();
+  // As for the tabs: without the thread column there is no Automations list to move them to.
+  const automatedKeys = useAutomatedThreadKeys();
+  const columnShown = useThreadColumnShown();
+  const snoozedProjectKeys = useSnoozedProjectKeys();
   const model = buildRailProjects({
+    automatedKeys: columnShown ? automatedKeys : NO_THREAD_KEYS,
+    snoozedProjectKeys,
     resolve: messages,
     groups,
     threads,
@@ -253,6 +292,7 @@ export function useRailModel(input: { readonly settledOpen: boolean }) {
     projects: model.projects,
     projectKeys: model.projectKeys,
     noProject: model.noProject,
+    automations: model.automations,
     selectedProjectKey,
     /** The open thread in the route, when it is a saved thread the rail can return to. */
     routeThreadKey: routeThread === undefined ? null : routeThreadKey,

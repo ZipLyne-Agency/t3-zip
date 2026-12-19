@@ -21,6 +21,8 @@ const FOLDED_RAIL_WIDTH = 4 * 16;
 
 /** What the thread column lists: every project, or one project by its rail key. */
 export const ALL_PROJECTS_SCOPE = "all";
+/** T3 Zip: every thread with an automation turned on, across projects. */
+export const AUTOMATIONS_SCOPE = "automations";
 
 /** A project the person picked in the rail, kept until the open thread changes. */
 export interface ThreadColumnScopeChoice {
@@ -30,22 +32,22 @@ export interface ThreadColumnScopeChoice {
 }
 
 /**
- * The column's scope. It follows the open thread's project, so tabs, links and shortcuts
- * bring the column along. A project picked in the rail holds until the open thread changes,
+ * The column's scope. It follows the open thread's own list (its project, or Automations for an
+ * automated thread), so tabs, links and shortcuts bring the column along. A project picked in the rail holds until the open thread changes,
  * and a thread opened from the column keeps the column where it was (the caller re-records
  * the choice under the new thread). A project that no longer exists falls back to every project.
  */
 export function resolveThreadColumnScope(input: {
   readonly choice: ThreadColumnScopeChoice | null;
   readonly routeKey: string | null;
-  readonly routeProjectKey: string | null;
+  readonly routeScope: string | null;
   readonly knownScopes: ReadonlySet<string>;
 }): string {
   const { choice } = input;
   const scope =
     choice !== null && choice.madeUnder === input.routeKey
       ? choice.scope
-      : (input.routeProjectKey ?? choice?.scope ?? ALL_PROJECTS_SCOPE);
+      : (input.routeScope ?? choice?.scope ?? ALL_PROJECTS_SCOPE);
   return scope === ALL_PROJECTS_SCOPE || input.knownScopes.has(scope) ? scope : ALL_PROJECTS_SCOPE;
 }
 

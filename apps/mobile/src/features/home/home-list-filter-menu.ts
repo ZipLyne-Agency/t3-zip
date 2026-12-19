@@ -51,6 +51,8 @@ export function buildHomeListFilterMenuItems(
     readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
     /** The split-view sidebar's project filter; Home picks projects in its project switcher. */
     readonly projects?: ReadonlyArray<HomeListFilterMenuProject>;
+    /** The key that picks Automations; left out when no thread has one turned on. */
+    readonly automationsKey?: string;
     readonly selectedProjectKey?: string | null;
     readonly onProjectChange?: (projectKey: string | null) => void;
     readonly onSelectThreads?: () => void;
@@ -89,7 +91,7 @@ export function buildHomeListFilterMenuItems(
     },
   ];
 
-  const { onProjectChange } = props;
+  const { automationsKey, onProjectChange } = props;
   if (props.projects && props.projects.length > 0 && onProjectChange) {
     items.push({
       id: "project",
@@ -101,6 +103,16 @@ export function buildHomeListFilterMenuItems(
           selected: (props.selectedProjectKey ?? null) === null,
           onPress: () => onProjectChange(null),
         },
+        ...(automationsKey === undefined
+          ? []
+          : [
+              {
+                id: "project:automations",
+                title: resolve(msg("Automations")),
+                selected: props.selectedProjectKey === automationsKey,
+                onPress: () => onProjectChange(automationsKey),
+              },
+            ]),
         ...props.projects.map((project) => ({
           id: `project:${project.key}`,
           title: project.label,

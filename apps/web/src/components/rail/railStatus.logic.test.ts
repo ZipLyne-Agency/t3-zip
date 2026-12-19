@@ -4,6 +4,7 @@ import {
   backgroundRunningCount,
   isAwaitingClear,
   isRailOpenThread,
+  doneSectionForScope,
   resolveDoneSection,
   railStatusDots,
   countRailStates,
@@ -368,6 +369,14 @@ describe("resolveDoneSection", () => {
     expect(resolveDoneSection("idle", false, finished, undefined, null)).toBe("opened");
     expect(resolveDoneSection("working", false, finished, undefined, null)).toBe(null);
     expect(resolveDoneSection("done", true, finished, undefined, null)).toBe(null);
+  });
+
+  it("drops an opened thread from All Projects and keeps it in its project", () => {
+    const opened = resolveDoneSection("idle", false, finished, undefined, null);
+    expect(doneSectionForScope(opened, true)).toBe(null);
+    expect(doneSectionForScope(opened, false)).toBe("opened");
+    const unread = resolveDoneSection("done", false, finished, undefined, null);
+    expect(doneSectionForScope(unread, true)).toBe("new");
   });
 
   it("honors a clear made on another device, whichever mark is later", () => {

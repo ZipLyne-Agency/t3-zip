@@ -4,6 +4,7 @@ import type {
 } from "@t3tools/client-runtime/state/shell";
 import {
   countThreadStatusFilters,
+  doneSectionForScope,
   matchesThreadStatusFilter,
   openThreadStatusFromRow,
   resolveDoneSection,
@@ -12,6 +13,8 @@ import {
   type OpenThreadStatus,
   type ThreadStatusFilterCounts,
 } from "@t3tools/client-runtime/state/thread-status-filter";
+import { listsUnderAutomations } from "@t3tools/client-runtime/state/thread-automations";
+import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { isThreadMuted } from "@t3tools/shared/threadMute";
 
@@ -104,6 +107,39 @@ export function buildThreadStatusEntries(input: {
             ? Date.parse(thread.updatedAt) || 0
             : threadStatusSinceMs(thread, status),
     };
+  });
+}
+
+/** The project filter's value for Automations, beside the project scope keys. */
+export const AUTOMATIONS_FILTER_KEY = "automations";
+
+/**
+ * T3 Zip: the threads a list shows, by the desktop's rule. Automations lists the threads with an
+ * automation turned on, and every other list leaves them out. One that is snoozed, settled or set
+ * aside for later also keeps its place on that shelf.
+ */
+export function separateAutomatedThreads(input: {
+  readonly threads: ReadonlyArray<EnvironmentThreadShell>;
+  readonly automatedKeys: ReadonlySet<string>;
+  readonly automationsOnly: boolean;
+  readonly now: string;
+}): ReadonlyArray<EnvironmentThreadShell> {
+  const { automatedKeys, automationsOnly, now } = input;
+  if (automatedKeys.size === 0) return input.threads;
+  return input.threads.filter((thread) => {
+    const automated = automatedKeys.has(threadStatusKey(thread));
+    if (automationsOnly) return automated;
+    return !automated || !listsUnderAutomations(thread) || effectiveSnoozed(thread, { now });
+  });
+}
+
+/** The entries All Projects shows: opened threads stay listed in their own project only. */
+export function allProjectsStatusEntries(
+  entries: ReadonlyArray<ThreadStatusEntry>,
+): ReadonlyArray<ThreadStatusEntry> {
+  return entries.map((entry) => {
+    const doneSection = doneSectionForScope(entry.doneSection, true);
+    return doneSection === entry.doneSection ? entry : { ...entry, doneSection };
   });
 }
 

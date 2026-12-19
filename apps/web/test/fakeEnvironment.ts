@@ -52,6 +52,7 @@ import * as Queue from "effect/Queue";
 import type * as Scope from "effect/Scope";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 import { RpcSchema } from "effect/rpc";
 
 export const ENVIRONMENT_ID = EnvironmentId.make("environment-render");
@@ -756,6 +757,22 @@ export function answerRpc(method: string, handler: (input: never) => unknown): D
       if (previous) handlers[method] = previous;
       else delete handlers[method];
     },
+  };
+}
+
+/**
+ * Answers a subscription with a value tests can change. The app may keep a subscription
+ * open across tests, so later values reach a stream that an earlier test started.
+ */
+export function answerLiveRpc<A>(
+  method: string,
+  initial: A,
+): { readonly set: (value: A) => void } & Disposable {
+  const ref = Effect.runSync(SubscriptionRef.make(initial));
+  const answer = answerRpc(method, () => SubscriptionRef.changes(ref));
+  return {
+    set: (value) => Effect.runSync(SubscriptionRef.set(ref, value)),
+    [Symbol.dispose]: () => answer[Symbol.dispose](),
   };
 }
 
