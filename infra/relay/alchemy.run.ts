@@ -30,9 +30,14 @@ export default Alchemy.Stack(
       PreviewTunnelSweepProvider(),
     ),
     // Secrets are sealed client-side under infra/state-key's KMS key before they reach the store.
-    state: Cloudflare.state().pipe(
-      Layer.provide(AWS.stateEncryption({ kmsKeyId: "alias/t3code-alchemy-state" })),
-    ),
+    // T3 Zip: its own relay has no AWS account, so RELAY_STATE_ENCRYPTION=false keeps the plain
+    // Cloudflare store it has always used.
+    state:
+      process.env.RELAY_STATE_ENCRYPTION === "false"
+        ? Cloudflare.state()
+        : Cloudflare.state().pipe(
+            Layer.provide(AWS.stateEncryption({ kmsKeyId: "alias/t3code-alchemy-state" })),
+          ),
   },
   Effect.gen(function* () {
     const { stage } = yield* Alchemy.Stack;
