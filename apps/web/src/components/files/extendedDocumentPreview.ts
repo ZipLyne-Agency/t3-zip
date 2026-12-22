@@ -1,5 +1,19 @@
+import { scriptNumber } from "@t3tools/shared/scriptNumber";
 import { pipe } from "effect/Function";
 import { IMAGE_DIMENSIONS_HEADER_BYTES } from "@t3tools/shared/imageDimensions";
+import {
+  RTF_CHARACTERS,
+  RTF_LIST_BULLETS,
+  RTF_TAB,
+  rtfCodePageDecoder,
+  rtfFontDecoder,
+  rtfStyleFlag,
+  symbolGlyph,
+  symbolText,
+  type RtfCharacterStyle,
+  type RtfDecoder,
+} from "@t3tools/shared/rtf";
+import { rtfDropDownChoices } from "@t3tools/shared/rtfFormField";
 import {
   notebookOutputGroups,
   notebookPlainText,
@@ -20,7 +34,6 @@ import {
   imageFits,
   parseXml,
   repeat,
-  scriptNumber,
   text,
   type XmlNode,
 } from "./documentPreviewXml";
@@ -272,11 +285,14 @@ async function odfHtml(
   if (
     [
       "office:annotation",
+      // Impress saves slide comments in its own namespace and shows them only as markers.
+      "{http://openoffice.org/2009/office}annotation",
       "presentation:notes",
       "svg:title",
       "svg:desc",
       "text:tracked-changes",
       "office:scripts",
+      "text:script",
       "draw:object",
       "draw:object-ole",
       "text:table-of-content-source",
@@ -494,7 +510,9 @@ async function odfHtml(
   // Writer shows a paragraph with no text as a blank line, but hides one whose text is all hidden;
   // an empty <p> collapses into the margins around it.
   const blank = paragraph && !children && !text(node);
-  const markup = `<${tag}${attributes}>${blank ? "<br>" : content}</${tag}>`;
+  // A line break that ends a paragraph gives it one more, empty line in Writer; a <br> that ends a block draws none.
+  const endsInBreak = paragraph && /<br>(?:<\/(?:span|strong|em|u|s|sub|sup)>)*$/.test(content);
+  const markup = `<${tag}${attributes}>${blank ? "<br>" : endsInBreak ? `${content}<br>` : content}</${tag}>`;
   reserveMarkup(count * markup.length - children.length);
   return markup.repeat(count);
 }
@@ -762,7 +780,8 @@ function record(value: unknown): Record<string, unknown> {
     ? (value as Record<string, unknown>)
     : {};
 }
-function notebookText(value: unknown, limit = 256_000): string {
+const NOTEBOOK_TEXT_LIMIT = 256_000;
+function notebookText(value: unknown, limit = NOTEBOOK_TEXT_LIMIT): string {
   const result =
     typeof value === "string"
       ? value
@@ -830,8 +849,15 @@ export function openNotebook(bytes: ArrayBuffer): OfficeWorkerResult {
         if (html.trim() && htmlImagesFit(html)) return { kind: "html" as const, text: html };
         // Jupyter writes an empty or control-only text/plain beside the Markdown it renders.
         const plain = notebookPlainText(notebookText(data["text/plain"]));
-        const plainIsBlank = !plain.trim();
+        const trimmedPlain = plain.trim();
+        const plainIsBlank = !trimmedPlain;
         if (!plainIsBlank && output.text == null && output.output_type !== "stream") {
+          if (trimmedPlain === "<IPython.core.display.Markdown object>") {
+            // This Markdown is optional; when oversized, keep the label instead of failing the preview.
+            const raw = notebookText(data["text/markdown"], Infinity);
+            const markdown = raw.length > NOTEBOOK_TEXT_LIMIT ? "" : notebookPlainText(raw);
+            if (markdown.trim()) return { kind: "text" as const, text: markdown };
+          }
           return { kind: "text" as const, text: plain };
         }
         const raw = notebookText(
@@ -855,132 +881,8 @@ export function openNotebook(bytes: ArrayBuffer): OfficeWorkerResult {
   return { type: "notebook", language, cells };
 }
 
-// Characters RTF writes as control symbols (`\~`) and control words (`\emspace`).
-const RTF_CHARACTERS = new Map([
-  ["~", "\u00a0"],
-  ["_", "\u2011"],
-  ["-", "\u00ad"],
-  ["tab", "\t"],
-  ["endash", "–"],
-  // oxlint-disable-next-line t3code/no-em-dash-copy -- Preserve the RTF document's punctuation.
-  ["emdash", "—"],
-  ["bullet", "•"],
-  ["lquote", "‘"],
-  ["rquote", "’"],
-  ["ldblquote", "“"],
-  ["rdblquote", "”"],
-  ["enspace", "\u2002"],
-  ["emspace", "\u2003"],
-  ["qmspace", "\u2005"],
-  ["zwbo", "\u200b"],
-  ["zwnbo", "\u2060"],
-  ["zwnj", "\u200c"],
-  ["zwj", "\u200d"],
-  ["ltrmark", "\u200e"],
-  ["rtlmark", "\u200f"],
-]);
-
-// LibreOffice writes Word's Symbol and Wingdings list bullets as private-use characters, which no
-// system font draws. It does not always name the font in the marker, so the marker decides.
-const RTF_LIST_BULLETS = new Map([
-  [0xf0b7, "\u2022"],
-  [0xf0a7, "\u25aa"],
-]);
-
-// It writes other characters in the Symbol font as U+F020 to U+F0FF too, with the font named but
-// not always marked \fcharset2. The printable Adobe Symbol encoding, 16 to a row, matching the
-// server's Word mapping; blank entries are glyph pieces.
-// https://www.unicode.org/Public/MAPPINGS/VENDORS/ADOBE/symbol.txt
-const RTF_SYMBOL_ROWS = [
-  " !∀#∃%&∋()∗+,−./",
-  "0123456789:;<=>?",
-  "≅ΑΒΧΔΕΦΓΗΙϑΚΛΜΝΟ",
-  "ΠΘΡΣΤΥςΩΞΨΖ[∴]⊥_",
-  " αβχδεφγηιϕκλμνο",
-  "πθρστυϖωξψζ{|}∼",
-  "",
-  "",
-  "€ϒ′≤⁄∞ƒ♣♦♥♠↔←↑→↓",
-  "°±″≥×∝∂•÷≠≡≈…  ↵",
-  "ℵℑℜ℘⊗⊕∅∩∪⊃⊇⊄⊂⊆∈∉",
-  "∠∇®©™∏√⋅¬∧∨⇔⇐⇑⇒⇓",
-  "◊〈®©™∑",
-  " 〉∫⌠ ⌡",
-];
-
-// The Symbol font's symbol for U+F020 to U+F0FF, or undefined for glyph pieces and other characters.
-function symbolGlyph(code: number) {
-  if (code < 0xf020 || code > 0xf0ff) return;
-  const glyph = RTF_SYMBOL_ROWS[(code >> 4) - 0xf02]?.[code & 15];
-  return glyph === " " && code !== 0xf020 ? undefined : glyph;
-}
-const symbolText = (value: string) =>
-  value.replace(/[\uf020-\uf0ff]/g, (char) => symbolGlyph(char.charCodeAt(0)) ?? char);
-
 const RTF_UNDERLINE_WORD =
   /^(?:ul|uld|uldash|uldashd|uldashdd|uldb|ulhair|ulhwave|ulldash|ulth|ulthd|ulthdash|ulthdashd|ulthdashdd|ulthldash|ululdbwave|ulw|ulwave)$/;
-
-const RTF_MAC_CYRILLIC = "x-mac-cyrillic";
-
-// Code page decoders set ignoreBOM: each decode reads a text fragment that can begin with a
-// literal U+FEFF.
-const rtfCodePageLabel = (codePage: number) =>
-  (
-    {
-      0: "windows-1252",
-      866: "ibm866",
-      65001: "utf-8",
-      932: "shift_jis",
-      936: "gbk",
-      949: "euc-kr",
-      950: "big5",
-      874: "windows-874",
-      10000: "macintosh",
-      10007: RTF_MAC_CYRILLIC,
-      20866: "koi8-r",
-      21866: "koi8-u",
-      28591: "iso-8859-1",
-      28592: "iso-8859-2",
-      28593: "iso-8859-3",
-      28594: "iso-8859-4",
-      28595: "iso-8859-5",
-      28596: "iso-8859-6",
-      28597: "iso-8859-7",
-      28598: "iso-8859-8",
-      28599: "iso-8859-9",
-      28603: "iso-8859-13",
-      28605: "iso-8859-15",
-      54936: "gb18030",
-    } as Record<number, string>
-  )[codePage] ?? `windows-${codePage}`;
-
-type RtfDecoder = { readonly encoding: string; decode(input: Uint8Array): string };
-
-// TextDecoder has no IBM437 or IBM850 label. Bytes below 0x80 are ASCII in both;
-// the upper halves come from unicode.org/Public/MAPPINGS/VENDORS/MICSFT/PC/.
-const dosRtfDecoder = (encoding: string, high: string): RtfDecoder => ({
-  encoding,
-  decode: (input) => {
-    let text = "";
-    for (const byte of input)
-      text += byte < 0x80 ? String.fromCharCode(byte) : high.charAt(byte - 0x80);
-    return text;
-  },
-});
-const RTF_DOS_DECODERS: Record<number, RtfDecoder> = {
-  437: dosRtfDecoder(
-    "ibm437",
-    "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐" +
-      "└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u00a0",
-  ),
-  850: dosRtfDecoder(
-    "ibm850",
-    "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒáíóúñÑªº¿®¬½¼¡«»░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐" +
-      "└┴┬├─┼ãÃ╚╔╩╦╠═╬¤ðÐÊËÈıÍÎÏ┘┌█▄¦Ì▀ÓßÔÒõÕµþÞÚÛÙýÝ¯´\u00ad±‗¾¶§÷¸°¨·¹³²■\u00a0",
-  ),
-};
-const rtfCodePageDecoder = (codePage: number): RtfDecoder =>
-  RTF_DOS_DECODERS[codePage] ?? new TextDecoder(rtfCodePageLabel(codePage), { ignoreBOM: true });
 
 export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
   // Keep byte offsets intact for binary destinations and multibyte code pages.
@@ -992,9 +894,19 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
   let state = {
     skip: false,
     nestedTableProperties: false,
-    deleted: false,
-    hiddenText: false,
+    // \v and \deleted written in the run win over its character style's.
+    deleted: undefined as boolean | undefined,
+    hiddenText: undefined as boolean | undefined,
+    styleDeleted: false,
+    styleHidden: false,
+    // The enclosing group's style flags, for a style that sets neither.
+    inheritedDeleted: false,
+    inheritedHidden: false,
+    stylesheet: false,
+    definedStyle: undefined as RtfCharacterStyle | undefined,
     inTable: false,
+    // A text box in a cell stays in that cell after its own \pard.
+    storyInTable: false,
     pageBreakBefore: false,
     bold: false,
     italic: false,
@@ -1010,6 +922,7 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
   };
   // A font's \cpg, else its \fcharset, encodes the bytes written in that font. A \cpg inside
   // \fontfile encodes the font's file name instead.
+  const characterStyles = new Map<number, RtfCharacterStyle>();
   const fontCharsets = new Map<number, RtfDecoder>();
   const fontCodePages = new Map<number, RtfDecoder>();
   // Word writes its Symbol and Wingdings list bullets as bytes in a symbol font (\fcharset2).
@@ -1053,7 +966,8 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
   const endParagraph = () => {
     if (noteDepth === undefined) paragraphStarted = false;
   };
-  const hidden = () => state.skip || state.deleted || state.hiddenText;
+  const hidden = (run = state) =>
+    run.skip || (run.deleted ?? run.styleDeleted) || (run.hiddenText ?? run.styleHidden);
   // A table cell's lines share its column, so the row stays on one line.
   const lineBreak = () => (state.inTable ? " " : "<br>");
   const encoded = new Uint8Array(bytes.byteLength);
@@ -1061,13 +975,7 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
   const decodeBytes = () => {
     if (!encodedLength) return;
     const decoder = fontCodePages.get(state.font) ?? fontCharsets.get(state.font) ?? state.decoder;
-    const text = decoder.decode(encoded.subarray(0, encodedLength));
-    // Microsoft CP10007 and the browser's Mac Cyrillic decoder differ at three byte values.
-    run += escape(
-      decoder.encoding === RTF_MAC_CYRILLIC
-        ? text.replaceAll("Ґ", "¢").replaceAll("ґ", "∂").replaceAll("€", "¤")
-        : text,
-    );
+    run += escape(decoder.decode(encoded.subarray(0, encodedLength)));
     encodedLength = 0;
   };
   const flush = () => {
@@ -1114,13 +1022,16 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
     }
   };
   const nestedTablePropertiesHeader = /[\r\n]*\\\*[\r\n]*\\nesttableprops(?![A-Za-z])/y;
-  const keptOptionalDestination = /\*[\r\n]*\\(?:shpinst|footnote)(?![A-Za-z])/y;
+  // OpenOffice and StarWriter star the character style of a text run: {\*\cs7 text}.
+  const keptOptionalDestination = /\*[\r\n]*\\(?:(?:shpinst|footnote)(?![A-Za-z])|cs-?\d)/y;
   // \upr pairs an ANSI group with a {\*\ud} Unicode group; find where the Unicode text starts.
   const rtfToken = /[{}]|\\(?:bin(\d+) ?|[^])/g;
   const unicodeHeader = /[\r\n]*\{[\r\n]*\\\*[\r\n]*\\ud(?![A-Za-z]|-?\d) ?/y;
   // A MACROBUTTON field's text follows this header; (?![ \r\n]) keeps a failed match linear.
   const macroButtonHeader =
     /^ *MACROBUTTON +[^\s\\{}]+ [ \r\n]*(?![ \r\n])(?=(?:[^\\{}]|\\[^])*\}\})/;
+  const dropDownChoice = rtfDropDownChoices(source);
+  let shownEntry: number | undefined;
   const unicodeBody = (start: number) => {
     let depth = 0;
     rtfToken.lastIndex = start;
@@ -1136,6 +1047,9 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
   const enterGroup = () => {
     if (stack.length > 100) throw new PreviewError({ code: "rtf-too-deep" });
     stack.push({ ...state });
+    state.definedStyle = undefined;
+    state.inheritedDeleted = state.styleDeleted;
+    state.inheritedHidden = state.styleHidden;
   };
   for (let i = 0; i < source.length;) {
     const char = source[i++];
@@ -1184,7 +1098,7 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
       }
       const match = /^([a-z]+)(-?\d+)? ?/i.exec(source.slice(i));
       if (!match) {
-        const character = RTF_CHARACTERS.get(next!);
+        const character = next === "-" ? "\u00ad" : RTF_CHARACTERS.get(next!);
         if (character) emit(character);
         // A backslash before a line break is \par; TextEdit ends paragraphs this way.
         else if (next === "\n" || next === "\r") {
@@ -1224,28 +1138,8 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
           fontName = { depth: stack.length, text: "" };
         }
       } else if (word === "fcharset" && state.fontTable) {
-        const label = (
-          {
-            0: "windows-1252",
-            77: "macintosh",
-            89: RTF_MAC_CYRILLIC,
-            128: "shift_jis",
-            129: "euc-kr",
-            134: "gbk",
-            136: "big5",
-            161: "windows-1253",
-            162: "windows-1254",
-            163: "windows-1258",
-            177: "windows-1255",
-            178: "windows-1256",
-            186: "windows-1257",
-            204: "windows-1251",
-            222: "windows-874",
-            238: "windows-1250",
-            255: "ibm866",
-          } as Record<number, string>
-        )[arg];
-        if (label) fontCharsets.set(state.font, new TextDecoder(label, { ignoreBOM: true }));
+        const fontDecoder = rtfFontDecoder(arg);
+        if (fontDecoder) fontCharsets.set(state.font, fontDecoder);
         else if (arg === 1) fontCharsets.delete(state.font);
         else if (arg === 2) symbolFonts.add(state.font);
       } else if (word === "fontfile") state.fontFile = true;
@@ -1257,22 +1151,23 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
           i = body;
         }
       } else if (word === "cpg" && state.fontTable && !state.fontFile) {
-        try {
-          fontCodePages.set(state.font, rtfCodePageDecoder(arg));
-        } catch {
-          // An unknown font code page leaves the font on its \fcharset.
-        }
+        const fontDecoder = rtfCodePageDecoder(arg);
+        if (fontDecoder) fontCodePages.set(state.font, fontDecoder);
       } else if (word === "fldinst") {
         state.skip = true;
         // LibreOffice saves a placeholder as a MACROBUTTON field with no result; Word and LibreOffice show its text.
         const button = macroButtonHeader.exec(source.slice(i, i + 4096));
         const field = stack.at(-1);
-        if (button && field && !field.skip && !field.deleted && !field.hiddenText) {
+        if (button && field && !hidden(field)) {
           startParagraph();
           decodeBytes();
           state.skip = false;
           i += button[0].length;
-        }
+        } else if (field && !hidden(field)) shownEntry = dropDownChoice(i);
+      } else if (word === "ffl" && i === shownEntry) {
+        // A drop-down form field with no cached result shows the entry its instruction picks.
+        decodeBytes();
+        state.skip = false;
       } else if (
         [
           "colortbl",
@@ -1296,17 +1191,25 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
           "datastore",
           "themedata",
         ].includes(word!)
-      )
+      ) {
         state.skip = true;
-      else if (word === "mac") state.decoder = new TextDecoder("macintosh");
-      else if (word === "pc") state.decoder = RTF_DOS_DECODERS[437]!;
-      else if (word === "pca") state.decoder = RTF_DOS_DECODERS[850]!;
-      else if (word === "ansicpg") {
-        try {
-          state.decoder = rtfCodePageDecoder(arg);
-        } catch {
-          throw new PreviewError({ code: "rtf-code-page" });
+        if (word === "stylesheet") state.stylesheet = true;
+      } else if (word === "cs" && match[2] !== undefined) {
+        if (state.stylesheet) characterStyles.set(arg, (state.definedStyle = {}));
+        else {
+          state.styleDeleted =
+            rtfStyleFlag(characterStyles, arg, "deleted") ?? state.inheritedDeleted;
+          state.styleHidden =
+            rtfStyleFlag(characterStyles, arg, "hiddenText") ?? state.inheritedHidden;
         }
+      } else if (word === "sbasedon" && state.definedStyle) state.definedStyle.basedOn = arg;
+      else if (word === "mac") state.decoder = new TextDecoder("macintosh");
+      else if (word === "pc") state.decoder = rtfCodePageDecoder(437)!;
+      else if (word === "pca") state.decoder = rtfCodePageDecoder(850)!;
+      else if (word === "ansicpg") {
+        const documentDecoder = rtfCodePageDecoder(arg);
+        if (!documentDecoder) throw new PreviewError({ code: "rtf-code-page" });
+        state.decoder = documentDecoder;
       } else if (word === "b") state.bold = arg !== 0;
       else if (word === "i") state.italic = arg !== 0;
       else if (RTF_UNDERLINE_WORD.test(word!)) state.underline = arg !== 0;
@@ -1318,17 +1221,23 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
       // \up and \dn raise or lower by half-points; LibreOffice writes them for x² and H₂O.
       else if (word === "up" || word === "dn")
         state.script = arg === 0 ? null : word === "up" ? "sup" : "sub";
-      else if (word === "deleted") state.deleted = arg !== 0;
-      else if (word === "v") state.hiddenText = arg !== 0;
+      else if (word === "deleted") (state.definedStyle ?? state).deleted = arg !== 0;
+      else if (word === "v") (state.definedStyle ?? state).hiddenText = arg !== 0;
       // \intbl is a paragraph property, so it lasts until \pard resets the paragraph.
       else if (word === "intbl" || word === "pard") {
-        state.inTable = word === "intbl";
+        state.inTable = word === "intbl" || state.storyInTable;
         if (word === "pard") state.pageBreakBefore = false;
-      } else if (word === "plain")
+      } else if (word === "shptxt") state.storyInTable = state.inTable;
+      else if (word === "plain") {
+        if (state.definedStyle) state.definedStyle.deleted = state.definedStyle.hiddenText = false;
         state = {
           ...state,
-          deleted: false,
-          hiddenText: false,
+          deleted: undefined,
+          hiddenText: undefined,
+          styleDeleted: false,
+          styleHidden: false,
+          inheritedDeleted: false,
+          inheritedHidden: false,
           bold: false,
           italic: false,
           underline: false,
@@ -1336,7 +1245,7 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
           script: null,
           font: defaultFont,
         };
-      else if (word === "uc") state.uc = Math.max(0, arg);
+      } else if (word === "uc") state.uc = Math.max(0, arg);
       // WordPad and older Word versions write list markers as \pntext.
       else if (word === "listtext" || word === "pntext") state.listText = true;
       else if (word === "u") {
@@ -1360,7 +1269,7 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
         if (hidden() || noteDepth !== undefined) state.skip = true;
         else {
           [noteDepth, noteParent, html] = [stack.length, html, ""];
-          state.inTable = false;
+          state.inTable = state.storyInTable = false;
         }
       } else if (word === "chftn" && !hidden()) {
         startParagraph();
@@ -1392,7 +1301,7 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
         if (html && !html.endsWith("<br>")) html += "<br>";
         endParagraph();
       } else {
-        const character = RTF_CHARACTERS.get(word!);
+        const character = RTF_TAB.test(word!) ? "\t" : RTF_CHARACTERS.get(word!);
         if (character) emit(character);
       }
     } else if (char !== "\r" && char !== "\n" && char) emitByte(char.charCodeAt(0));

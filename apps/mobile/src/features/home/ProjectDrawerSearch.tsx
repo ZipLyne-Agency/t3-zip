@@ -12,7 +12,7 @@ import { View } from "react-native";
 import { AppText } from "../../components/ui/AppText";
 import { RowPressable } from "../../components/ui/RowPressable";
 import { scopedThreadKey } from "../../lib/scopedEntities";
-import { relativeTime } from "../../lib/time";
+import { formatCompactRelativeTime } from "@t3tools/client-runtime/relative-time";
 import { ThreadSearchMatchExcerpt } from "../threads/thread-search-match";
 import { requestThreadMessageJump } from "../threads/threadMessageJump";
 import { useThreadListSearchMatches } from "../threads/useThreadListSearchMatches";
@@ -220,10 +220,10 @@ function ThreadResultRow(props: {
 }) {
   const m = useMessages();
   const { thread, project } = props;
-  const time = relativeTime(
+  const time = formatCompactRelativeTime(
     resolveThreadActivityTimestamp(thread) ?? thread.createdAt,
-    props.nowMs,
     m,
+    props.nowMs,
   );
   return (
     <RowPressable

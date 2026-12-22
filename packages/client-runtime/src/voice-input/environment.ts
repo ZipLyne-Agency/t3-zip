@@ -2,7 +2,7 @@ import type { SpeechSynthesisProvider, SpeechSynthesisRequest } from "@t3tools/c
 import {
   encodeSpeechPcmRequest,
   speechPcm16ToFloat32,
-  type SpeechPcm,
+  type SpeechUpload,
 } from "@t3tools/shared/speech";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
@@ -19,6 +19,7 @@ import {
 import type {
   CloudSpeechModelId,
   CloudSpeechProvider,
+  EnvironmentPromptOptimizeRequest,
   EnvironmentSpeechModelDownload,
   SettingsSecretValue,
   SpeechAcceleration,
@@ -198,7 +199,7 @@ export const getOpenRouterSignInStatus = (prepared: PreparedConnection, state: s
   });
 
 // Older servers read only Float32, so 16-bit PCM is widened for them before upload.
-const uploadablePcm = (prepared: PreparedConnection, pcm: SpeechPcm) =>
+const uploadableAudio = (prepared: PreparedConnection, pcm: SpeechUpload) =>
   "s16le" in pcm && prepared.descriptor?.capabilities.voicePcm16 !== true
     ? speechPcm16ToFloat32(pcm.s16le)
     : pcm;
@@ -206,7 +207,7 @@ const uploadablePcm = (prepared: PreparedConnection, pcm: SpeechPcm) =>
 export const transcribeCloudPcm = (
   prepared: PreparedConnection,
   provider: CloudSpeechProvider,
-  pcm: SpeechPcm,
+  pcm: SpeechUpload,
   options: SpeechTranscriptionOptions,
   canSend: () => boolean,
   model?: CloudSpeechModelId,
@@ -224,7 +225,7 @@ export const transcribeCloudPcm = (
         headers,
         params: { provider },
         query,
-        payload: encodeSpeechPcmRequest(uploadablePcm(prepared, pcm), options),
+        payload: encodeSpeechPcmRequest(uploadableAudio(prepared, pcm), options),
       }),
   }).pipe(
     Effect.mapError((error) =>
@@ -328,7 +329,7 @@ export const cancelEnvironmentSpeechModelDownload = (
 
 export const transcribeEnvironmentPcm = (
   prepared: PreparedConnection,
-  pcm: SpeechPcm,
+  pcm: SpeechUpload,
   options: SpeechTranscriptionOptions,
   canSend: () => boolean,
 ) =>
@@ -342,7 +343,7 @@ export const transcribeEnvironmentPcm = (
     run: ({ client, headers }) =>
       client.transcribe({
         headers,
-        payload: encodeSpeechPcmRequest(uploadablePcm(prepared, pcm), options),
+        payload: encodeSpeechPcmRequest(uploadableAudio(prepared, pcm), options),
       }),
   });
 
@@ -366,6 +367,25 @@ export const postProcessEnvironmentTranscript = (
     timeoutMs: INFERENCE_OR_DOWNLOAD_TIMEOUT_MS,
     run: ({ client, headers }) =>
       client.postProcess({ headers, payload: { transcript, draft, options } }),
+  });
+
+// A rewrite runs one text generation turn; past this the user is better off sending the draft.
+const PROMPT_OPTIMIZE_TIMEOUT_MS = 3 * 60_000;
+
+/** T3 Zip: rewrites a composer draft for its target model on `prepared`'s text generation model. */
+export const optimizeEnvironmentPrompt = (
+  prepared: PreparedConnection,
+  payload: EnvironmentPromptOptimizeRequest,
+  canSend: () => boolean,
+) =>
+  request({
+    group: "voice",
+    prepared,
+    method: "POST",
+    path: (urls) => urls.optimizePrompt(),
+    canSend,
+    timeoutMs: PROMPT_OPTIMIZE_TIMEOUT_MS,
+    run: ({ client, headers }) => client.optimizePrompt({ headers, payload }),
   });
 
 export const updateEnvironmentSpeechAcceleration = (

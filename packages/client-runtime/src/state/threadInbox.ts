@@ -15,6 +15,7 @@ type WorkingThreadInput = Pick<
   | "hasPendingApprovals"
   | "hasPendingUserInput"
   | "pendingSubagentRequest"
+  | "pendingGuestMessageCount"
   | "interactionMode"
   | "latestRun"
   | "runtime"
@@ -33,6 +34,12 @@ const wallClockNow = () => {
  */
 export function isThreadWorking(thread: WorkingThreadInput, nowMs = wallClockNow()): boolean {
   if (isThreadMuted(thread, nowMs)) return false;
+  if ((thread.pendingGuestMessageCount ?? 0) > 0) return false;
+  return isThreadRunWorking(thread);
+}
+
+/** Like `isThreadWorking`, but a pending guest request does not pause the run itself, and mutes do not apply. */
+export function isThreadRunWorking(thread: WorkingThreadInput): boolean {
   if (thread.hasPendingApprovals || thread.hasPendingUserInput) return false;
   if (thread.pendingSubagentRequest != null) return false;
   if (thread.remoteWorking) return true;

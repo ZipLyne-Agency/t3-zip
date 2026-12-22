@@ -67,11 +67,18 @@ export class FileSaveCoordinator<A = unknown, E = unknown> {
    * T3 Zip: drops the unsaved draft and every later edit, for a file that is being deleted.
    * Resolves once a write already sent has finished, so it cannot land after the delete.
    */
-  discard(): Promise<void> {
+  discardForDelete(): Promise<void> {
     this.discarded = true;
     this.clearTimer();
     this.options.onPendingChange(false);
     return this.flushAndSettle();
+  }
+
+  /** Forgets the draft, so no later flush writes it. */
+  discard(): void {
+    this.clearTimer();
+    this.confirmedRevision = this.latestRevision;
+    this.options.onPendingChange(false);
   }
 
   dispose(): void {
@@ -108,9 +115,12 @@ export class FileSaveCoordinator<A = unknown, E = unknown> {
 
     this.saving = true;
     const contents = this.latestContents;
-    const revision = this.latestRevision;
+    const sentRevision = this.latestRevision;
     const result = await this.options.persist(contents);
     const succeeded = result._tag === "Success";
+    // An undo back to the text that was just saved leaves nothing to send.
+    const revision =
+      succeeded && contents === this.latestContents ? this.latestRevision : sentRevision;
     let confirmed = false;
     if (succeeded) {
       this.confirmedRevision = revision;

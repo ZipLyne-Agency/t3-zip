@@ -92,6 +92,10 @@ import {
   EnvironmentSpeechStatus,
   EnvironmentSpeechTranscriptionResult,
 } from "./speech.ts";
+import {
+  EnvironmentPromptOptimizeRequest,
+  EnvironmentPromptOptimizeResult,
+} from "./promptOptimizer.ts";
 import { PeerLinkClientPairingCredential, PeerLinkClientPairingRequest } from "./peerLink.ts";
 import { SecretReference } from "./secretReference.ts";
 import {
@@ -1191,6 +1195,15 @@ export class EnvironmentVoiceHttpApi extends HttpApiGroup.make("voice")
       headers: OptionalBearerHeaders,
       payload: EnvironmentSpeechPostProcessingRequest,
       success: EnvironmentSpeechPostProcessingResult,
+      error: EnvironmentScopedOperationErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  // T3 Zip: rewrites a composer draft for its target model, on the same text generation path.
+  .add(
+    HttpApiEndpoint.post("optimizePrompt", "/api/voice/optimize-prompt", {
+      headers: OptionalBearerHeaders,
+      payload: EnvironmentPromptOptimizeRequest,
+      success: EnvironmentPromptOptimizeResult,
       error: EnvironmentScopedOperationErrors,
     }).middleware(EnvironmentAuthenticatedAuth),
   ) {}

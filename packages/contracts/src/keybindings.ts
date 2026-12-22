@@ -104,6 +104,8 @@ export const STATIC_KEYBINDING_COMMANDS = [
   "composer.sendAndNewThread",
   "composer.sendAndNextThread",
   "composer.dictation",
+  // T3 Zip: rewrites the draft for its target model.
+  "composer.optimizePrompt",
   "composer.host",
   "composer.cycleHost",
   "composer.effort",

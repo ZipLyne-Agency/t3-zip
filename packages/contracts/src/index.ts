@@ -36,6 +36,8 @@ export * from "./vcs.ts";
 export * from "./sourceControl.ts";
 export * from "./projectClone.ts";
 export * from "./speech.ts";
+// T3 Zip: composer prompt optimizer.
+export * from "./promptOptimizer.ts";
 export * from "./pullRequest.ts";
 export * from "./pullRequestReviewGuide.ts";
 export * from "./issue.ts";

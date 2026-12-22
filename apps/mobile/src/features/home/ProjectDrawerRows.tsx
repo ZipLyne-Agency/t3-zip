@@ -9,7 +9,7 @@ import * as Dialog from "../../components/ui/Dialog";
 import { Menu } from "../../components/ui/Menu";
 import { RowPressable } from "../../components/ui/RowPressable";
 import { cn } from "../../lib/cn";
-import { relativeTime } from "../../lib/time";
+import { formatCompactRelativeTime } from "@t3tools/client-runtime/relative-time";
 import { CustomSnoozeSheet } from "../threads/CustomSnoozeSheet";
 import {
   resolveThreadListSnoozeMenuSelection,
@@ -107,7 +107,7 @@ export function DrawerRow(props: {
       >
         {row.lastActiveMs === null
           ? ""
-          : relativeTime(new Date(row.lastActiveMs).toISOString(), props.nowMs, m)}
+          : formatCompactRelativeTime(new Date(row.lastActiveMs).toISOString(), m, props.nowMs)}
       </AppText>
     </RowPressable>
   );

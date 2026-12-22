@@ -1,5 +1,6 @@
 import {
   DEFAULT_SPEECH_POST_PROCESSING_PROMPT,
+  type EnvironmentPromptOptimizeRequest,
   type EnvironmentSpeechPostProcessingRequest,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
@@ -11,6 +12,10 @@ import { resolveSpeechPostProcessingModelSelection } from "@t3tools/shared/serve
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
+import {
+  buildPromptOptimizerPrompt,
+  restoreDroppedReferences,
+} from "../textGeneration/PromptOptimizer.ts";
 import { buildTranscriptionPostProcessingPrompt } from "../textGeneration/TranscriptionPostProcessing.ts";
 import { applySpeechAliases } from "./customWords.ts";
 import { SpeechOperationError } from "./SpeechService.ts";
@@ -20,6 +25,10 @@ export class SpeechPostProcessing extends Context.Service<
   {
     readonly process: (
       input: EnvironmentSpeechPostProcessingRequest,
+    ) => Effect.Effect<{ readonly text: string }, SpeechOperationError>;
+    /** T3 Zip: rewrites a composer draft for the model it will be sent to. */
+    readonly optimizePrompt: (
+      input: EnvironmentPromptOptimizeRequest,
     ) => Effect.Effect<{ readonly text: string }, SpeechOperationError>;
   }
 >()("t3/speech/postProcessing/SpeechPostProcessing") {}
@@ -61,6 +70,25 @@ const make = Effect.gen(function* () {
       },
       Effect.scoped,
       Effect.mapError((cause) => new SpeechOperationError({ operation: "post-processing", cause })),
+    ),
+    optimizePrompt: Effect.fn("SpeechPostProcessing.optimizePrompt")(
+      function* (input) {
+        if (input.prompt.trim().length === 0) return { text: input.prompt };
+        const settings = yield* settingsService.getSettings;
+        const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-prompt-optimize-" });
+        const generated = yield* textGeneration.generateTranscriptionPostProcessing({
+          cwd,
+          prompt: buildPromptOptimizerPrompt(input),
+          // The thread title model: rewriting a prompt needs its judgment more than cleanup's speed.
+          modelSelection: settings.textGenerationModelSelection,
+        });
+        const text = generated.transcription.trim();
+        return {
+          text: text.length > 0 ? restoreDroppedReferences(input.prompt, text) : input.prompt,
+        };
+      },
+      Effect.scoped,
+      Effect.mapError((cause) => new SpeechOperationError({ operation: "prompt-optimize", cause })),
     ),
   });
 });
