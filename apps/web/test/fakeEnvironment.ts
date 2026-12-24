@@ -1,30 +1,33 @@
 // An in-process environment for app render scenarios: a fetch stub for its HTTP API and a
 // session that answers the shell, thread and config subscriptions from fixtures. Other RPCs
 // stay pending so nothing retries on timers. Everything above the wire is the app's own.
+import * as SubscriptionRef from "effect/SubscriptionRef";
+import type { AssetCreateUrlResult } from "@t3tools/contracts/assets";
+import { AuthStandardClientScopes } from "@t3tools/contracts/auth";
 import {
-  type AssetCreateUrlResult,
-  AuthStandardClientScopes,
   EnvironmentId,
   EventId,
-  ExecutionEnvironmentDescriptor,
   MessageId,
   NodeId,
-  OrchestrationV2DispatchCommandError,
-  ORCHESTRATION_PROTOCOL_VERSION,
-  ORCHESTRATION_V2_WS_METHODS,
   ProjectId,
-  ProviderInstanceId,
   RunId,
   RuntimeRequestId,
-  ServerConfig,
   ThreadId,
   TurnItemId,
-  WS_METHODS,
-  WsRpcGroup,
-  type VcsStatusStreamEvent,
-  type ModelSelection,
-  type OrchestrationProjectShell,
+} from "@t3tools/contracts/baseSchemas";
+import {
+  ExecutionEnvironmentDescriptor,
+  ORCHESTRATION_PROTOCOL_VERSION,
+} from "@t3tools/contracts/environment";
+import type { VcsStatusStreamEvent } from "@t3tools/contracts/git";
+import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
+import {
+  OrchestrationV2DispatchCommandError,
+  ORCHESTRATION_V2_WS_METHODS,
   type OrchestrationV2Command,
+  type OrchestrationV2DomainEvent,
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2ProviderThread,
   type OrchestrationV2Run,
@@ -33,9 +36,11 @@ import {
   type OrchestrationV2ThreadShell,
   type OrchestrationV2ThreadStreamItem,
   type OrchestrationV2TurnItem,
-  type TerminalMetadataStreamEvent,
-  type ResolvedKeybindingsConfig,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { WS_METHODS, WsRpcGroup } from "@t3tools/contracts/rpc";
+import { ServerConfig } from "@t3tools/contracts/server";
+import type { TerminalMetadataStreamEvent } from "@t3tools/contracts/terminal";
 import type {
   ConnectionAttemptError,
   ConnectionCatalogEntry,
@@ -52,8 +57,7 @@ import * as Queue from "effect/Queue";
 import type * as Scope from "effect/Scope";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import * as SubscriptionRef from "effect/SubscriptionRef";
-import { RpcSchema } from "effect/rpc";
+import * as RpcSchema from "effect/rpc/RpcSchema";
 
 export const ENVIRONMENT_ID = EnvironmentId.make("environment-render");
 export const PROJECT_ID = ProjectId.make("project-render");
@@ -118,11 +122,12 @@ const makeServerConfig = (
   supportsIssues = false,
   settings: Record<string, unknown> = {},
   scratchWorkspaceRoot?: string,
+  capabilities: Record<string, unknown> = {},
 ): ServerConfig => ({
   ...decodeServerConfig({
     environment: {
       ...descriptor,
-      capabilities: { ...descriptor.capabilities, issues: supportsIssues },
+      capabilities: { ...descriptor.capabilities, issues: supportsIssues, ...capabilities },
     },
     auth,
     cwd: "/workspace/render",
@@ -244,12 +249,18 @@ export interface FakeThread {
   readonly providerSubagentOf?: ThreadId;
   /** Makes this an older settled thread the shell leaves out; only its family read returns it. */
   readonly olderSettled?: true;
+  /** Makes this a settled thread the shell holds. */
+  readonly settled?: true;
+  /** Its latest run is still going. */
+  readonly running?: true;
   /** Makes this a thread whose snooze has ended, which the sidebar marks Woke until it is visited. */
   readonly woke?: true;
   /** Makes this a thread deleted on the server: the shell leaves it out and its detail says so. */
   readonly deleted?: true;
   readonly id: ThreadId;
   readonly title: string;
+  /** Defaults to the environment's own project; see `extraProjects`. */
+  readonly projectId?: ProjectId;
   /** Defaults to GPT-5.4 on Codex. */
   readonly modelSelection?: ModelSelection;
   /** The first is the thread's active provider thread. */
@@ -259,6 +270,7 @@ export interface FakeThread {
   /** Makes this a thread a linked environment's agent started, delegated from that thread. */
   readonly linkOrigin?: OrchestrationV2ThreadShell["linkOrigin"];
   readonly delegatedFrom?: OrchestrationV2ThreadShell["delegatedFrom"];
+  readonly group?: OrchestrationV2ThreadShell["group"];
   readonly runs: ReadonlyArray<OrchestrationV2Run>;
   readonly items: ReadonlyArray<OrchestrationV2TurnItem>;
   readonly runtimeRequests?: OrchestrationV2ThreadProjection["runtimeRequests"];
@@ -339,7 +351,7 @@ function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
   const modelSelection = thread.modelSelection ?? MODEL;
   return {
     id: thread.id,
-    projectId: PROJECT_ID,
+    projectId: thread.projectId ?? PROJECT_ID,
     title: thread.title,
     providerInstanceId: modelSelection.instanceId,
     modelSelection,
@@ -352,6 +364,7 @@ function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
     ...(thread.pullRequests === undefined ? {} : { pullRequests: thread.pullRequests }),
     ...(thread.linkOrigin === undefined ? {} : { linkOrigin: thread.linkOrigin }),
     ...(thread.delegatedFrom === undefined ? {} : { delegatedFrom: thread.delegatedFrom }),
+    ...(thread.group === undefined ? {} : { group: thread.group }),
     lineage: {
       rootThreadId: parentOf(thread) ?? thread.id,
       parentThreadId: parentOf(thread) ?? null,
@@ -362,9 +375,9 @@ function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
     createdBy: thread.providerSubagentOf ? "agent" : "user",
     creationSource: thread.providerSubagentOf ? "provider" : "web",
     latestRunId: latest?.id ?? null,
-    activeRunId: null,
+    activeRunId: thread.running ? (latest?.id ?? null) : null,
     // Idle reads as waiting on the user, which shows a per-second duration in the sidebar.
-    status: latest ? "completed" : "idle",
+    status: thread.running ? "running" : latest ? "completed" : "idle",
     pendingRuntimeRequest: null,
     latestVisibleMessage: null,
     latestUserMessageAt: AT,
@@ -374,8 +387,8 @@ function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
     createdAt: AT,
     updatedAt: AT,
     archivedAt: null,
-    settledOverride: thread.olderSettled ? "settled" : null,
-    settledAt: thread.olderSettled ? AT : null,
+    settledOverride: thread.olderSettled || thread.settled ? "settled" : null,
+    settledAt: thread.olderSettled || thread.settled ? AT : null,
     lastVisitedAt: AT,
     deletedAt: null,
     ...(thread.woke ? { snoozedAt: AT, snoozedUntil: WOKE_AT } : {}),
@@ -667,6 +680,7 @@ export function installFakeEnvironment(
     readonly providers?: ReadonlyArray<unknown>;
     readonly settings?: Record<string, unknown>;
     readonly scratchWorkspaceRoot?: string;
+    readonly capabilities?: Record<string, unknown>;
   },
 ): Disposable {
   threads = fixtures;
@@ -676,6 +690,7 @@ export function installFakeEnvironment(
       fixtures.some((thread) => (thread.issues?.length ?? 0) > 0),
       options?.settings,
       options?.scratchWorkspaceRoot,
+      options?.capabilities,
     ),
     keybindings: options?.keybindings ?? DEFAULT_RESOLVED_KEYBINDINGS,
   };
@@ -725,7 +740,22 @@ export function installFakeEnvironment(
   };
 }
 
+/** The server deleted a project with its threads. */
+export function removeFakeProject(projectId: string): void {
+  projects = projects.filter((candidate) => candidate.id !== projectId);
+  if (projectId === project.id) threads = [];
+  publishSnapshots();
+}
+
 /** Answers the oldest unanswered command with the server's rejection. */
+/** Delivers a live event to the open thread's subscription, as the server streams one. */
+export function pushThreadEvent(event: OrchestrationV2DomainEvent): void {
+  const subscriber = threadSubscribers.get(event.threadId);
+  if (subscriber === undefined) throw new Error(`No subscription to thread ${event.threadId}`);
+  sequence += 1;
+  Effect.runSync(Queue.offer(subscriber, { kind: "event", sequence, event }));
+}
+
 export async function rejectPendingCommand(message: string): Promise<void> {
   const pending = pendingDispatches.shift();
   if (!pending) throw new Error("No pending command");

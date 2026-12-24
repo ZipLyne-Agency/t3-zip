@@ -14,6 +14,7 @@ import {
 } from "./projectRail.ts";
 
 const LOCAL: LocalProjectRail = {
+  sort: "manual",
   layout: {
     top: ["f:clients", "p:blog"],
     folders: {
@@ -26,6 +27,7 @@ const LOCAL: LocalProjectRail = {
 };
 
 const SHARED: SharedProjectRail = {
+  sort: "manual",
   layout: {
     top: ["f:clients", "p:blog"],
     folders: { clients: { name: "Clients", projects: ["shop", "crm"] } },
@@ -83,8 +85,16 @@ describe("shared project rail conversions", () => {
     expect(sameSharedProjectRail(SHARED, { ...SHARED, snoozedProjects: {} })).toBe(false);
   });
 
+  it("reads a value from before A to Z as the user's own order", () => {
+    const { sort: _sort, ...before } = SHARED;
+    expect(localProjectRailFromShared(before, LOCAL.layout)).toEqual(LOCAL);
+    expect(sameSharedProjectRail(before, SHARED)).toBe(true);
+    expect(sameSharedProjectRail(before, { ...SHARED, sort: "name" })).toBe(false);
+  });
+
   it("knows an empty rail", () => {
     expect(isEmptySharedProjectRail(EMPTY)).toBe(true);
+    expect(isEmptySharedProjectRail({ ...EMPTY, sort: "name" })).toBe(false);
     expect(isEmptySharedProjectRail(SHARED)).toBe(false);
   });
 });

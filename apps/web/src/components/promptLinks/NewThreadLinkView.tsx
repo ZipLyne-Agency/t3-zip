@@ -22,7 +22,7 @@ import type {
   EnvironmentProject,
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   type NewThreadLink,
   type PromptLinkRepository,
@@ -30,7 +30,7 @@ import {
 } from "@t3tools/shared/promptLinks";
 import { useAtomValue } from "@effect/atom-react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useMessages, T, useGT } from "gt-react";
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 
@@ -38,6 +38,7 @@ import { useComposerDraftStore } from "~/composerDraftStore";
 import { isElectron } from "~/env";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { useScratchProject } from "~/hooks/useScratchProject";
+import { readNewThreadProject } from "~/lib/newThreadProject";
 import { newProjectId } from "~/lib/utils";
 import { readThreadShells, useProjects, waitForProject } from "~/state/entities";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
@@ -57,6 +58,8 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { suggestAppAccessForRemote } from "../sourceControlAppAccessToast";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { placeLinkedPrompt, warnAboutHiddenCharacters } from "./linkedPrompt";
+import { claimSignedStart } from "./signedStart";
+import { useStartLinkedThread } from "./useStartLinkedThread";
 
 type LinkState =
   | { readonly status: "opening" }
@@ -108,7 +111,14 @@ const pullRequestThreadLookupAtom = Atom.family((key: string) => {
 
 const NO_PULL_REQUEST_THREAD_LOOKUP = Atom.make(null);
 
-export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
+export function NewThreadLinkView({
+  link,
+  search,
+}: {
+  readonly link: NewThreadLink;
+  /** The link's own query string, which its signature covers. */
+  readonly search: string;
+}) {
   const m = useMessages();
   const locationKey = useLocation({ select: (location) => location.state.__TSR_key ?? "" });
   const gt = useGT();
@@ -119,6 +129,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const handleNewThread = useNewThreadHandler();
   const { scratchEnvironmentId, openScratchProject } = useScratchProject();
+  const startLinkedThread = useStartLinkedThread();
   const startProjectClone = useAtomCommand(sourceControlEnvironment.startProjectClone, {
     reportFailure: false,
   });
@@ -144,7 +155,23 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
     return latest?.environmentId ?? primaryEnvironmentId;
   };
 
-  const openDraft = async (project: EnvironmentProject, extraPrompt?: string) => {
+  // T3 Zip: only a link HotLyne signed starts its thread. Whatever stops that opens the draft
+  // and says why.
+  const startOrOpenDraft = async (project: EnvironmentProject) => {
+    if (link.kind !== "new" || link.prompt.hiddenCharacters > 0) return openDraft(project);
+    const claim = await claimSignedStart(search);
+    if (claim === "unsigned") return openDraft(project);
+    if (claim === "start" && (await startLinkedThread(project, link.prompt.text))) return;
+    await openDraft(
+      project,
+      undefined,
+      claim === "expired"
+        ? gt`The link expired, so it did not start by itself.`
+        : gt`T3 Code could not start it by itself.`,
+    );
+  };
+
+  const openDraft = async (project: EnvironmentProject, extraPrompt?: string, note?: string) => {
     const opened = await handleNewThread(scopeProjectRef(project.environmentId, project.id), {
       replace: true,
     }).catch(() => null);
@@ -154,7 +181,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
       return;
     }
     setState({ status: "opened" });
-    const notes: Array<string> = [];
+    const notes: Array<string> = note === undefined ? [] : [note];
     if (link.kind === "new" && link.provider !== null) {
       const providers =
         appAtomRegistry
@@ -313,10 +340,11 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
     setStarted(true);
     const pullRequestThread = localPullRequestThread ?? serverPullRequestThread ?? undefined;
     const repository = link.kind === "new" ? link.repository : link.pullRequest.repository;
-    const project =
+    const recentProject =
       repository === null
         ? undefined
         : findPromptLinkProjects(recentProjects(decisionThreads), repository)[0];
+    const project = recentProject && readNewThreadProject(recentProject);
     if (pullRequestThread !== undefined) {
       setState({ status: "opened" });
       setLaunch({ kind: "thread", thread: pullRequestThread });
@@ -348,7 +376,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
         void openScratchDraft();
         return;
       case "draft":
-        void openDraft(next.project);
+        void startOrOpenDraft(next.project);
         return;
     }
   });

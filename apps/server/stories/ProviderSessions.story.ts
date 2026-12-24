@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderDriverKind } from "@t3tools/contracts";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 
 import { Provider, Story, Thread } from "../testkit/story/Story.ts";
@@ -31,6 +31,23 @@ describe("Spec: Provider Sessions", () => {
       Story.emit(Provider.turnRunning(t1)),
       Story.emit(Provider.turnCompleted(t1)),
       Story.runs(t1, ["completed", "failed", "completed"]),
+    );
+  });
+
+  it.effect("starts a turn whose preparation outlasts the idle timeout", () => {
+    const story = Story.make({
+      name: "session-slow-turn-start",
+      providers: { codex: { driver: "codex", scriptEnsureThread: true, idleTimeoutMs: 1_000 } },
+    });
+    const t1 = Thread.ref("slow-turn-start");
+    return story(
+      Story.when(Thread.create(t1)),
+      Story.when(Thread.send(t1, "first")),
+      Story.call(Provider.ensureThread, { threadId: t1 }),
+      Story.advance("5 seconds"),
+      Story.succeed(Provider.ensureThread),
+      Story.turnStarts(t1, "first"),
+      Story.runs(t1, ["running"]),
     );
   });
 

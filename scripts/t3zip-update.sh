@@ -381,7 +381,9 @@ run_step() {
 step_install() { (cd "$REPO" && vp install --frozen-lockfile); }
 # Upstream folded type checking into its format and lint pass (nightly 20261211).
 step_typecheck() { (cd "$REPO" && vp run check); }
-step_unit_tests() { (cd "$REPO/apps/web" && vp test run --project unit); }
+# Other agents can hold this Mac at many times its cores, where a passing test overruns the 15 s
+# default. The longer limit changes no assertion; a test that names its own limit keeps it.
+step_unit_tests() { (cd "$REPO/apps/web" && vp test run --project unit --testTimeout=90000); }
 # The public T3 Connect settings upstream publishes in .env.example for source builds
 # (docs/operations/connect-setup.md). Without them a build has no sign-in, no T3 Connect
 # and no phone notifications.
@@ -421,6 +423,7 @@ step_build() {
       value="$(public_config_value "$name")"
       if [[ -n "$value" ]]; then export "$name=$value"; fi
     done
+    export T3ZIP_LINK_KEY="${T3ZIP_LINK_KEY:-}"
     T3ZIP_BUILD=1 "$NODE" scripts/build-desktop-artifact.ts \
       --platform mac --target dir --arch arm64 --output-dir "$BUILD_DIR"
   )
@@ -474,6 +477,10 @@ step_identity() {
     LC_ALL=C grep -q -a -F "$value" "$app/Contents/Resources/app.asar" \
       || { echo "the build does not carry $name, so T3 Connect would be off"; return 1; }
   done
+  if [[ -n "${T3ZIP_LINK_KEY:-}" ]]; then
+    LC_ALL=C grep -q -a -F "$T3ZIP_LINK_KEY" "$app/Contents/Resources/app.asar" \
+      || { echo "the build does not carry T3ZIP_LINK_KEY, so HotLyne links would only open drafts"; return 1; }
+  fi
   echo "identity ok: $app"
 }
 

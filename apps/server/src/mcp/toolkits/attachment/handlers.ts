@@ -1,9 +1,11 @@
-import { type ChatAttachment, MessageId, OrchestratorMcpFailure } from "@t3tools/contracts";
+import { MessageId } from "@t3tools/contracts/baseSchemas";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import { stableStringify } from "@t3tools/shared/relaySigning";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";
-import type { Tool } from "effect/ai";
+import type * as Tool from "effect/ai/Tool";
 import * as AssetSigner from "../../../assets/AssetSigner.ts";
 import * as PendingUploadOwners from "../../../assets/PendingUploadOwners.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
@@ -11,12 +13,14 @@ import * as Upload from "../../../assets/AttachmentUpload.ts";
 import * as Claims from "../../../orchestration-v2/AttachmentClaims.ts";
 import * as ThreadMessageIntake from "../../../orchestration-v2/ThreadMessageIntake.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
+import * as ServerSettings from "../../../serverSettings.ts";
 import {
   isThreadManagementError,
   stableCommandId,
   threadManagementFailure,
 } from "../../OrchestratorMcpService.ts";
 import {
+  assertManagerTakesMessages,
   assertSendableThread,
   dispatchFailure,
   newCommandId,
@@ -74,6 +78,7 @@ export const layer = McpToolAccess.toLayer(
     const sendToThread = yield* ThreadMessageIntake.makeAttachmentSender;
     const assetSigner = yield* AssetSigner.AssetSigner;
     const uploadOwners = yield* PendingUploadOwners.PendingUploadOwners;
+    const serverSettings = yield* ServerSettings.ServerSettingsService;
     return {
       // A pending upload belongs to its caller until a send claims it, so
       // linked callers may stage the uploads their own sends need.
@@ -126,6 +131,7 @@ export const layer = McpToolAccess.toLayer(
                 : undefined,
             );
             yield* assertSendableThread(projection.thread, caller?.id);
+            yield* assertManagerTakesMessages(serverSettings, projection.thread.id, caller?.id);
             if (projection.thread.archivedAt !== null)
               return yield* new OrchestratorMcpFailure({
                 code: "invalid_request",
@@ -147,6 +153,10 @@ export const layer = McpToolAccess.toLayer(
               commandId,
               messageId,
               ...(caller === undefined ? {} : { senderThreadId: caller.id }),
+              // A linked environment's agent has no thread here; the link names it.
+              ...(caller === undefined && scope.client?.senderThread !== undefined
+                ? { linkedSender: scope.client.senderThread }
+                : {}),
               text: input.message ?? "",
               attachments,
               mode: "auto",

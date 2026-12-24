@@ -9,11 +9,9 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  AuthFilesystemWriteScope,
-  type ContextMenuItem,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+import { AuthFilesystemWriteScope } from "@t3tools/contracts/auth";
+import type { ContextMenuItem } from "@t3tools/contracts/ipc";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   FILE_TREE_TAG_NAME,
   type FileTree,

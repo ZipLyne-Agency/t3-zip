@@ -1,5 +1,9 @@
 import { createListedThreadGroupsCache } from "@t3tools/client-runtime/state/thread-groups";
-import { threadGroupHeadingPermissions } from "@t3tools/client-runtime/state/thread-list";
+import {
+  THREAD_LIST_SETTLED_INITIAL_COUNT,
+  THREAD_LIST_SETTLED_PAGE_COUNT,
+  threadGroupHeadingPermissions,
+} from "@t3tools/client-runtime/state/thread-list";
 import { useGT, useMessages } from "gt-react-native";
 import { useActiveNewTask } from "../../state/active-new-task";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
@@ -75,6 +79,7 @@ import {
 import { useAutomatedThreadKeys } from "../../state/automated-threads";
 import { useThreadStatusFilter } from "./use-thread-status-filter";
 import { useSidebarRowThreadKey } from "./useSidebarRowThreadKey";
+import { ThreadJumpHintBadge } from "../keyboard/ThreadJumpHintBadge";
 import { useThreadJumpShortcuts } from "../keyboard/threadKeyboardShortcuts";
 import { requestThreadMessageJump } from "./threadMessageJump";
 import { useThreadListSearchMatches } from "./useThreadListSearchMatches";
@@ -86,6 +91,7 @@ import {
 } from "../home/home-list-filter-menu";
 import {
   buildHomeProjectScopes,
+  homeProjectDisplayNamesByKey,
   homeProjectIconFallbacksByKey,
   resolveHomeProjectFilterScope,
   sortHomeProjectScopes,
@@ -112,13 +118,7 @@ import { useThreadRowProviderInstanceResolver } from "./thread-provider-instance
 import type { ThreadPrPresentation } from "../../state/thread-pr-presentation";
 import { ThreadPrDemandProvider } from "../../state/thread-pr-demand";
 import { showMoreOlderSettled } from "../../state/olderSettledShelf";
-import {
-  isThreadListRowItem,
-  threadListRowsAreEqual,
-  THREAD_LIST_SETTLED_INITIAL_COUNT,
-  THREAD_LIST_SETTLED_PAGE_COUNT,
-  type ThreadListRowItem,
-} from "./threadList";
+import { isThreadListRowItem, threadListRowsAreEqual, type ThreadListRowItem } from "./threadList";
 import {
   insertThreadListShelfSpacer,
   ThreadListShelfSpacer,
@@ -288,20 +288,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     () => homeProjectIconFallbacksByKey(projectScopes),
     [projectScopes],
   );
-  const projectTitleByProjectKey = useMemo(
-    () =>
-      new Map(
-        projectScopes.flatMap((scope) =>
-          scope.projectRefs.map(
-            (projectRef) =>
-              [
-                scopedProjectKey(projectRef.environmentId, projectRef.projectId),
-                scope.title,
-              ] as const,
-          ),
-        ),
-      ),
-    [projectScopes],
+  const projectDisplayNameByKey = useMemo(
+    () => homeProjectDisplayNamesByKey(projects, projectScopes),
+    [projects, projectScopes],
   );
   const statusProjectGroups = useMemo(
     () => buildThreadStatusProjectGroups(projectScopes),
@@ -322,6 +311,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     environmentIds: searchEnvironmentIds,
     projectRefs: selectedProjectScope?.projectRefs ?? null,
     query: props.searchQuery,
+    selectedThreadKey,
   });
   const automatedThreadKeys = useAutomatedThreadKeys(threads);
   // With no automation left on, the filter reads as all projects.
@@ -405,8 +395,11 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     titleRegenerationEnvironmentIds,
   } = listEnvironments;
   const rowPermissionsByEnvironmentId = useAtomValue(threadRowPermissionsAtom);
-  const { locale: snoozeMenuLocale, presetsByEnvironment: resolvedSnoozePresets } =
-    useThreadListSnoozePresets(snoozePresetsByEnvironmentId, now);
+  const {
+    locale: snoozeMenuLocale,
+    minute: snoozePresetMinute,
+    presetsByEnvironment: resolvedSnoozePresets,
+  } = useThreadListSnoozePresets(snoozePresetsByEnvironmentId, now);
   const resolveProviderInstance = useThreadRowProviderInstanceResolver(providersByEnvironmentId);
   const pendingOrder = usePendingThreadOrder();
   const {
@@ -438,8 +431,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
       ? {}
       : { environmentLabelById: searchEnvironmentLabelById }),
     settlementEnvironmentIds,
-    snoozeEnvironmentIds,
-    muteEnvironmentIds,
     pinReorderEnvironmentIds,
     activeReorderEnvironmentIds,
     queuedThreadKeys,
@@ -581,8 +572,15 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     onScrollBeginDrag: handleScrollBeginDrag,
   });
   const halvesGate = useSwipeableScrollGate({ onScrollBeginDrag: handleScrollBeginDrag });
-  // Recycle equality needs project/search data for titles and favicons; keep reorder support and the minute clock on items to limit updates.
+  const jumpHintByKey = useThreadJumpShortcuts(
+    threadListItems,
+    listActive,
+    handleSelectThread,
+    props.onOpenPendingTask,
+  );
+  // Recycle equality needs project/search data for titles and favicons; keep reorder support on items and the snooze minute in rows to limit updates.
   const listExtraData = {
+    jumpHintByKey,
     snoozeMenuLocale,
     activeNewTask,
     selectedThreadKey: selectedThreadKey ?? "",
@@ -592,7 +590,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     folderScopeByKey,
     projectByKey,
     projectIconFallbacksByKey,
-    projectTitleByProjectKey,
+    projectDisplayNameByKey,
     environmentLabelsById,
     providersByEnvironmentId,
     machineByEnvironmentId,
@@ -611,7 +609,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     threadSwipes,
     listedThreadGroups,
   };
-  useThreadJumpShortcuts(threadListItems, handleSelectThread, props.onOpenPendingTask);
   const sidebarItemsAreEqual = (previous: SidebarListItem, item: SidebarListItem): boolean => {
     if (previous.type === "list-shelf-spacer" && item.type === "list-shelf-spacer") {
       return true;
@@ -627,268 +624,266 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const renderListItemIn =
     (scrollGesture: ScrollGesture) => (info: { readonly item: SidebarListItem }) => {
       const { item } = info;
-      switch (item.type) {
-        case "list-shelf-spacer":
-          return <ThreadListShelfSpacer store={shelfAnchor.store} />;
-        case "list-pending": {
-          const pendingScopeKey = scopedProjectKey(
-            item.pendingTask.environmentId,
-            item.pendingTask.projectId,
-          );
-          return (
-            <ThreadListPendingRow
-              pendingTask={item.pendingTask}
-              rowLayout={rowLayout}
-              selected={
-                activeNewTask?.pendingKey === item.pendingTask.key ||
-                (item.pendingTask.kind === "pending" &&
-                  scopedThreadKey(
-                    item.pendingTask.environmentId,
-                    item.pendingTask.message.threadId,
-                  ) === selectedThreadKey)
-              }
-              project={projectByKey.get(pendingScopeKey) ?? null}
-              projectIconFallbacks={projectIconFallbacksByKey.get(pendingScopeKey)}
-              environmentLabel={
-                environmentLabelsById.size > 1
-                  ? (environmentLabelsById.get(item.pendingTask.environmentId) ?? null)
-                  : null
-              }
-              environmentMachine={machineByEnvironmentId.get(item.pendingTask.environmentId)}
-              pane="sidebar"
-              showPendingDivider={item.showPendingDivider}
-              onSelectPendingTask={props.onOpenPendingTask}
-              onDeletePendingTask={confirmDeletePendingTask}
-              fullSwipeWidth={props.width - 20}
-              onSwipeableClose={handleSwipeableClose}
-              onSwipeableWillOpen={handleSwipeableWillOpen}
-              simultaneousSwipeGesture={scrollGesture}
-            />
-          );
-        }
-        case "list-thread": {
-          const thread = item.item.thread;
-          const rowPermissions =
-            rowPermissionsByEnvironmentId.get(thread.environmentId) ??
-            DEFAULT_THREAD_ROW_PERMISSIONS;
-          const scopeKey = scopedProjectKey(thread.environmentId, thread.projectId);
-          return (
-            <ThreadListRow
-              threadSwipes={threadSwipes}
-              rowLayout={rowLayout}
-              selectionMode={selectionMode}
-              multiSelected={selectedThreadKeys.has(
-                scopedThreadKey(thread.environmentId, thread.id),
-              )}
-              onStartMultiSelect={startSelection}
-              onToggleMultiSelect={toggleSelection}
-              onNewThreadOnBranch={props.onNewThreadOnBranch}
-              thread={thread}
-              variant={item.item.variant}
-              outline={item.item.outline}
-              groupEnd={item.item.groupEnd}
-              groupActive={item.item.groupActive}
-              canGroupThreads={rowPermissions.canGroupThreads}
-              threadGroups={listedThreadGroups}
-              hasQueuedMessages={item.hasQueuedMessages}
-              snoozed={item.item.snoozed}
-              pinned={item.item.pinned}
-              wokeAt={item.item.wokeAt}
-              snoozePresetMinute={item.snoozePresetMinute}
-              resolvedSnoozePresets={
-                item.snoozePresetMinute === undefined
-                  ? undefined
-                  : resolvedSnoozePresets.get(thread.environmentId)
-              }
-              snoozeWakeLabelText={item.snoozeWakeLabelText}
-              timeLabel={item.timeLabel}
-              project={projectByKey.get(scopeKey) ?? null}
-              projectIconFallbacks={projectIconFallbacksByKey.get(scopeKey)}
-              providerInstance={resolveProviderInstance(thread)}
-              providers={providersByEnvironmentId.get(thread.environmentId)}
-              environmentLabel={
-                environmentLabelsById.size > 1
-                  ? (environmentLabelsById.get(thread.environmentId) ?? null)
-                  : null
-              }
-              environmentMachine={machineByEnvironmentId.get(thread.environmentId)}
-              searchMatch={
-                // Only rows listed for their messages show one and open at it.
-                contentOnlyThreadKeys.has(
-                  threadSearchMatchKey({
-                    environmentId: thread.environmentId,
-                    threadId: thread.id,
-                  }),
-                )
-                  ? threadSearchMatchByKey.get(
-                      threadSearchMatchKey({
-                        environmentId: thread.environmentId,
-                        threadId: thread.id,
-                      }),
-                    )
-                  : undefined
-              }
-              searchQuery={threadSearch.query}
-              pane="sidebar"
-              selected={
-                !activeNewTask &&
-                scopedThreadKey(thread.environmentId, thread.id) === selectedThreadKey
-              }
-              fullSwipeWidth={props.width - 20}
-              onSelectThread={handleSelectThread}
-              onOpenThreadPullRequests={handleOpenThreadPullRequests}
-              onDeleteThread={confirmDeleteThread}
-              onArchiveThread={archiveThread}
-              onClearFromDone={item.doneSection ? clearThreadFromDone : undefined}
-              onRenameThread={renameThread}
-              onRegenerateThreadTitle={regenerateThreadTitle}
-              titleRegenerationSupported={titleRegenerationEnvironmentIds.has(thread.environmentId)}
-              canOperateThread={rowPermissions.canOperateThread}
-              triageOnly={rowPermissions.triageOnly}
-              canShareWithGuest={rowPermissions.canShareWithGuest}
-              canMoveThreads={rowPermissions.canMoveThreads}
-              settlementSupported={settlementEnvironmentIds.has(thread.environmentId)}
-              onSettleThread={settleThread}
-              snoozeSupported={snoozeEnvironmentIds.has(thread.environmentId)}
-              snoozePresets={snoozePresetsByEnvironmentId.get(thread.environmentId)}
-              pinningSupported={pinningEnvironmentIds.has(thread.environmentId)}
-              autoSettleOptOutSupported={autoSettleOptOutEnvironmentIds.has(thread.environmentId)}
-              muteSupported={muteEnvironmentIds.has(thread.environmentId)}
-              onSetThreadMuted={setThreadMuted}
-              laterSupported={laterEnvironmentIds.has(thread.environmentId)}
-              lockSupported={lockEnvironmentIds.has(thread.environmentId)}
-              onSetThreadLater={setThreadLater}
-              onSetThreadLocked={setThreadLocked}
-              reorderSupported={item.reorderSupported}
-              canMoveUp={item.canMoveUp}
-              canMoveDown={item.canMoveDown}
-              onSnoozeThread={snoozeThread}
-              onUnsnoozeThread={unsnoozeThread}
-              onUnsettleThread={unsettleThread}
-              onPinThread={pinThread}
-              onUnpinThread={unpinThread}
-              onSetThreadAutoSettle={setThreadAutoSettle}
-              onMoveThread={moveThread}
-              onSwipeableClose={handleSwipeableClose}
-              onSwipeableWillOpen={handleSwipeableWillOpen}
-              simultaneousSwipeGesture={scrollGesture}
-            />
-          );
-        }
-        case "list-status-section":
-          return (
-            <ThreadStatusSectionHeader
-              section={item.section}
-              count={item.count}
-              clearAllCount={item.clearAllCount}
-              onClearAll={clearAllFromDone}
-              pane="sidebar"
-            />
-          );
-        case "list-status-project":
-          return (
-            <ThreadStatusProjectHeader
-              title={item.title}
-              project={item.project}
-              scratch={item.scratch}
-              count={item.count}
-              pane="sidebar"
-            />
-          );
-        case "list-group":
-          return (
-            <ThreadListGroupHeader
-              heading={item.heading}
-              sharedWakeLabelText={item.sharedWakeLabelText}
-              {...threadGroupHeadingPermissions({
-                heading: item.heading,
-                canOperate: (id) =>
-                  rowPermissionsByEnvironmentId.get(id)?.canOperateThread === true,
-                canTriage: (id) => {
-                  const permissions = rowPermissionsByEnvironmentId.get(id);
-                  return permissions?.canOperateThread === true || permissions?.triageOnly === true;
-                },
-                pinningEnvironmentIds,
-                settlementEnvironmentIds,
-                snoozeEnvironmentIds,
-              })}
-              snoozePresets={resolvedSnoozePresets.get(item.heading.environmentIds[0]!)}
-              snoozePresetSettings={snoozePresetsByEnvironmentId.get(
-                item.heading.environmentIds[0]!,
-              )}
-              actions={threadListActions}
-              onToggle={toggleThreadGroup}
-              pane="sidebar"
-            />
-          );
-        case "list-project-folder":
-        case "list-project-folder-more":
-          return renderThreadListProjectFolderRow({
-            item,
-            scopeByKey: folderScopeByKey,
-            resolveNewThreadProject: (scope) =>
-              resolveNewThreadProject(
-                scope,
-                (id) => rowPermissionsByEnvironmentId.get(id)?.canOperateThread ?? false,
-              ),
-            onNewThreadInProject,
-            onToggle: toggleProjectFolder,
-            onToggleShowAll: toggleProjectFolderShowAll,
-            pane: "sidebar",
-          });
-        case "list-working-shelf":
-          return (
-            <ThreadListWorkingShelfHeader
-              count={item.count}
-              disabled={item.disabled}
-              expanded={item.expanded}
-              onToggle={toggleWorkingShelf}
-              pane="sidebar"
-            />
-          );
-        case "list-later-shelf":
-          return (
-            <ThreadListLaterShelfHeader
-              count={item.count}
-              disabled={item.disabled}
-              expanded={item.expanded}
-              onToggle={toggleLaterShelf}
-              pane="sidebar"
-            />
-          );
-        case "list-snoozed-shelf":
-          return (
-            <ThreadListSnoozedShelfHeader
-              count={item.count}
-              disabled={item.disabled}
-              expanded={item.expanded}
-              onToggle={toggleSnoozedShelf}
-              pane="sidebar"
-            />
-          );
-        case "list-settled-shelf":
-          return (
-            <ThreadListSettledShelfHeader
-              count={item.count}
-              disabled={item.disabled}
-              expanded={item.expanded}
-              onToggle={toggleSettledShelf}
-              pane="sidebar"
-            />
-          );
-        case "list-show-more":
-          return (
-            <ThreadListShowMoreRow
-              pane="sidebar"
-              hiddenCount={item.hiddenCount}
-              {...(item.state === undefined ? {} : { state: item.state })}
-              onPress={() =>
-                showMoreOlderSettled(olderSettledShelf, olderSettledFailed, showMoreSettled)
-              }
-            />
-          );
-      }
+      // Pending rows place their own hint, below the section divider they may start with.
+      const jumpHint = item.type === "list-pending" ? undefined : jumpHintByKey?.get(item.key);
+      // Always a fragment, so the hint coming and going never remounts the row under it.
+      return (
+        <>
+          {renderListRow(item, scrollGesture)}
+          {jumpHint ? <ThreadJumpHintBadge label={jumpHint} /> : null}
+        </>
+      );
     };
+  const renderListRow = (item: SidebarListItem, scrollGesture: ScrollGesture) => {
+    switch (item.type) {
+      case "list-shelf-spacer":
+        return <ThreadListShelfSpacer store={shelfAnchor.store} />;
+      case "list-pending": {
+        const pendingScopeKey = scopedProjectKey(
+          item.pendingTask.environmentId,
+          item.pendingTask.projectId,
+        );
+        return (
+          <ThreadListPendingRow
+            pendingTask={item.pendingTask}
+            rowLayout={rowLayout}
+            selected={
+              activeNewTask?.pendingKey === item.pendingTask.key ||
+              (item.pendingTask.kind === "pending" &&
+                scopedThreadKey(
+                  item.pendingTask.environmentId,
+                  item.pendingTask.message.threadId,
+                ) === selectedThreadKey)
+            }
+            project={projectByKey.get(pendingScopeKey) ?? null}
+            projectDisplayName={projectDisplayNameByKey.get(pendingScopeKey) ?? null}
+            projectIconFallbacks={projectIconFallbacksByKey.get(pendingScopeKey)}
+            environmentLabel={
+              environmentLabelsById.size > 1
+                ? (environmentLabelsById.get(item.pendingTask.environmentId) ?? null)
+                : null
+            }
+            environmentMachine={machineByEnvironmentId.get(item.pendingTask.environmentId)}
+            pane="sidebar"
+            showPendingDivider={item.showPendingDivider}
+            jumpHint={jumpHintByKey?.get(item.key)}
+            onSelectPendingTask={props.onOpenPendingTask}
+            onDeletePendingTask={confirmDeletePendingTask}
+            fullSwipeWidth={props.width - 20}
+            onSwipeableClose={handleSwipeableClose}
+            onSwipeableWillOpen={handleSwipeableWillOpen}
+            simultaneousSwipeGesture={scrollGesture}
+          />
+        );
+      }
+      case "list-thread": {
+        const thread = item.item.thread;
+        const searchMatchKey = threadSearchMatchKey({
+          environmentId: thread.environmentId,
+          threadId: thread.id,
+        });
+        // Only rows listed for their messages show one and open at it.
+        const searchMatch = contentOnlyThreadKeys.has(searchMatchKey)
+          ? threadSearchMatchByKey.get(searchMatchKey)
+          : undefined;
+        const rowPermissions =
+          rowPermissionsByEnvironmentId.get(thread.environmentId) ?? DEFAULT_THREAD_ROW_PERMISSIONS;
+        const scopeKey = scopedProjectKey(thread.environmentId, thread.projectId);
+        return (
+          <ThreadListRow
+            threadSwipes={threadSwipes}
+            rowLayout={rowLayout}
+            selectionMode={selectionMode}
+            multiSelected={selectedThreadKeys.has(scopedThreadKey(thread.environmentId, thread.id))}
+            onStartMultiSelect={startSelection}
+            onToggleMultiSelect={toggleSelection}
+            onNewThreadOnBranch={props.onNewThreadOnBranch}
+            thread={thread}
+            variant={item.item.variant}
+            outline={item.item.outline}
+            groupEnd={item.item.groupEnd}
+            groupActive={item.item.groupActive}
+            canGroupThreads={rowPermissions.canGroupThreads}
+            threadGroups={listedThreadGroups}
+            hasQueuedMessages={item.hasQueuedMessages}
+            snoozed={item.item.snoozed}
+            pinned={item.item.pinned}
+            wokeAt={item.item.wokeAt}
+            snoozePresetMinute={snoozePresetMinute}
+            resolvedSnoozePresets={resolvedSnoozePresets.get(thread.environmentId)}
+            snoozeWakeLabelText={item.snoozeWakeLabelText}
+            timeLabel={item.timeLabel}
+            project={projectByKey.get(scopeKey) ?? null}
+            projectDisplayName={projectDisplayNameByKey.get(scopeKey) ?? null}
+            projectIconFallbacks={projectIconFallbacksByKey.get(scopeKey)}
+            providerInstance={resolveProviderInstance(thread)}
+            providers={providersByEnvironmentId.get(thread.environmentId)}
+            environmentLabel={
+              environmentLabelsById.size > 1
+                ? (environmentLabelsById.get(thread.environmentId) ?? null)
+                : null
+            }
+            environmentMachine={machineByEnvironmentId.get(thread.environmentId)}
+            searchMatch={searchMatch}
+            // Only rows that show the query get it, so a new one does not render the others.
+            searchQuery={searchMatch ? threadSearch.query : ""}
+            pane="sidebar"
+            selected={
+              !activeNewTask &&
+              scopedThreadKey(thread.environmentId, thread.id) === selectedThreadKey
+            }
+            fullSwipeWidth={props.width - 20}
+            onSelectThread={handleSelectThread}
+            onOpenThreadPullRequests={handleOpenThreadPullRequests}
+            onDeleteThread={confirmDeleteThread}
+            onArchiveThread={archiveThread}
+            onClearFromDone={item.doneSection ? clearThreadFromDone : undefined}
+            onRenameThread={renameThread}
+            onRegenerateThreadTitle={regenerateThreadTitle}
+            titleRegenerationSupported={titleRegenerationEnvironmentIds.has(thread.environmentId)}
+            canOperateThread={rowPermissions.canOperateThread}
+            triageOnly={rowPermissions.triageOnly}
+            canShareWithGuest={rowPermissions.canShareWithGuest}
+            canMoveThreads={rowPermissions.canMoveThreads}
+            settlementSupported={settlementEnvironmentIds.has(thread.environmentId)}
+            onSettleThread={settleThread}
+            snoozeSupported={snoozeEnvironmentIds.has(thread.environmentId)}
+            snoozePresets={snoozePresetsByEnvironmentId.get(thread.environmentId)}
+            pinningSupported={pinningEnvironmentIds.has(thread.environmentId)}
+            autoSettleOptOutSupported={autoSettleOptOutEnvironmentIds.has(thread.environmentId)}
+            muteSupported={muteEnvironmentIds.has(thread.environmentId)}
+            onSetThreadMuted={setThreadMuted}
+            laterSupported={laterEnvironmentIds.has(thread.environmentId)}
+            lockSupported={lockEnvironmentIds.has(thread.environmentId)}
+            onSetThreadLater={setThreadLater}
+            onSetThreadLocked={setThreadLocked}
+            reorderSupported={item.reorderSupported}
+            canMoveUp={item.canMoveUp}
+            canMoveDown={item.canMoveDown}
+            onSnoozeThread={snoozeThread}
+            onUnsnoozeThread={unsnoozeThread}
+            onUnsettleThread={unsettleThread}
+            onPinThread={pinThread}
+            onUnpinThread={unpinThread}
+            onSetThreadAutoSettle={setThreadAutoSettle}
+            onMoveThread={moveThread}
+            onSwipeableClose={handleSwipeableClose}
+            onSwipeableWillOpen={handleSwipeableWillOpen}
+            simultaneousSwipeGesture={scrollGesture}
+          />
+        );
+      }
+      case "list-status-section":
+        return (
+          <ThreadStatusSectionHeader
+            section={item.section}
+            count={item.count}
+            clearAllCount={item.clearAllCount}
+            onClearAll={clearAllFromDone}
+            pane="sidebar"
+          />
+        );
+      case "list-status-project":
+        return (
+          <ThreadStatusProjectHeader
+            title={item.title}
+            project={item.project}
+            scratch={item.scratch}
+            count={item.count}
+            pane="sidebar"
+          />
+        );
+      case "list-group":
+        return (
+          <ThreadListGroupHeader
+            heading={item.heading}
+            sharedWakeLabelText={item.sharedWakeLabelText}
+            {...threadGroupHeadingPermissions({
+              heading: item.heading,
+              canOperate: (id) => rowPermissionsByEnvironmentId.get(id)?.canOperateThread === true,
+              canTriage: (id) => {
+                const permissions = rowPermissionsByEnvironmentId.get(id);
+                return permissions?.canOperateThread === true || permissions?.triageOnly === true;
+              },
+              pinningEnvironmentIds,
+              settlementEnvironmentIds,
+              snoozeEnvironmentIds,
+            })}
+            snoozePresets={resolvedSnoozePresets.get(item.heading.environmentIds[0]!)}
+            snoozePresetSettings={snoozePresetsByEnvironmentId.get(item.heading.environmentIds[0]!)}
+            actions={threadListActions}
+            onToggle={toggleThreadGroup}
+            pane="sidebar"
+          />
+        );
+      case "list-project-folder":
+      case "list-project-folder-more":
+        return renderThreadListProjectFolderRow({
+          item,
+          scopeByKey: folderScopeByKey,
+          resolveNewThreadProject: (scope) =>
+            resolveNewThreadProject(
+              scope,
+              (id) => rowPermissionsByEnvironmentId.get(id)?.canOperateThread ?? false,
+            ),
+          onNewThreadInProject,
+          onToggle: toggleProjectFolder,
+          onToggleShowAll: toggleProjectFolderShowAll,
+          pane: "sidebar",
+        });
+      case "list-working-shelf":
+        return (
+          <ThreadListWorkingShelfHeader
+            count={item.count}
+            disabled={item.disabled}
+            expanded={item.expanded}
+            onToggle={toggleWorkingShelf}
+            pane="sidebar"
+          />
+        );
+      case "list-later-shelf":
+        return (
+          <ThreadListLaterShelfHeader
+            count={item.count}
+            disabled={item.disabled}
+            expanded={item.expanded}
+            onToggle={toggleLaterShelf}
+            pane="sidebar"
+          />
+        );
+      case "list-snoozed-shelf":
+        return (
+          <ThreadListSnoozedShelfHeader
+            count={item.count}
+            disabled={item.disabled}
+            expanded={item.expanded}
+            onToggle={toggleSnoozedShelf}
+            pane="sidebar"
+          />
+        );
+      case "list-settled-shelf":
+        return (
+          <ThreadListSettledShelfHeader
+            count={item.count}
+            disabled={item.disabled}
+            expanded={item.expanded}
+            onToggle={toggleSettledShelf}
+            pane="sidebar"
+          />
+        );
+      case "list-show-more":
+        return (
+          <ThreadListShowMoreRow
+            pane="sidebar"
+            hiddenCount={item.hiddenCount}
+            {...(item.state === undefined ? {} : { state: item.state })}
+            onPress={() =>
+              showMoreOlderSettled(olderSettledShelf, olderSettledFailed, showMoreSettled)
+            }
+          />
+        );
+    }
+  };
   const renderListItem = renderListItemIn(sidebarScrollGesture);
   const header = (
     <WorkspaceListHeader

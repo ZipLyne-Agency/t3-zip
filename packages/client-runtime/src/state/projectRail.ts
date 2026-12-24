@@ -3,10 +3,10 @@
  * logic, the shape the server keeps in its settings (`projectRail`), and the conversions and
  * sync decision both apps use. Folder folding stays on each device and is not shared.
  */
-import type { ProjectRailSettings } from "@t3tools/contracts";
+import type { ProjectRailSettings } from "@t3tools/contracts/settings";
 import * as DateTime from "effect/DateTime";
 
-import type { RailFolder, RailLayoutState } from "./projectRailLayout.ts";
+import type { RailFolder, RailLayoutState, RailSort } from "./projectRailLayout.ts";
 import type { SnoozedProjects } from "./projectRailSnooze.ts";
 
 export * from "./projectRailLayout.ts";
@@ -22,6 +22,7 @@ export type SharedProjectRailContent = Omit<SharedProjectRail, "updatedAt">;
 
 /** The shared fields as a device holds them: its layout carries its own folder folding. */
 export interface LocalProjectRail {
+  readonly sort: RailSort;
   readonly layout: RailLayoutState;
   readonly favoriteProjects: readonly string[];
   readonly hiddenProjects: readonly string[];
@@ -60,6 +61,7 @@ export function sharedProjectRailContentFromLocal(
   local: LocalProjectRail,
 ): SharedProjectRailContent {
   return {
+    sort: local.sort,
     layout: sharedRailLayoutFromLocal(local.layout),
     favoriteProjects: [...local.favoriteProjects],
     hiddenProjects: [...local.hiddenProjects],
@@ -81,12 +83,16 @@ export function localProjectRailFromShared(
   previousLayout?: RailLayoutState,
 ): LocalProjectRail {
   return {
+    sort: sortOf(shared),
     layout: railLayoutFromShared(shared.layout, previousLayout),
     favoriteProjects: [...shared.favoriteProjects],
     hiddenProjects: [...shared.hiddenProjects],
     snoozedProjects: { ...shared.snoozedProjects },
   };
 }
+
+/** A value written before the choice existed is in the user's own order. */
+const sortOf = (rail: SharedProjectRailContent): RailSort => rail.sort ?? "manual";
 
 const sameList = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((item, index) => item === b[index]);
@@ -107,6 +113,7 @@ export function sameSharedProjectRail(
   b: SharedProjectRailContent,
 ): boolean {
   return (
+    sortOf(a) === sortOf(b) &&
     sameList(a.layout.top, b.layout.top) &&
     sameRecord(
       a.layout.folders,
@@ -119,9 +126,10 @@ export function sameSharedProjectRail(
   );
 }
 
-/** Nothing arranged: no order, folders, favorites, hidden or snoozed projects. */
+/** Nothing arranged: no order, sort, folders, favorites, hidden or snoozed projects. */
 export function isEmptySharedProjectRail(rail: SharedProjectRailContent): boolean {
   return (
+    sortOf(rail) === "manual" &&
     rail.layout.top.length === 0 &&
     Object.keys(rail.layout.folders).length === 0 &&
     rail.favoriteProjects.length === 0 &&

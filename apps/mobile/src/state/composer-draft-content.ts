@@ -1,4 +1,4 @@
-import type { OrchestrationMessageContext } from "@t3tools/contracts";
+import type { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
 
 /**
  * The draft fields this check reads. Declared here so this module does not import the drafts

@@ -1,11 +1,9 @@
 // T3 Zip: one press rewrites the composer draft for the model it will be sent to.
 import { optimizeEnvironmentPrompt } from "@t3tools/client-runtime/voice-input";
-import {
-  AuthOrchestrationOperateScope,
-  EnvironmentInternalError,
-  type EnvironmentId,
-  PROMPT_OPTIMIZER_MAX_PROMPT_LENGTH,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { EnvironmentInternalError } from "@t3tools/contracts/environmentHttp";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { PROMPT_OPTIMIZER_MAX_PROMPT_LENGTH } from "@t3tools/contracts/promptOptimizer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react-native";

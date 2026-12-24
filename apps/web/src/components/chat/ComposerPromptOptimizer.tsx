@@ -1,20 +1,21 @@
 // T3 Zip: one press rewrites the composer draft for the model it will be sent to.
 import { optimizeEnvironmentPrompt } from "@t3tools/client-runtime/voice-input";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { EnvironmentInternalError } from "@t3tools/contracts/environmentHttp";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthOrchestrationOperateScope,
-  EnvironmentInternalError,
-  type EnvironmentId,
   type EnvironmentPromptOptimizeRequest,
   type EnvironmentPromptOptimizeResult,
-  type KeybindingCommand,
   PROMPT_OPTIMIZER_MAX_CONTEXT_LENGTH,
   PROMPT_OPTIMIZER_MAX_PROMPT_LENGTH,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/promptOptimizer";
+import type { KeybindingCommand } from "@t3tools/contracts/keybindings";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { msg, useGT, useMessages } from "gt-react";
 import { Undo2Icon, WandIcon } from "lucide-react";
-import { use, useEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
+import { use, useEffect, type PointerEvent, type RefObject } from "react";
+import { create } from "zustand";
 
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useOwnerWindow } from "../../lib/ownerWindow";
@@ -32,6 +33,24 @@ export const OPTIMIZE_PROMPT_COMMAND: KeybindingCommand = "composer.optimizeProm
 
 const isEnvironmentInternalError = Schema.is(EnvironmentInternalError);
 const keepFocus = (event: PointerEvent) => event.preventDefault();
+
+interface OptimizeJob {
+  /** Set while the rewrite is on its way. */
+  readonly running: AbortController | null;
+  readonly undo: { readonly original: string; readonly rewritten: string } | null;
+}
+
+const IDLE: OptimizeJob = { running: null, undo: null };
+
+// Kept per draft outside the composer, so a rewrite carries on while another thread is open.
+const useOptimizeJobs = create<Readonly<Record<string, OptimizeJob>>>(() => ({}));
+const setJob = (draftKey: string, job: OptimizeJob) =>
+  useOptimizeJobs.setState({ [draftKey]: job });
+
+type ReplaceDraft = (expected: string, next: string) => boolean;
+
+/** The editor of each draft on screen, which a finished rewrite goes through. */
+const openEditors = new Map<string, ReplaceDraft>();
 
 /** The end of a reply holds its outcome, so a long reply keeps its last part. */
 function latestReplyContext(reply: string | null | undefined): string | undefined {
@@ -63,12 +82,17 @@ export function useEnvironmentPromptOptimizeRequest(
 
 export interface ComposerPromptOptimizerInput {
   readonly request: PromptOptimizeRequest | null;
+  /** Which draft the composer is showing. */
+  readonly draftKey: string;
   /** The draft as last rendered; Undo is offered while it still reads as the rewrite. */
   readonly draft: string;
   /** The draft as the editor holds it right now, links included. */
   readonly readDraft: () => string;
   /** Replaces the whole draft only while it still reads `expected`; false when it changed. */
-  readonly replaceDraft: (expected: string, next: string) => boolean;
+  readonly replaceDraft: ReplaceDraft;
+  /** The saved draft, and a replace of it for when the composer has moved on to another one. */
+  readonly readStoredDraft: () => string;
+  readonly replaceStoredDraft: ReplaceDraft;
   readonly targetProvider: string;
   readonly targetModel: string;
   readonly projectName?: string | undefined;
@@ -81,21 +105,30 @@ export interface ComposerPromptOptimizerInput {
 
 export function useComposerPromptOptimizer(input: ComposerPromptOptimizerInput) {
   const m = useMessages();
-  const [busy, setBusy] = useState(false);
-  const [undo, setUndo] = useState<{ original: string; rewritten: string } | null>(null);
-  const running = useRef<AbortController | null>(null);
+  const { draftKey } = input;
+  const { running, undo } = useOptimizeJobs((jobs) => jobs[draftKey] ?? IDLE);
+  const busy = running !== null;
   const available = input.request !== null;
   // Until the draft is edited, the same button puts the original back.
   const offersUndo = !busy && undo !== null && input.draft === undo.rewritten;
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- an optimize in flight ends when its composer unmounts
-  useEffect(() => () => running.current?.abort(), []);
+  const replaceShown = useStableCallback(
+    (key: string, expected: string, next: string) =>
+      key === input.draftKey && input.replaceDraft(expected, next),
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells a rewrite in flight which draft has an editor on screen
+  useEffect(() => {
+    const replace: ReplaceDraft = (expected, next) => replaceShown(draftKey, expected, next);
+    openEditors.set(draftKey, replace);
+    return () => {
+      if (openEditors.get(draftKey) === replace) openEditors.delete(draftKey);
+    };
+  }, [draftKey, replaceShown]);
 
   const optimize = useStableCallback(async () => {
-    if (running.current) {
-      running.current.abort();
-      running.current = null;
-      setBusy(false);
+    if (running) {
+      running.abort();
+      setJob(draftKey, IDLE);
       return;
     }
     if (offersUndo) {
@@ -104,7 +137,7 @@ export function useComposerPromptOptimizer(input: ComposerPromptOptimizerInput) 
           type: "info",
           title: m(msg("The draft changed after optimizing, so it wasn't restored")),
         });
-      setUndo(null);
+      setJob(draftKey, IDLE);
       return;
     }
     const original = input.readDraft();
@@ -118,8 +151,10 @@ export function useComposerPromptOptimizer(input: ComposerPromptOptimizerInput) 
       return;
     }
     const controller = new AbortController();
-    running.current = controller;
-    setBusy(true);
+    const { replaceStoredDraft } = input;
+    // The editor and the saved draft may spell a link or chip differently, so each keeps its own.
+    const storedOriginal = input.readStoredDraft();
+    setJob(draftKey, { running: controller, undo: null });
     const lastReply = latestReplyContext(input.readLatestReply?.());
     // Settled into a value first: the React Compiler skips hooks that use try/finally.
     const outcome = await request(
@@ -139,8 +174,7 @@ export function useComposerPromptOptimizer(input: ComposerPromptOptimizerInput) 
       (error: unknown) => ({ ok: false as const, error }),
     );
     if (controller.signal.aborted) return;
-    running.current = null;
-    setBusy(false);
+    setJob(draftKey, IDLE);
     if (!outcome.ok) {
       const detail = isEnvironmentInternalError(outcome.error) ? outcome.error.detail : undefined;
       toastManager.add({
@@ -155,14 +189,14 @@ export function useComposerPromptOptimizer(input: ComposerPromptOptimizerInput) 
       toastManager.add({ type: "info", title: m(msg("Your prompt already reads well")) });
       return;
     }
-    if (!input.replaceDraft(original, text)) {
+    if (!openEditors.get(draftKey)?.(original, text) && !replaceStoredDraft(storedOriginal, text)) {
       toastManager.add({
         type: "info",
         title: m(msg("The draft changed, so the rewrite wasn't applied")),
       });
       return;
     }
-    setUndo({ original, rewritten: text });
+    setJob(draftKey, { running: null, undo: { original, rewritten: text } });
   });
 
   const embedded = use(BackgroundThreadContext);

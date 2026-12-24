@@ -4,19 +4,15 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  AuthAccessWriteScope,
-  AuthOrchestrationOperateScope,
-  type ChatAttachment,
-  GUEST_AUTO_SEND_DURATIONS_MS,
-  type GuestMessageId,
-  type ScopedThreadRef,
-  type ThreadGuestShare,
-} from "@t3tools/contracts";
+import { AuthAccessWriteScope, AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { GuestMessageId } from "@t3tools/contracts/baseSchemas";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { GUEST_AUTO_SEND_DURATIONS_MS, type ThreadGuestShare } from "@t3tools/contracts/guestShare";
 import { msg, T, useGT, plural, part } from "gt-react";
 import { CheckIcon, ChevronDownIcon, CopyIcon, UserIcon } from "lucide-react";
 import { useState } from "react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useDeadlinePassed } from "~/hooks/useDeadline";

@@ -1,4 +1,5 @@
-import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { threadMuteEndsAt } from "@t3tools/shared/threadMute";
 import { BellIcon, BellOffIcon, CheckIcon } from "lucide-react";
 import { T, useGT, useMessages } from "gt-react";

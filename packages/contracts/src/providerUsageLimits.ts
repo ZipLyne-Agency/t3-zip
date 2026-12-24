@@ -106,6 +106,44 @@ export const HttpQuotaResponse = Schema.Struct({
   accounts: Schema.Array(HttpQuotaAccount),
 });
 
+/** T3 Zip: how an account saved in ZipSwap can be used now. */
+export const ZipSwapAccountState = Schema.Struct({
+  driver: ProviderDriverKind,
+  /** The default sign-in on that computer. */
+  active: Schema.Boolean,
+  /** Where ZipSwap's auto-switch would go next. */
+  next: Schema.Boolean,
+  /** At a usage limit now. */
+  limited: Schema.Boolean,
+  /** Why ZipSwap would refuse to switch to it now. */
+  switchProblem: Schema.optional(Schema.String),
+});
+export type ZipSwapAccountState = typeof ZipSwapAccountState.Type;
+
+/** T3 Zip: the usage limit source that lists ZipSwap's accounts. */
+export const ZIPSWAP_SOURCE_ID = UsageLimitSourceId.make("t3-zip:zipswap");
+
+export const ZipSwapSwitchAccountInput = Schema.Struct({
+  driver: ProviderDriverKind,
+  accountId: TrimmedNonEmptyString,
+});
+export type ZipSwapSwitchAccountInput = typeof ZipSwapSwitchAccountInput.Type;
+
+export class ZipSwapError extends Schema.TaggedError<ZipSwapError>()("ZipSwapError", {
+  detail: Schema.String,
+}) {
+  override get message(): string {
+    return this.detail;
+  }
+}
+
+export const UsageLimitSourceQuotaAccount = Schema.Struct({
+  ...HttpQuotaAccount.fields,
+  /** T3 Zip. Clients without it show the account as a plain quota. */
+  zipSwap: Schema.optional(ZipSwapAccountState),
+});
+export type UsageLimitSourceQuotaAccount = typeof UsageLimitSourceQuotaAccount.Type;
+
 export const UsageLimitSourceSnapshot = Schema.Struct({
   id: UsageLimitSourceId,
   kind: Schema.Literals(["cliproxy", "http"]),
@@ -116,7 +154,7 @@ export const UsageLimitSourceSnapshot = Schema.Struct({
   endpoint: Schema.optional(TrimmedNonEmptyString),
   checkedAt: IsoDateTime,
   accounts: ForwardCompatibleArray(UsageLimitSourceAccount),
-  quotaAccounts: Schema.optional(ForwardCompatibleArray(HttpQuotaAccount)),
+  quotaAccounts: Schema.optional(ForwardCompatibleArray(UsageLimitSourceQuotaAccount)),
   /** Hub provider names of enabled accounts that T3 Code cannot read. */
   unreadProviders: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
   error: Schema.optional(TrimmedNonEmptyString),

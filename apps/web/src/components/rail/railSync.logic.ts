@@ -9,7 +9,7 @@ import {
   type SharedProjectRail,
   type SharedProjectRailContent,
 } from "@t3tools/client-runtime/state/project-rail";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 export interface ServerProjectRail {
   readonly environmentId: EnvironmentId;

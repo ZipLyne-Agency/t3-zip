@@ -1,11 +1,8 @@
-import type {
-  OrchestrationV2TurnItem,
-  ProviderInstanceId,
-  RunAttemptId,
-  ServerProvider,
-  ServerProviderUsageWindow,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { RunAttemptId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import {
   type UsageReport,
@@ -172,7 +169,7 @@ function quotaDeadline(hold: QuotaHold | undefined) {
   return Math.max(hold?.probeUntil ?? 0, hold?.reset ?? 0);
 }
 
-function loginChanged(previous: ServerProvider["auth"], auth: ServerProvider["auth"]) {
+export function loginChanged(previous: ServerProvider["auth"], auth: ServerProvider["auth"]) {
   return (
     auth.status === "authenticated" &&
     ((auth.type && previous.type && auth.type !== previous.type) ||

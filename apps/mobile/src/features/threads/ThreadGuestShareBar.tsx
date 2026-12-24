@@ -5,16 +5,15 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { AuthAccessWriteScope, AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
-  AuthAccessWriteScope,
-  AuthOrchestrationOperateScope,
-  type ChatAttachment,
   GUEST_AUTO_SEND_DURATIONS_MS,
-  type ScopedThreadRef,
   type ThreadGuestMessage,
   type ThreadGuestShare,
-} from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+} from "@t3tools/contracts/guestShare";
+import * as Atom from "effect/reactivity/Atom";
 import { type M, msg, n, part, plural, useGT, useMessages } from "gt-react-native";
 import { type ReactNode, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";

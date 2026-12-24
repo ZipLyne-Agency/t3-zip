@@ -1,13 +1,14 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   UsageProviderKind,
-  type EnvironmentId,
   type UsageModelFilter,
   type UsageSummary,
   type UsageSummaryInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/usage";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
-import type { Atom, AtomRegistry } from "effect/reactivity";
+import type * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -61,17 +62,28 @@ export function toggleUsageProvider(
   return next;
 }
 
-/** The server's reason a reset credit could not be used, or a generic line when it gave none. */
+/** The server's reason a command failed, or null when it gave none. */
+function commandFailureText(
+  result: { readonly cause: Cause.Cause<unknown> },
+  resolve: M,
+): string | null {
+  // Squashing an interrupt-only cause invents Effect's own "All fibers interrupted" text.
+  const failed = Cause.hasFails(result.cause) || Cause.hasDies(result.cause);
+  return failed ? errorDisplayMessage(squashAtomCommandFailure(result), resolve) : null;
+}
+
 export function resetCreditFailureText(
   result: { readonly cause: Cause.Cause<unknown> },
   resolve: M = mSource,
 ): string {
-  // Squashing an interrupt-only cause invents Effect's own "All fibers interrupted" text.
-  const failed = Cause.hasFails(result.cause) || Cause.hasDies(result.cause);
-  return (
-    (failed ? errorDisplayMessage(squashAtomCommandFailure(result), resolve) : null) ??
-    resolve(msg("Could not use the reset credit."))
-  );
+  return commandFailureText(result, resolve) ?? resolve(msg("Could not use the reset credit."));
+}
+
+export function zipSwapFailureText(
+  result: { readonly cause: Cause.Cause<unknown> },
+  resolve: M = mSource,
+): string {
+  return commandFailureText(result, resolve) ?? resolve(msg("Could not switch accounts."));
 }
 
 /** One key per environment selection; JSON keeps an id containing a comma whole. */

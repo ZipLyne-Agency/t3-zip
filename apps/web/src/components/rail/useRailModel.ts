@@ -1,14 +1,13 @@
 import { isThreadMuted } from "@t3tools/shared/threadMute";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { formatCompactRelativeElapsed } from "@t3tools/client-runtime/relative-time";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
 import { listsUnderAutomations } from "@t3tools/client-runtime/state/thread-automations";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
-import { sortSettledThreads } from "@t3tools/client-runtime/state/thread-sort";
 import { msg, useMessages } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
-import { useState } from "react";
 
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { useShownThreadRouteTarget } from "../../hooks/useShownThreadRouteTarget";
@@ -21,7 +20,6 @@ import {
   useQuietThreadShells,
   useServerConfigs,
 } from "../../state/entities";
-import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../../state/olderSettledShelf";
 import { resolveActiveThreadRouteRef } from "../../threadRoutes";
 import { useUiStateStore } from "../../uiStateStore";
 import {
@@ -32,7 +30,6 @@ import { resolveThreadLastVisitedAt, useSnoozeWakeClock } from "../Sidebar.logic
 import {
   countRailStates,
   isRailOpenThread,
-  railProjectAge,
   railProjectDetail,
   railProjectRunningCount,
   resolveRailThreadState,
@@ -44,6 +41,7 @@ import {
   type RailTopStatus,
 } from "./railStatus.logic";
 import { useSnoozedProjectKeys } from "./useProjectSnooze";
+import { useSettledList } from "./useSettledList";
 import { useThreadColumnShown } from "./useThreadColumn";
 
 export const railThreadKey = (thread: Pick<EnvironmentThreadShell, "environmentId" | "id">) =>
@@ -78,7 +76,6 @@ export interface RailAutomations {
   readonly running: number;
 }
 
-const SETTLED_PAGE_SIZE = 30;
 const NO_THREAD_KEYS: ReadonlySet<string> = new Set();
 
 function buildRailProjects(input: {
@@ -172,7 +169,10 @@ function buildRailProjects(input: {
       openThreads,
       lastActiveMs,
       detail: railProjectDetail(openThreads.length, lastActiveMs, nowMs),
-      age: railProjectAge(lastActiveMs, nowMs),
+      age:
+        lastActiveMs === null
+          ? null
+          : formatCompactRelativeElapsed(nowMs - lastActiveMs, input.resolve),
     };
     if (group.isScratch) {
       noProject = project;
@@ -219,7 +219,7 @@ function buildRailProjects(input: {
           firstValidTimestampMs(right.snoozedUntil ?? null),
       ),
     ),
-    settled: sortSettledThreads(settled),
+    settled,
     listed,
   };
 }
@@ -253,16 +253,12 @@ export function useRailModel(input: { readonly settledOpen: boolean }) {
     clockKey: `${nowMinute}:${snoozeWakeClock}`,
   });
 
-  // Older settled threads load in pages, as in the classic Settled shelf.
-  const [settledVisibleCount, setSettledVisibleCount] = useState(SETTLED_PAGE_SIZE);
-  const settledShelf = useOlderSettledShelf({
+  const settledList = useSettledList({
     scopes: [...serverConfigs.keys()].map((environmentId) => ({ environmentId, projectIds: null })),
-    expanded: input.settledOpen,
-    visibleCount: settledVisibleCount,
+    threads: model.visibleThreads,
+    settled: model.settled,
+    open: input.settledOpen,
   });
-  const listedSettled = model.settled.filter(settledShelf.isListed);
-  useOlderSettledShelfGrowth(settledShelf, listedSettled);
-  const settledCount = model.settled.length + settledShelf.unloadedCount(model.visibleThreads);
 
   const routeTarget = useShownThreadRouteTarget().shownTarget;
   const routeDraft = useComposerDraftStore((store) =>
@@ -302,17 +298,7 @@ export function useRailModel(input: { readonly settledOpen: boolean }) {
     /** Every thread the rail can list, for thread search. */
     searchableThreads: model.visibleThreads,
     settledThreadKeys: new Set(model.settled.map(railThreadKey)),
-    settled: {
-      threads: model.listed(listedSettled.slice(0, settledVisibleCount)),
-      count: settledCount,
-      hasMore:
-        listedSettled.length > settledVisibleCount ||
-        settledShelf.unloadedCount(model.visibleThreads) > 0,
-      loading: settledShelf.loading,
-      failed: settledShelf.failed,
-      retry: settledShelf.retry,
-      showMore: () => setSettledVisibleCount((count) => count + SETTLED_PAGE_SIZE),
-    },
+    settled: { ...settledList, threads: model.listed(settledList.threads) },
   };
 }
 

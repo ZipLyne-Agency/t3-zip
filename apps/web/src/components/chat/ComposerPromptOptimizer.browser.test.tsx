@@ -1,4 +1,4 @@
-import type { EnvironmentPromptOptimizeRequest } from "@t3tools/contracts";
+import type { EnvironmentPromptOptimizeRequest } from "@t3tools/contracts/promptOptimizer";
 import { useRef, useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -30,23 +30,32 @@ function pendingRewrites() {
   };
 }
 
-function Composer(props: { request: PromptOptimizeRequest }) {
-  const [draft, setDraft] = useState("");
-  const draftRef = useRef(draft);
+/** One composer over two threads' drafts, as the app keeps one while the thread changes. */
+function Composer(props: { request: PromptOptimizeRequest; id: number }) {
+  const [thread, setThread] = useState("first");
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const stored = useRef<Record<string, string>>({});
+  const threadRef = useRef(thread);
   const formRef = useRef<HTMLFormElement>(null);
-  const write = (text: string) => {
-    draftRef.current = text;
-    setDraft(text);
+  const draft = drafts[thread] ?? "";
+  const writeTo = (key: string, text: string) => {
+    stored.current = { ...stored.current, [key]: text };
+    setDrafts(stored.current);
+  };
+  const write = (text: string) => writeTo(threadRef.current, text);
+  const replaceIn = (key: string, expected: string, next: string) => {
+    if ((stored.current[key] ?? "") !== expected) return false;
+    writeTo(key, next);
+    return true;
   };
   const optimizer = useComposerPromptOptimizer({
     request: props.request,
+    draftKey: `${props.id}:${thread}`,
     draft,
-    readDraft: () => draftRef.current,
-    replaceDraft: (expected, next) => {
-      if (draftRef.current !== expected) return false;
-      write(next);
-      return true;
-    },
+    readDraft: () => stored.current[threadRef.current] ?? "",
+    replaceDraft: (expected, next) => replaceIn(threadRef.current, expected, next),
+    readStoredDraft: () => stored.current[thread] ?? "",
+    replaceStoredDraft: (expected, next) => replaceIn(thread, expected, next),
     targetProvider: "claudeAgent",
     targetModel: "claude-opus-5-6",
     disabled: false,
@@ -54,6 +63,15 @@ function Composer(props: { request: PromptOptimizeRequest }) {
   });
   return (
     <form ref={formRef}>
+      <button
+        type="button"
+        onClick={() => {
+          threadRef.current = threadRef.current === "first" ? "second" : "first";
+          setThread(threadRef.current);
+        }}
+      >
+        Switch thread
+      </button>
       <textarea
         aria-label="Message"
         value={draft}
@@ -70,10 +88,13 @@ function Composer(props: { request: PromptOptimizeRequest }) {
   );
 }
 
+let composers = 0;
 async function renderComposer(request: PromptOptimizeRequest) {
+  // Jobs outlive a composer, so each test names its own drafts.
+  composers += 1;
   return render(
     <ToastProvider>
-      <Composer request={request} />
+      <Composer request={request} id={composers} />
     </ToastProvider>,
   );
 }
@@ -129,5 +150,26 @@ it("stops at once when pressed again", async () => {
   await expect.element(page.getByRole("button", { name: "Optimize prompt" })).toBeVisible();
 
   rewrites.answer("Fix the login bug.");
+  await expect.element(message).toHaveValue("fix login");
+});
+
+it("finishes a rewrite after the user moves to another thread", async () => {
+  const rewrites = pendingRewrites();
+  await using _screen = await renderComposer(rewrites.request);
+  const message = page.getByRole("textbox", { name: "Message" });
+  const other = page.getByRole("button", { name: "Switch thread" });
+  await userEvent.fill(message, "fix login");
+  await userEvent.click(page.getByRole("button", { name: "Optimize prompt" }));
+  await vi.waitFor(() => expect(rewrites.waiting).toBe(true));
+
+  await userEvent.click(other);
+  await userEvent.fill(message, "another thought");
+  await expect.element(page.getByRole("button", { name: "Optimize prompt" })).toBeEnabled();
+  rewrites.answer("Fix the login redirect.");
+  await expect.element(message).toHaveValue("another thought");
+
+  await userEvent.click(other);
+  await expect.element(message).toHaveValue("Fix the login redirect.");
+  await userEvent.click(page.getByRole("button", { name: "Undo optimize" }));
   await expect.element(message).toHaveValue("fix login");
 });

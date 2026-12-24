@@ -1,9 +1,10 @@
+import type { EnvironmentPromptOptimizeRequest } from "@t3tools/contracts/promptOptimizer";
 import {
   DEFAULT_SPEECH_POST_PROCESSING_PROMPT,
-  type EnvironmentPromptOptimizeRequest,
   type EnvironmentSpeechPostProcessingRequest,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/speech";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -14,6 +15,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import {
   buildPromptOptimizerPrompt,
+  resolvePromptOptimizerModelSelection,
   restoreDroppedReferences,
 } from "../textGeneration/PromptOptimizer.ts";
 import { buildTranscriptionPostProcessingPrompt } from "../textGeneration/TranscriptionPostProcessing.ts";
@@ -79,8 +81,12 @@ const make = Effect.gen(function* () {
         const generated = yield* textGeneration.generateTranscriptionPostProcessing({
           cwd,
           prompt: buildPromptOptimizerPrompt(input),
-          // The thread title model: rewriting a prompt needs its judgment more than cleanup's speed.
-          modelSelection: settings.textGenerationModelSelection,
+          modelSelection: resolvePromptOptimizerModelSelection({
+            providers: yield* providerRegistry.getProviders,
+            preferredInstanceId: settings.defaultModelSelection?.instanceId,
+            fallback: settings.textGenerationModelSelection,
+            now: DateTime.toEpochMillis(yield* DateTime.now),
+          }),
         });
         const text = generated.transcription.trim();
         return {

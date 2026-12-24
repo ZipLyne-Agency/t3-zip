@@ -13,11 +13,14 @@ import {
   railProjectAway,
   railProjectKeysForMembers,
   type RailProjectAway,
+  type RailSort,
 } from "@t3tools/client-runtime/state/project-rail";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useRouter } from "@tanstack/react-router";
 import { msg, T, useGT, useMessages, getMessages } from "gt-react";
 import {
+  ActivityIcon,
+  ArrowDownAZIcon,
   FolderPlusIcon,
   PanelLeftOpenIcon,
   PlusIcon,
@@ -38,6 +41,7 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { SidebarChromeFooter, SidebarChromeHeader } from "../sidebar/SidebarChrome";
 import { SidebarFolderDrop } from "../sidebar/SidebarFolderDrop";
 import { useProjectGroupUpdate } from "../../hooks/useProjectGroupUpdate";
+import { useRemoveProjectMembers } from "../../hooks/useRemoveProjectMembers";
 import { SidebarHeaderIconButton, SidebarThreadHeader } from "../sidebar/SidebarThreadHeader";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
@@ -75,13 +79,19 @@ import {
   restoreRailFolder,
   setRailFolderCollapsed,
   snapshotRailFolder,
+  sortRailEntries,
   type RailDragItem,
   type RailDrop,
   type RailDropRow,
   type RailLayoutState,
   type RailRowEntry,
 } from "./railLayout.logic";
-import { addRailCounts, EMPTY_RAIL_COUNTS, pickRailProjectThread } from "./railStatus.logic";
+import {
+  addRailCounts,
+  EMPTY_RAIL_COUNTS,
+  hasActiveRailThreads,
+  pickRailProjectThread,
+} from "./railStatus.logic";
 import { bringBackRailProject, RAIL_QUEUE_FILTERS, useProjectRailStore } from "./railStore";
 import { railThreadKey, useRailModel, type RailProject } from "./useRailModel";
 import { useOpenTab, useThreadTabsSource } from "../tabs/useThreadTabs";
@@ -115,6 +125,11 @@ function ProjectsHeader(props: {
   favoritesOnly: boolean;
   favoriteCount: number;
   onFavoritesOnlyChange: (favoritesOnly: boolean) => void;
+  activeOnly: boolean;
+  activeCount: number;
+  onActiveOnlyChange: (activeOnly: boolean) => void;
+  sort: RailSort;
+  onSortChange: (sort: RailSort) => void;
   /** Set while the thread list is hidden and the window has room to show it. */
   onShowThreadList: (() => void) | null;
 }) {
@@ -122,6 +137,11 @@ function ProjectsHeader(props: {
   const starLabel = props.favoritesOnly
     ? gt`Show All Projects`
     : gt`Show Favorites Only (${{ count: props.favoriteCount }})`;
+  const activeLabel = props.activeOnly
+    ? gt`Show Quiet Projects`
+    : gt`Show Working or Waiting Only (${{ count: props.activeCount }})`;
+  const byName = props.sort === "name";
+  const sortLabel = byName ? gt`Back to My Order` : gt`Sort A to Z`;
   return (
     <div className="flex items-center justify-between gap-1 pt-3 pr-1 pb-1 pl-2">
       <h2 className="min-w-0 flex-1 truncate text-xs font-medium text-sidebar-muted-foreground">
@@ -144,6 +164,38 @@ function ProjectsHeader(props: {
           <TooltipPopup side="bottom">{gt`Show Thread List`}</TooltipPopup>
         </Tooltip>
       ) : null}
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              variant="ghost-muted"
+              size="icon-xs"
+              aria-label={sortLabel}
+              aria-pressed={byName}
+              onClick={() => props.onSortChange(byName ? "manual" : "name")}
+            />
+          }
+        >
+          <ArrowDownAZIcon aria-hidden className={cn(byName && "text-primary")} />
+        </TooltipTrigger>
+        <TooltipPopup side="bottom">{sortLabel}</TooltipPopup>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              variant="ghost-muted"
+              size="icon-xs"
+              aria-label={activeLabel}
+              aria-pressed={props.activeOnly}
+              onClick={() => props.onActiveOnlyChange(!props.activeOnly)}
+            />
+          }
+        >
+          <ActivityIcon aria-hidden className={cn(props.activeOnly && "text-info-foreground")} />
+        </TooltipTrigger>
+        <TooltipPopup side="bottom">{activeLabel}</TooltipPopup>
+      </Tooltip>
       <Tooltip>
         <TooltipTrigger
           render={
@@ -208,10 +260,13 @@ export function ProjectRail() {
   // One string, so the effect below runs when the set of woken projects changes.
   const wokenKey = wokenProjects.join("\n");
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
-  const shelvesCollapsed = useProjectRailStore((store) => store.shelvesCollapsed);
   const favoriteProjects = useProjectRailStore((store) => store.favoriteProjects);
   const favoritesOnly = useProjectRailStore((store) => store.favoritesOnly);
   const setFavoritesOnly = useProjectRailStore((store) => store.setFavoritesOnly);
+  const activeOnly = useProjectRailStore((store) => store.activeOnly);
+  const setActiveOnly = useProjectRailStore((store) => store.setActiveOnly);
+  const sort = useProjectRailStore((store) => store.sort);
+  const setSort = useProjectRailStore((store) => store.setSort);
   const setProjectFavorite = useProjectRailStore((store) => store.setProjectFavorite);
   const filter = useProjectRailStore((store) => store.filter);
   const setFilter = useProjectRailStore((store) => store.setFilter);
@@ -226,7 +281,6 @@ export function ProjectRail() {
   const setThreadColumnOpen = useProjectRailStore((store) => store.setThreadColumnOpen);
   const viewportWidth = useViewportWidth();
   const interfaceFontSize = useClientSettings((settings) => settings.fontSizeInterface);
-  const setShelvesCollapsed = useProjectRailStore((store) => store.setShelvesCollapsed);
   const hideProject = useProjectRailStore((store) => store.hideProject);
   const showProject = useProjectRailStore((store) => store.showProject);
   const updateLayout = useProjectRailStore((store) => store.updateLayout);
@@ -237,6 +291,7 @@ export function ProjectRail() {
   const [renamingFolderId, setRenamingFolderId] = useState<string | null>(null);
   const [renamingProjectKey, setRenamingProjectKey] = useState<string | null>(null);
   const { updateProjectGroup } = useProjectGroupUpdate();
+  const removeProject = useRemoveProjectMembers();
   // Read when a menu closes: a choice that opened a folder name keeps focus in the name.
   const renameFocusRef = useRef<string | null>(null);
   const suppressClickRef = useRef(false);
@@ -255,7 +310,13 @@ export function ProjectRail() {
   const showAutomations =
     columnShown && (model.automations.counts.open > 0 || highlightKey === AUTOMATIONS_SCOPE);
   // Snoozed projects leave the rail like hidden ones, and keep their place for when they wake.
-  const entries = buildRailEntries(layout, projectKeys, [...hiddenProjects, ...snoozedKeys]);
+  const sorted = (rows: readonly RailRowEntry[]) =>
+    sortRailEntries(rows, sort, (key) => projects.get(key)?.group.displayName ?? "");
+  const ownEntries = buildRailEntries(layout, projectKeys, [...hiddenProjects, ...snoozedKeys]);
+  const entries = sorted(ownEntries);
+  // A to Z lists every project by name without folders, so nothing in it can be moved. Folders
+  // are read from the user's own order, which each project's menu still files into.
+  const movable = sort === "manual";
   const hiddenList = hiddenProjects.flatMap((key) => projects.get(key) ?? []);
   const snoozedList = [...snoozedKeys].flatMap((key) => {
     const project = projects.get(key);
@@ -263,12 +324,12 @@ export function ProjectRail() {
     return project && until ? [{ project, until }] : [];
   });
   const awakeProjectKeys = projectKeys.filter((key) => !snoozedKeys.has(key));
-  const topIds = entries.map(entryId);
-  const folderChoices = entries.flatMap((entry) =>
+  const topIds = ownEntries.map(entryId);
+  const folderChoices = ownEntries.flatMap((entry) =>
     entry.kind === "folder" ? [{ folderId: entry.folderId, name: entry.name }] : [],
   );
   const folderOf = (projectKey: string) =>
-    entries.find(
+    ownEntries.find(
       (entry): entry is Extract<RailRowEntry, { kind: "folder" }> =>
         entry.kind === "folder" && entry.projectKeys.includes(projectKey),
     ) ?? null;
@@ -412,6 +473,11 @@ export function ProjectRail() {
 
   const newFolder = (projectKey?: string) => {
     const folderId = randomUUID();
+    // A to Z, Favorites and the active list have no folder rows, so the new one shows in the
+    // user's own order.
+    setSort("manual");
+    setFavoritesOnly(false);
+    setActiveOnly(false);
     change((current) =>
       createRailFolder(current, {
         folderId,
@@ -519,6 +585,20 @@ export function ProjectRail() {
         }),
       );
     },
+    removeProject: (projectKey) => {
+      const group = projects.get(projectKey)?.group;
+      if (!group) return;
+      const isOpen = column.routeProjectKey === projectKey;
+      void removeProject(group.memberProjects, group, group.memberProjects).then((removed) => {
+        if (!removed) return;
+        // Added again later, the project starts as a new one, not hidden or snoozed.
+        const store = useProjectRailStore.getState();
+        store.showProject(projectKey);
+        store.wakeProjects([projectKey]);
+        setProjectFavorite(projectKey, false);
+        if (isOpen) void router.navigate({ to: "/", replace: true });
+      });
+    },
     snoozeProject: (projectKey, until) => {
       const name = projects.get(projectKey)?.group.displayName ?? m(msg("Project"));
       const previous = useProjectRailStore.getState().snoozedProjects[projectKey];
@@ -554,7 +634,7 @@ export function ProjectRail() {
     settledThreadKeys: model.settledThreadKeys,
     routeThreadKey,
     navigateToThread,
-    projects: railProjectOrder(buildRailEntries(layout, projectKeys)).flatMap(
+    projects: railProjectOrder(sorted(buildRailEntries(layout, projectKeys))).flatMap(
       (projectKey) => projects.get(projectKey) ?? [],
     ),
     favoriteProjectKeys: favoriteProjects,
@@ -650,8 +730,8 @@ export function ProjectRail() {
 
   const rows: ReactNode[] = [];
   entries.forEach((entry, index) => {
-    const canMoveUp = index > 0;
-    const canMoveDown = index < entries.length - 1;
+    const canMoveUp = movable && index > 0;
+    const canMoveDown = movable && index < entries.length - 1;
     if (entry.kind === "project") {
       const project = projects.get(entry.projectKey);
       if (!project) return;
@@ -660,7 +740,9 @@ export function ProjectRail() {
           key={railProjectEntry(entry.projectKey)}
           project={project}
           favorite={favoriteProjects.includes(entry.projectKey)}
+          draggable={movable}
           folderId={null}
+          menuFolderId={folderOf(entry.projectKey)?.folderId ?? null}
           lastRowKey={railProjectEntry(entry.projectKey)}
           selected={highlightKey === entry.projectKey}
           canMoveUp={canMoveUp}
@@ -724,9 +806,14 @@ export function ProjectRail() {
     });
   });
 
-  // Favorites in rail order, without folders; moving and dragging stay in the All view.
-  const favoriteRows = railProjectOrder(entries)
-    .filter((projectKey) => favoriteProjects.includes(projectKey))
+  const shownKeys = railProjectOrder(entries);
+  const favoriteKeys = shownKeys.filter((key) => favoriteProjects.includes(key));
+  const isActive = (projectKey: string) =>
+    hasActiveRailThreads(projects.get(projectKey)?.counts ?? EMPTY_RAIL_COUNTS);
+  // Filtered projects keep the rail's order, without folders; moving and dragging stay in the
+  // full list. The open project stays listed, so it never leaves the moment its agent finishes.
+  const filteredRows = (favoritesOnly ? favoriteKeys : shownKeys)
+    .filter((key) => !activeOnly || isActive(key) || key === highlightKey)
     .flatMap((projectKey) => {
       const project = projects.get(projectKey);
       if (!project) return [];
@@ -734,7 +821,7 @@ export function ProjectRail() {
         <RailProjectRow
           key={railProjectEntry(projectKey)}
           project={project}
-          favorite
+          favorite={favoriteProjects.includes(projectKey)}
           draggable={false}
           folderId={null}
           menuFolderId={folderOf(projectKey)?.folderId ?? null}
@@ -794,8 +881,8 @@ export function ProjectRail() {
                 onSearchQueryChange={search.setQuery}
                 onSearchKeyDown={search.onKeyDown}
                 isSearching={search.isSearching}
-                searchResultCount={search.resultCount}
-                activeSearchResultIndex={search.activeIndex}
+                searchResultKeys={search.resultKeys}
+                searchHighlight={search.highlight}
                 onClearSearch={search.clear}
                 // T3 Zip: the rail search has no recent-searches dropdown yet.
                 onSearchFocus={() => undefined}
@@ -848,8 +935,13 @@ export function ProjectRail() {
                   onNewProject={() => openCommandPalette({ open: "add-project" })}
                   onNewFolder={() => newFolder()}
                   favoritesOnly={favoritesOnly}
-                  favoriteCount={favoriteRows.length}
+                  favoriteCount={favoriteKeys.length}
+                  activeOnly={activeOnly}
+                  activeCount={shownKeys.filter(isActive).length}
+                  onActiveOnlyChange={setActiveOnly}
                   onFavoritesOnlyChange={setFavoritesOnly}
+                  sort={sort}
+                  onSortChange={setSort}
                   onShowThreadList={
                     !threadColumnOpen && threadColumnFits(viewportWidth, false, interfaceFontSize)
                       ? () => setThreadColumnOpen(true)
@@ -910,14 +1002,21 @@ export function ProjectRail() {
             }}
             onDragCancel={resetDrag}
           >
-            {favoritesOnly ? (
-              favoriteRows.length === 0 ? (
+            {favoritesOnly || activeOnly ? (
+              filteredRows.length === 0 ? (
                 <p className="px-2 py-3 text-xs text-sidebar-muted-foreground">
-                  <T>No favorites yet. Right-click a project and choose Add to Favorites.</T>
+                  {favoritesOnly && favoriteKeys.length === 0 ? (
+                    <T>No favorites yet. Right-click a project and choose Add to Favorites.</T>
+                  ) : (
+                    <T>Nothing is working or waiting for you.</T>
+                  )}
                 </p>
               ) : (
-                <ul aria-label={gt`Favorite Projects`} className="flex flex-col gap-px pt-1">
-                  {favoriteRows}
+                <ul
+                  aria-label={favoritesOnly ? gt`Favorite Projects` : gt`Projects`}
+                  className="flex flex-col gap-px pt-1"
+                >
+                  {filteredRows}
                 </ul>
               )
             ) : rows.length === 0 ? (
@@ -946,7 +1045,6 @@ export function ProjectRail() {
       <div className="shrink-0 px-(--sidebar-content-inset) py-1">
         <RailShelves
           model={model}
-          settledOpen={settledOpen}
           onSettledOpenChange={setSettledOpen}
           onOpenThread={(threadRef) => void navigateToThread(threadRef)}
           hidden={hiddenList}
@@ -954,8 +1052,6 @@ export function ProjectRail() {
           snoozedProjects={snoozedList}
           onWakeProject={(projectKey) => useProjectRailStore.getState().wakeProjects([projectKey])}
           onOpenProject={(project) => actions.openProject(project.group.projectKey)}
-          collapsed={shelvesCollapsed}
-          onCollapsedChange={setShelvesCollapsed}
         />
       </div>
       <SidebarChromeFooter isElectron={isElectron} />

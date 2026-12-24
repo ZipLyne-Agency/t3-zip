@@ -14,8 +14,14 @@ import {
   type ThreadStatusFilterCounts,
 } from "@t3tools/client-runtime/state/thread-status-filter";
 import { listsUnderAutomations } from "@t3tools/client-runtime/state/thread-automations";
+import {
+  getThreadListOrderedSection,
+  resolveThreadListRowStatus,
+  resolveThreadListWokeAt,
+  threadHasUnseenCompletion,
+  type ThreadListItem,
+} from "@t3tools/client-runtime/state/thread-list";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
-import type { EnvironmentId } from "@t3tools/contracts";
 import { isThreadMuted } from "@t3tools/shared/threadMute";
 
 import type {
@@ -24,14 +30,7 @@ import type {
 } from "../../persistence/mobile-preferences";
 import type { HomeProjectScope } from "../home/homeThreadList";
 import { scopedProjectKey } from "../../lib/scopedEntities";
-import {
-  getThreadListOrderedSection,
-  resolveThreadListRowStatus,
-  resolveThreadListWokeAt,
-  threadHasUnseenCompletion,
-  type ThreadListItem,
-  type ThreadListRowItem,
-} from "./threadList";
+import type { ThreadListRowItem } from "./threadList";
 
 /**
  * The thread list's status filters, by the desktop thread column's rules: Needs You (waiting on
@@ -61,8 +60,6 @@ export function buildThreadStatusEntries(input: {
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
   readonly now: string;
   readonly clears: ThreadDoneClears | null;
-  readonly settlementEnvironmentIds?: ReadonlySet<EnvironmentId>;
-  readonly snoozeEnvironmentIds?: ReadonlySet<EnvironmentId>;
   readonly queuedThreadKeys?: ReadonlySet<string>;
 }): ThreadStatusEntry[] {
   const nowMs = Date.parse(input.now);
@@ -71,10 +68,6 @@ export function buildThreadStatusEntries(input: {
       threads: input.threads,
       section: name,
       now: input.now,
-      ...(input.settlementEnvironmentIds
-        ? { settlementEnvironmentIds: input.settlementEnvironmentIds }
-        : {}),
-      ...(input.snoozeEnvironmentIds ? { snoozeEnvironmentIds: input.snoozeEnvironmentIds } : {}),
       ...(input.queuedThreadKeys ? { queuedThreadKeys: input.queuedThreadKeys } : {}),
     });
   const reviewSince = input.clears?.reviewSince ?? null;

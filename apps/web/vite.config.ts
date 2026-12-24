@@ -417,7 +417,21 @@ export default defineConfig(({ command, mode }) => {
       : pkg.version);
   return {
     run: {
-      tasks: {},
+      tasks: {
+        test: {
+          command: "vp test run --passWithNoTests --project unit --project browser",
+          cache: {
+            // Vitest reads and rewrites these caches while running otherwise unchanged tests.
+            input: [
+              { auto: true },
+              "!**/node_modules/.vite/**",
+              "!**/node_modules/.vitest-cache/**",
+            ],
+            output: [],
+            untrackedEnv: ["GITHUB_ACTIONS", "GITHUB_STEP_SUMMARY"],
+          },
+        },
+      },
     },
     assetsInclude: ["**/*.wasm"],
     plugins: [
@@ -483,6 +497,9 @@ export default defineConfig(({ command, mode }) => {
         configuredDesktopUpdateRepository,
       ),
       "import.meta.env.VITE_RELEASE_CHANNEL": JSON.stringify(configuredReleaseChannel),
+      "import.meta.env.VITE_T3ZIP_LINK_KEY": JSON.stringify(
+        process.env.T3ZIP_LINK_KEY?.trim() || "",
+      ),
       "import.meta.env.APP_VERSION": JSON.stringify(configuredAppVersion),
     },
     resolve: {

@@ -129,6 +129,11 @@ export function addRailCounts(left: RailCounts, right: RailCounts): RailCounts {
   };
 }
 
+/** Whether a project has a thread working or waiting on you, which a failed one is too. */
+export function hasActiveRailThreads(counts: RailCounts): boolean {
+  return counts.needs + counts.failed + counts.working > 0;
+}
+
 /** "1 needs you · 1 failed · 2 working · 2 done", "All quiet", or "No open threads". */
 export function summarizeRailCounts(
   counts: RailCounts,
@@ -197,40 +202,6 @@ export function railProjectDetail(
   return age === null
     ? resolve(msg`${{ open }} open`)
     : resolve(msg`${{ open }} open · ${{ age }}`);
-}
-
-export type RailDotState = "needs" | "failed" | "working" | "done" | "quiet";
-
-/** The most dots a project row shows; the rest read as "+N". */
-const RAIL_DOT_LIMIT = 8;
-
-/**
- * One dot per open thread, most urgent first, so the dots that get cut are the quiet ones.
- * Quiet covers idle threads and stopped ones (an interrupted or cancelled run reads as idle).
- */
-export function railStatusDots(
-  counts: RailCounts,
-  limit: number = RAIL_DOT_LIMIT,
-): {
-  readonly dots: ReadonlyArray<{ readonly key: string; readonly state: RailDotState }>;
-  readonly overflow: number;
-} {
-  const quiet = Math.max(
-    0,
-    counts.open - counts.needs - counts.failed - counts.working - counts.done,
-  );
-  const perState: ReadonlyArray<readonly [RailDotState, number]> = [
-    ["needs", counts.needs],
-    ["failed", counts.failed],
-    ["working", counts.working],
-    ["done", counts.done],
-    ["quiet", quiet],
-  ];
-  // Keyed by state and position within it, so a dot keeps its node while others come and go.
-  const all = perState.flatMap(([state, count]) =>
-    Array.from({ length: count }, (_, n) => ({ key: `${state}-${n}`, state })),
-  );
-  return { dots: all.slice(0, limit), overflow: Math.max(0, all.length - limit) };
 }
 
 export function railNeedsLabel(needs: number, resolve: MessageResolver = mSource): string {

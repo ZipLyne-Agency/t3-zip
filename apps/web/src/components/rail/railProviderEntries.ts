@@ -1,4 +1,4 @@
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { deriveProviderEntriesByEnvironment } from "../../providerInstances";
 import { environmentPresentations } from "../../state/presentation";

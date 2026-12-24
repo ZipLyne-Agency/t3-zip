@@ -6,8 +6,8 @@ import {
   isRailOpenThread,
   doneSectionForScope,
   resolveDoneSection,
-  railStatusDots,
   countRailStates,
+  hasActiveRailThreads,
   pickRailProjectThread,
   railProjectDetail,
   railProjectRunningCount,
@@ -20,6 +20,14 @@ import {
 } from "./railStatus.logic";
 
 const NOW = Date.parse("2026-11-16T13:45:00.000Z");
+
+it("calls a project active while a thread works or waits on the user, not once all finished", () => {
+  for (const state of ["working", "needs", "failed"] as const) {
+    expect(hasActiveRailThreads(countRailStates(["quiet", state]))).toBe(true);
+  }
+  expect(hasActiveRailThreads(countRailStates(["done", "quiet"]))).toBe(false);
+  expect(hasActiveRailThreads(countRailStates([]))).toBe(false);
+});
 
 type StateInput = Parameters<typeof resolveRailThreadState>[0];
 
@@ -236,40 +244,6 @@ describe("railProjectDetail", () => {
     expect(railProjectDetail(1, NOW - 12 * 60_000, NOW)).toBe("1 open · 12m ago");
     expect(railProjectDetail(2, NOW - 5 * 3_600_000, NOW)).toBe("2 open · 5h ago");
     expect(railProjectDetail(4, NOW - 3 * 86_400_000, NOW)).toBe("4 open · 3d ago");
-  });
-});
-
-describe("railStatusDots", () => {
-  const counts = (needs: number, failed: number, working: number, done: number, open: number) => ({
-    needs,
-    failed,
-    working,
-    done,
-    open,
-  });
-
-  it("gives every open thread a dot, most urgent first, idle ones last", () => {
-    const { dots, overflow } = railStatusDots(counts(1, 0, 2, 1, 6));
-    expect(dots.map((dot) => dot.state)).toEqual([
-      "needs",
-      "working",
-      "working",
-      "done",
-      "quiet",
-      "quiet",
-    ]);
-    expect(new Set(dots.map((dot) => dot.key)).size).toBe(dots.length);
-    expect(overflow).toBe(0);
-  });
-
-  it("cuts quiet dots first and counts what it cut", () => {
-    const { dots, overflow } = railStatusDots(counts(0, 1, 1, 0, 5), 3);
-    expect(dots.map((dot) => dot.state)).toEqual(["failed", "working", "quiet"]);
-    expect(overflow).toBe(2);
-  });
-
-  it("shows nothing for a project with no open threads", () => {
-    expect(railStatusDots(counts(0, 0, 0, 0, 0))).toEqual({ dots: [], overflow: 0 });
   });
 });
 

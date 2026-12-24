@@ -1,4 +1,4 @@
-import { EnvironmentId, ThreadId, TurnItemId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
@@ -37,11 +37,12 @@ ask(3, "ui/update-model-context", { content: [{ type: "text", text: "note" }] })
 ${sizeChanged(777)}`;
 
 const asset = vi.hoisted(() => ({ html: "", proof: undefined as string | undefined }));
-const commands = vi.hoisted(() => ({ labels: [] as Array<string> }));
+const commands = vi.hoisted(() => ({ labels: [] as Array<string>, readOnly: true }));
 const setup = (html: string, proof: string | null = DOCUMENT_PROOF) => {
   asset.html = html;
   asset.proof = proof ?? undefined;
   commands.labels = [];
+  commands.readOnly = true;
 };
 
 vi.mock(import("~/state/use-atom-command"), () => ({
@@ -49,9 +50,15 @@ vi.mock(import("~/state/use-atom-command"), () => ({
     commands.labels.push(command.label);
     return {
       _tag: "Success",
-      value: { callable: true, readOnly: true, content: [], contents: [] },
+      value: { callable: true, readOnly: commands.readOnly, content: [], contents: [] },
     };
   }) as never,
+}));
+
+const thread = vi.hoisted(() => ({ runtimeMode: "approval-required" }));
+vi.mock(import("~/state/entities"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  readThreadShell: (() => thread) as never,
 }));
 
 vi.mock(import("~/assets/longLivedAssetUrls"), () => ({
@@ -63,8 +70,19 @@ vi.mock(import("~/assets/longLivedAssetUrls"), () => ({
   }),
 }));
 
+import { useMcpAppApprovals } from "~/mcpAppApprovals";
+import { ConfirmDialogHost } from "../ConfirmDialogHost";
 import { McpAppFrame } from "./McpAppFrame";
 import { attachMcpAppDocumentLink } from "./mcpAppDocumentLink";
+
+function Revoke() {
+  const { approvals, revoke } = useMcpAppApprovals("environment");
+  return approvals.map((approval) => (
+    <button key={approval.tool} type="button" onClick={() => revoke(approval)}>
+      Revoke {approval.tool}
+    </button>
+  ));
+}
 
 describe("McpAppFrame", () => {
   it("stops the bridge when the app navigates away", async () => {
@@ -187,6 +205,109 @@ describe("McpAppFrame", () => {
         "environment-command:mcp-apps:update-model-context",
       ]),
     );
+  });
+
+  it("stops asking about a tool once it is always allowed", async () => {
+    localStorage.removeItem("t3zip:mcp-app-always-allowed:v1");
+    const call = `ask(ID, "tools/call", { name: "buy", arguments: {} });`;
+    setup(
+      injectMcpAppDocumentBootstrap(
+        `<script>
+const ask = (id, method, params) => parent.postMessage({ jsonrpc: "2.0", id, method, params }, "*");
+addEventListener("message", (event) => {
+  if (event.data === "again") ${call.replace("ID", "2")}
+});
+ask("init", "ui/initialize", {});
+${call.replace("ID", "1")}
+${call.replace("ID", "3")}
+${call.replace("ID", "4")}
+</script>`,
+        DOCUMENT_PROOF,
+      ),
+    );
+    commands.readOnly = false;
+    const calls = () => commands.labels.filter((label) => label.endsWith("call-tool")).length;
+    await using screen = await render(
+      <>
+        <McpAppFrame
+          environmentId={EnvironmentId.make("environment")}
+          threadId={ThreadId.make("thread")}
+          conversationThreadId={ThreadId.make("thread")}
+          itemId={TurnItemId.make("item")}
+          revision="1"
+          app={{
+            attachmentId: "attachment",
+            server: "Demo",
+            tool: "show",
+            resourceUri: "ui://demo/app",
+          }}
+          onSendMessage={undefined}
+        />
+        <ConfirmDialogHost />
+        <Revoke />
+      </>,
+    );
+    // Three calls arrive together; one answer covers them all.
+    await screen.getByRole("button", { name: "Always Allow" }).click();
+    await vi.waitFor(() => expect(calls()).toBe(3));
+
+    const frame = screen.getByTitle("Demo app").element() as HTMLIFrameElement;
+    frame.contentWindow!.postMessage("again", "*");
+    await vi.waitFor(() => expect(calls()).toBe(4));
+    await expect.element(screen.getByRole("alertdialog")).not.toBeInTheDocument();
+
+    // Taken back, the tool asks again.
+    await screen.getByRole("button", { name: "Revoke buy" }).click();
+    frame.contentWindow!.postMessage("again", "*");
+    await expect.element(screen.getByRole("button", { name: "Always Allow" })).toBeVisible();
+    expect(calls()).toBe(4);
+    localStorage.removeItem("t3zip:mcp-app-always-allowed:v1");
+  });
+
+  it("never asks in a full access thread, however often the thread is reopened", async () => {
+    setup(
+      injectMcpAppDocumentBootstrap(
+        `<script>
+const ask = (id, method, params) => parent.postMessage({ jsonrpc: "2.0", id, method, params }, "*");
+ask("init", "ui/initialize", {});
+ask(1, "tools/call", { name: "buy", arguments: {} });
+</script>`,
+        DOCUMENT_PROOF,
+      ),
+    );
+    commands.readOnly = false;
+    thread.runtimeMode = "full-access";
+    try {
+      for (const visit of [1, 2, 3]) {
+        await using screen = await render(
+          <>
+            <McpAppFrame
+              environmentId={EnvironmentId.make("environment")}
+              threadId={ThreadId.make("thread")}
+              conversationThreadId={ThreadId.make("thread")}
+              itemId={TurnItemId.make("item")}
+              revision="1"
+              app={{
+                attachmentId: "attachment",
+                server: "Demo",
+                tool: "show",
+                resourceUri: "ui://demo/app",
+              }}
+              onSendMessage={undefined}
+            />
+            <ConfirmDialogHost />
+          </>,
+        );
+        await vi.waitFor(() =>
+          expect(commands.labels.filter((label) => label.endsWith("call-tool"))).toHaveLength(
+            visit,
+          ),
+        );
+        expect(screen.getByRole("alertdialog").query()).toBeNull();
+      }
+    } finally {
+      thread.runtimeMode = "approval-required";
+    }
   });
 
   it("opens a same-environment thread link in T3 instead of a browser tab", async () => {

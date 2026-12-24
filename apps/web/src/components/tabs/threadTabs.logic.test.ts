@@ -1,4 +1,4 @@
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import { makeThreadFixture, type ThreadFixtureOverrides } from "../../test-fixtures";
@@ -297,6 +297,7 @@ describe("draft tabs", () => {
 describe("project groups", () => {
   const group = (projectKey: string, isScratch = false, projectIds: string[] = [projectKey]) => ({
     projectKey,
+    displayName: projectKey,
     ...(isScratch ? { isScratch: true as const } : {}),
     memberProjectRefs: projectIds.map((projectId) => ({
       environmentId: ENV,
@@ -318,9 +319,12 @@ describe("project groups", () => {
       top: ["p:c", "f:work"],
       folders: { work: { name: "Work", collapsed: true, projects: ["b"] } },
     };
-    const keys = (position: "top" | "bottom") =>
-      orderGroupsByRail(groups, layout, position).map((entry) => entry.projectKey);
+    const keys = (noProjectPosition: "top" | "bottom", sort: "manual" | "name" = "manual") =>
+      orderGroupsByRail(groups, { layout, sort, noProjectPosition }).map(
+        (entry) => entry.projectKey,
+      );
     expect(keys("bottom")).toEqual(["c", "b", "a", "scratch"]);
     expect(keys("top")).toEqual(["scratch", "c", "b", "a"]);
+    expect(keys("bottom", "name")).toEqual(["a", "b", "c", "scratch"]);
   });
 });

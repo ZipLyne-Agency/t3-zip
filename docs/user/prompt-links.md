@@ -4,6 +4,8 @@ A prompt link opens T3 Code with a prefilled draft—useful for sharing prompts 
 
 Links **never** auto-send or change your permission mode, branch, or worktree. They only open a draft for you to review and send.
 
+T3 Zip has one exception: a link signed by HotLyne starts its thread right away, in the project's current checkout with its default model. The signature covers the whole link, works once and lasts five minutes. If it does not check out, or the project uses new worktrees, the link opens a draft.
+
 ## Create a link
 
 - **From the composer**: Open the command palette and choose **Copy prompt link** (or **Copy prompt link with repo and model** in a project with a recognized source control host).
@@ -26,7 +28,7 @@ https://app.t3.codes/new?pr=owner/name/123&prompt=Fix%20the%20failing%20check
 
 ## How links open
 
-Opening a link on `app.t3.codes` asks whether to use the desktop/mobile app, the current browser, or the download page (**Remember my choice** skips this next time).
+Opening a link on `app.t3.codes` asks whether to use the desktop/mobile app, the current browser, or the download page (**Remember my choice** skips this next time). If links always open the app, clear **Remember my choice** on that page to be asked again. Reloading the page or going back to it doesn't open the app a second time; use the button on the page.
 
 - **No `repo`**: Opens a no-project draft on your last-used machine.
 - **`repo`**: Opens in your most recent project for that repo (or offers **Clone** / **Use without project**).

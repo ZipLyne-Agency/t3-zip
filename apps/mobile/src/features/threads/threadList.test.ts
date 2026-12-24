@@ -7,7 +7,6 @@ import {
   finishThreadSelectionDelete,
   IDLE_THREAD_SELECTION,
   pruneThreadSelection,
-  removeSelectedThreadKeys,
   resolveBulkThreadActions,
   threadSelectionKey,
   toggleSelectAllThreads,
@@ -31,12 +30,12 @@ import {
   CommandId,
   EnvironmentId,
   MessageId,
-  OrchestrationV2ThreadShell,
   ProjectId,
-  ProviderInstanceId,
   RunId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { MenuAction } from "@react-native-menu/menu";
 import { mSource } from "gt-react-native";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -45,26 +44,26 @@ import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import { makeRawThreadShell, makeThreadShellFixture } from "../../test-fixtures";
 import { threadJumpTarget } from "../keyboard/threadKeyboardShortcuts";
 import {
+  lockThreadListMenuActions,
+  resolveThreadListSnoozePresets,
+  resolveThreadListSnoozePresetsByEnvironment,
+  threadListRowsAreEqual,
+  type ThreadListRowItem,
+} from "./threadList";
+import { buildThreadStatusEntries } from "./threadStatusFilterList";
+import {
   buildThreadListItems,
   buildThreadListRowItems,
   getThreadListOrderedSection,
   isThreadLater,
   layoutThreadListRowMenuActions,
-  lockThreadListMenuActions,
-  resolveThreadListSnoozeMenuSelection,
-  resolveThreadListSnoozePresets,
-  resolveThreadListSnoozePresetsByEnvironment,
   resolveThreadListRowStatus,
+  resolveThreadListSnoozeMenuSelection,
   resolveThreadListStatus,
-  resolveThreadListWokeAt,
-  threadListRowsAreEqual,
-  threadHasUnseenCompletion,
-  type ThreadListRowItem,
-} from "./threadList";
-import { buildThreadStatusEntries } from "./threadStatusFilterList";
-import {
   resolveThreadListSwipeActions,
+  resolveThreadListWokeAt,
   resolveThreadSwipeButtons,
+  threadHasUnseenCompletion,
 } from "@t3tools/client-runtime/state/thread-list";
 
 const environmentId = EnvironmentId.make("environment-1");
@@ -86,15 +85,13 @@ describe("resolveThreadListSnoozeMenuSelection", () => {
     const presets = [{ kind: "after", minutes: 360 }] as const;
     const displayedPresets = resolveSnoozePresets(new Date(2026, 4, 8, 10), { presets });
     const selectedAt = new Date(2026, 4, 8, 10, 30);
-    const selection = resolveThreadListSnoozeMenuSelection(
-      {
-        event: "snooze:after:360",
-        displayedPresets,
-        now: selectedAt,
-        presets,
-      },
-      mSource,
-    );
+    const selection = resolveThreadListSnoozeMenuSelection({
+      event: "snooze:after:360",
+      displayedPresets,
+      now: selectedAt,
+      presets,
+      resolve: mSource,
+    });
 
     expect(selection._tag).toBe("selected");
     if (selection._tag === "selected") {
@@ -426,7 +423,10 @@ describe("search lists ranked matches", () => {
       ],
       environmentId: null,
       searchQuery: "deploy",
-      matchedThreadKeys: new Set([matchKey("mentioned"), matchKey("notes")]),
+      messageMatches: new Map([
+        [matchKey("mentioned"), {}],
+        [matchKey("notes"), {}],
+      ]),
       settledShelfExpanded: false,
       now: NOW,
     });
@@ -860,7 +860,7 @@ describe("buildThreadListRowItems", () => {
   });
 
   it("leads the list with unsent drafts and queued tasks, preserving section dividers", () => {
-    const items = buildThreadListRowItems({
+    const items = buildThreadListRowItems<PendingNewTask>({
       items: layout.items,
       pendingTasks: [
         {
@@ -1370,29 +1370,6 @@ describe("threadListRowsAreEqual", () => {
     expect(threadListRowsAreEqual(rows(earlier), rows(later))).toBe(false);
   });
 
-  it("keeps mute menu times current on rows that cannot snooze", () => {
-    const blocked = buildThreadListItems({
-      threads: [
-        makeThread({ id: ThreadId.make("blocked"), title: "blocked", hasPendingApprovals: true }),
-      ],
-      environmentId: null,
-      searchQuery: "",
-      now: NOW,
-    });
-    const minute = (muteEnvironmentIds?: ReadonlySet<typeof environmentId>) => {
-      const row = buildThreadListRowItems({
-        items: blocked.items,
-        pendingTasks: [],
-        snoozeLabelNow: NOW,
-        ...(muteEnvironmentIds ? { muteEnvironmentIds } : {}),
-      }).find((item) => item.key === `list-thread:${environmentId}:blocked`);
-      if (row?.type !== "list-thread") throw new Error("missing blocked row");
-      return row.snoozePresetMinute;
-    };
-    expect(minute()).toBeUndefined();
-    expect(minute(new Set([environmentId]))).toBe(NOW);
-  });
-
   it("notices a trailing-divider flip caused by a neighbour change", () => {
     const threadA = makeThread({ id: ThreadId.make("flip-a"), title: "flip a" });
     const threadB = makeThread({ id: ThreadId.make("flip-b"), title: "flip b" });
@@ -1881,14 +1858,6 @@ describe("thread multi-select state and bulk action planning", () => {
     const pruned = pruneThreadSelection(selectedAll, new Set(["env:a", "env:c"]));
     expect(pruned.active ? [...pruned.selectedKeys].toSorted() : []).toEqual(["env:a", "env:c"]);
 
-    // Pruning + deleting the last visible selected thread exits selection instead of leaving 0 visible selected rows.
-    const removedWithHiddenLeftover = removeSelectedThreadKeys(
-      selectedAll,
-      new Set(["env:a", "env:c"]),
-      new Set(["env:a", "env:c"]),
-    );
-    expect(removedWithHiddenLeftover).toEqual({ active: false });
-
     const deleting = beginThreadSelectionDelete(pruned);
     expect(deleting).toMatchObject({ active: true, phase: "deleting" });
     expect(toggleThreadSelection(deleting, "env:a")).toBe(deleting);
@@ -1913,8 +1882,6 @@ describe("thread multi-select state and bulk action planning", () => {
     );
     expect(finished).toEqual({ active: false });
 
-    const removed = removeSelectedThreadKeys(pruned, new Set(["env:a", "env:c"]));
-    expect(removed).toEqual({ active: false });
     expect(exitThreadSelection()).toEqual({ active: false });
   });
 

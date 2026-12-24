@@ -4,9 +4,10 @@ import type {
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
 import type { OlderSettledScope } from "@t3tools/client-runtime/state/threads";
-import type { EnvironmentId, ProjectId, ScopedProjectRef } from "@t3tools/contracts";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
-import { AsyncResult } from "effect/reactivity";
 import { useGT } from "gt-react-native";
 import { useMemo } from "react";
 
@@ -72,6 +73,9 @@ export interface ProjectDrawerData {
   /** Favorites Only, kept on this device; only a shared layout has favorites. */
   readonly favoritesOnly: boolean;
   readonly setFavoritesOnly: (favoritesOnly: boolean) => void;
+  /** Only projects with a thread working or waiting, kept on this device. */
+  readonly activeOnly: boolean;
+  readonly setActiveOnly: (activeOnly: boolean) => void;
   readonly newFolder: (projectKey: string | undefined, name: string) => void;
   readonly newThread: (row: ProjectSwitcherRow) => void;
   readonly renameProject: (row: ProjectSwitcherRow, title: string) => void;
@@ -160,6 +164,12 @@ export function useProjectDrawer(input: {
   const setFavoritesOnly = (favoritesOnly: boolean) => {
     void savePreferences({ projectDrawerFavoritesOnly: favoritesOnly });
   };
+  const activeOnly = AsyncResult.isSuccess(preferences)
+    ? preferences.value.projectDrawerActiveOnly === true
+    : false;
+  const setActiveOnly = (next: boolean) => {
+    void savePreferences({ projectDrawerActiveOnly: next });
+  };
 
   const model = buildProjectDrawerModel({
     rows: input.rows,
@@ -233,13 +243,18 @@ export function useProjectDrawer(input: {
     toggleFolder,
     favoritesOnly: favoritesOnlySaved && model.shared,
     setFavoritesOnly,
-    newFolder: (projectKey, name) =>
+    activeOnly,
+    setActiveOnly,
+    newFolder: (projectKey, name) => {
+      // The filtered lists have no folder rows, so the new one shows in the full list.
+      void savePreferences({ projectDrawerFavoritesOnly: false, projectDrawerActiveOnly: false });
       rail.apply({
         kind: "new-folder",
         folderId: uuidv4(),
         name,
         ...(projectKey === undefined ? {} : { projectKey }),
-      }),
+      });
+    },
     newThread: (row) => {
       if (row.project) input.onNewThreadInProject(row.project);
     },

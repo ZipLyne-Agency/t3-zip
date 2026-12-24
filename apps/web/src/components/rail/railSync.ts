@@ -4,9 +4,10 @@
  * rail and the desktop picks up the phone's changes live. The local store stays the source the
  * rail renders from; this only adopts the server's value or sends the device's.
  */
-import { AuthSettingsWriteScope } from "@t3tools/contracts";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import { AsyncResult, Atom } from "effect/reactivity";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
@@ -67,6 +68,7 @@ export function startProjectRailSync(): () => void {
   const unsubscribeServer = appAtomRegistry.subscribe(primaryLiveProjectRailAtom, sync.run);
   const unsubscribeStore = useProjectRailStore.subscribe((state, previous) => {
     if (
+      state.sort !== previous.sort ||
       state.layout !== previous.layout ||
       state.favoriteProjects !== previous.favoriteProjects ||
       state.hiddenProjects !== previous.hiddenProjects ||

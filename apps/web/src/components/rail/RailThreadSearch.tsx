@@ -7,6 +7,7 @@ import {
 } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
+  leadFor,
   nextShownOrder,
   threadSearchMatchKey,
   threadSearchSubject,
@@ -16,8 +17,8 @@ import {
   searchRailProjects,
   type RailProjectAway,
 } from "@t3tools/client-runtime/state/project-rail";
-import type { ScopedThreadRef } from "@t3tools/contracts";
-import { searchThreadList } from "@t3tools/client-runtime/state/thread-list";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { canLeadThreadList, searchThreadList } from "@t3tools/client-runtime/state/thread-list";
 import { foldSearchQuery, rankMessageMatches } from "@t3tools/shared/paletteSearch";
 import { useGT } from "gt-react";
 import {
@@ -27,6 +28,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
+import { useStore } from "zustand";
 
 import { useSidebarProjectGroups } from "../../hooks/useSidebarProjectGroups";
 import { useSidebarPendingFileDropStore } from "../../sidebarPendingFileDropStore";
@@ -44,6 +46,11 @@ import {
 } from "../chat/threadContextDrag";
 import { findForMessageMatch, openThreadFindOnQuery } from "../chat/threadFindStore";
 import { SidebarPointerSensor } from "../Sidebar.pointer";
+import {
+  activeSearchResultIndex,
+  createSearchHighlight,
+  searchResultElementId,
+} from "../sidebar/SidebarSearchResults";
 import { SidebarSearchResultRow } from "../sidebar/SidebarThreadRow";
 import { ThreadActionMenuAt } from "../tabs/ThreadTabStrip";
 import { TooltipProvider } from "../ui/tooltip";
@@ -51,8 +58,6 @@ import { EMPTY_RAIL_PROVIDER_ENTRIES, railProviderEntriesAtom } from "./railProv
 import { RailSearchProjectRow } from "./RailRows";
 import type { RailProject } from "./useRailModel";
 
-// The search field points at these ids (see `SidebarThreadHeader`), counting across both sections.
-const resultId = (index: number) => `sidebar-thread-search-result-${index}`;
 const projectResultKey = (projectKey: string) => `project:${projectKey}`;
 const threadResultKey = (threadKey: string) => `thread:${threadKey}`;
 // A press only becomes a drag past this distance, so a click on a result still opens it.
@@ -105,9 +110,12 @@ export function useRailThreadSearch(input: {
   const gt = useGT();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
-  const [highlightKey, setHighlightKey] = useState<string | null>(null);
+  // The search field reads the highlight too, counting across both sections.
+  const [searchHighlight] = useState(createSearchHighlight);
+  const highlight = useStore(searchHighlight);
   // Only the keys scroll the highlighted result into view; the pointer is already over it.
-  const [scrollToHighlight, setScrollToHighlight] = useState(false);
+  const setHighlight = (key: string | null, isKeyboard = false) =>
+    searchHighlight.setState({ key, isKeyboard, scrollIntoView: isKeyboard });
   const [menuRequest, setMenuRequest] = useState<{
     readonly id: number;
     readonly thread: EnvironmentThreadShell;
@@ -170,18 +178,20 @@ export function useRailThreadSearch(input: {
       thread,
     ]),
   );
+  const searchSubjectOf = (key: string) => {
+    const thread = threadByMatchKey.get(key);
+    return thread ? threadSearchSubject(thread, null) : undefined;
+  };
+  // oxlint-disable-next-line react/purity -- Recency ranking samples the clock when the search matches change, as in the classic sidebar.
+  const searchRankedAt = Date.now();
   const rankedServerMatches =
     threadSearch.matches.length === 0
       ? []
       : rankMessageMatches(
           threadSearch.matches,
-          (match) => {
-            const thread = threadByMatchKey.get(threadSearchMatchKey(match));
-            return thread ? threadSearchSubject(thread, null) : undefined;
-          },
+          (match) => searchSubjectOf(threadSearchMatchKey(match)),
           foldSearchQuery(query),
-          // oxlint-disable-next-line react/purity -- Recency ranking samples the clock when the search matches change, as in the classic sidebar.
-          Date.now(),
+          searchRankedAt,
           { picks: false },
         );
   const serverMatchByKey = new Map(
@@ -193,14 +203,25 @@ export function useRailThreadSearch(input: {
     threadSearch.query,
     [...serverMatchByKey.keys()],
     Number.POSITIVE_INFINITY,
+    {
+      locked: highlight.key !== null || threadSearch.isSettled,
+      canLead: (key) =>
+        canLeadThreadList({
+          match: serverMatchByKey.get(key),
+          subject: searchSubjectOf(key),
+          openThreadKey: input.routeThreadKey,
+          query: threadSearch.query,
+          now: searchRankedAt,
+        }),
+    },
   );
   if (messageOrder !== shownMessageOrder) setShownMessageOrder(messageOrder);
-  const { titleMatches, contentMatches } = searchThreadList(
+  const leadKey = leadFor(messageOrder, query);
+  const { results: threadResults, contentMatches } = searchThreadList(
     input.searchableThreads,
     query,
-    new Set(messageOrder.keys),
+    new Map(messageOrder.keys.map((key) => [key, { leads: key === leadKey }])),
   );
-  const threadResults = [...titleMatches, ...contentMatches];
   const projectResults = isSearching
     ? searchRailProjects(input.projects, query, (project) => project.group.displayName)
     : [];
@@ -228,11 +249,11 @@ export function useRailThreadSearch(input: {
   );
   const resultKeys = results.map((result) => result.key);
   // The highlight follows its row, so rows that arrive late do not move it under Enter.
-  const activeIndex = Math.max(0, highlightKey === null ? 0 : resultKeys.indexOf(highlightKey));
+  const activeIndex = activeSearchResultIndex(resultKeys, highlight.key, false);
 
   const clear = () => {
     setQuery("");
-    setHighlightKey(null);
+    setHighlight(null);
   };
   const selectProject = (project: RailProject) => {
     clear();
@@ -262,8 +283,10 @@ export function useRailThreadSearch(input: {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const step = event.key === "ArrowDown" ? 1 : -1;
-      setScrollToHighlight(true);
-      setHighlightKey(resultKeys[(activeIndex + step + results.length) % results.length] ?? null);
+      setHighlight(
+        resultKeys[(activeIndex + step + results.length) % results.length] ?? null,
+        true,
+      );
       return;
     }
     if (event.key === "Enter") {
@@ -311,10 +334,10 @@ export function useRailThreadSearch(input: {
                     project={project}
                     favorite={input.favoriteProjectKeys.includes(projectKey)}
                     awayLabel={away === null ? null : input.awayLabel(away)}
-                    resultId={resultId(index)}
+                    resultId={searchResultElementId(index)}
                     highlighted={activeIndex === index}
                     selected={input.selectedProjectKey === projectKey}
-                    onHighlight={() => setHighlightKey(projectResultKey(projectKey))}
+                    onHighlight={() => setHighlight(projectResultKey(projectKey))}
                     onSelect={() => selectProject(project)}
                   />
                 );
@@ -343,9 +366,11 @@ export function useRailThreadSearch(input: {
                       EMPTY_RAIL_PROVIDER_ENTRIES
                     }
                     isHighlighted={activeIndex === index}
-                    scrollIntoView={activeIndex === index && scrollToHighlight}
+                    isKeyboardHighlighted={activeIndex === index && highlight.isKeyboard}
+                    scrollIntoView={activeIndex === index && highlight.scrollIntoView}
                     isRouteActive={input.routeThreadKey === threadKey}
-                    resultId={resultId(index)}
+                    resultId={searchResultElementId(index)}
+                    resultIndex={index}
                     searchMatch={
                       matchByKey.get(
                         threadSearchMatchKey({
@@ -356,10 +381,7 @@ export function useRailThreadSearch(input: {
                     }
                     searchQuery={query}
                     searchMatchQuery={threadSearch.query}
-                    onHighlight={() => {
-                      setScrollToHighlight(false);
-                      setHighlightKey(threadResultKey(threadKey));
-                    }}
+                    onHighlight={() => setHighlight(threadResultKey(threadKey))}
                     onSelect={() => selectThread(thread)}
                     onContextMenu={(_threadRef, position) =>
                       setMenuRequest((current) => ({
@@ -396,13 +418,13 @@ export function useRailThreadSearch(input: {
     query,
     setQuery: (value: string) => {
       setQuery(value);
-      setHighlightKey(null);
+      setHighlight(null);
     },
     isSearching,
     onKeyDown,
     clear,
-    resultCount: results.length,
-    activeIndex,
+    resultKeys,
+    highlight: searchHighlight,
     resultsList,
   };
 }

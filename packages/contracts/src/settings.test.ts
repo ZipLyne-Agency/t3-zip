@@ -38,6 +38,13 @@ const encodeServerSettings = Schema.encodeSync(ServerSettings);
 const encodeServerSettingsPatch = Schema.encodeSync(ServerSettingsPatch);
 const decodeClaudeSettings = Schema.decodeUnknownSync(ClaudeSettings);
 
+describe("automatic settling", () => {
+  it("is off unless the user turns a rule on", () => {
+    expect(DEFAULT_SERVER_SETTINGS.sidebarAutoSettleAfterDays).toBeNull();
+    expect(DEFAULT_SERVER_SETTINGS.sidebarAutoSettleOnMerge).toBe(false);
+  });
+});
+
 describe("storage cleanup settings", () => {
   it("keeps cleanup disabled for existing installations", () => {
     expect(decodeServerSettings({}).worktreeCleanup).toBeNull();

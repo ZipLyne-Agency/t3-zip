@@ -1,11 +1,9 @@
-import {
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-  UsageLimitSourceId,
-} from "@t3tools/contracts";
+import { ZIPSWAP_SOURCE_ID } from "@t3tools/contracts/providerUsageLimits";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+import { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -23,6 +21,7 @@ import {
   usageLimitDisplayPercent,
   resolveNewThreadModelSelection,
   unshownFailedHubAccounts,
+  zipSwapAccountGroups,
 } from "./usageLimits.ts";
 
 const now = Date.parse("2026-09-03T12:00:00.000Z");
@@ -661,6 +660,23 @@ describe("pools", () => {
     const sources = collectHttpQuotaSources(input);
     expect(sources.map((quotaSource) => quotaSource.label)).toEqual(labels);
     expect(sources.at(-1)?.quotaAccounts?.[0]?.label).toBe("2026-09-03T11:30:00.000Z");
+  });
+
+  it("groups ZipSwap's accounts by provider and leaves other sources alone", () => {
+    const codex = ProviderDriverKind.make("codex");
+    const account = (id: string, driver?: typeof codex) => ({
+      id,
+      label: id,
+      windows: [],
+      ...(driver ? { zipSwap: { driver, active: false, next: false, limited: false } } : {}),
+    });
+    const quotaAccounts = [account("b", claude), account("x", codex), account("a", claude)];
+    const groups = zipSwapAccountGroups({ id: ZIPSWAP_SOURCE_ID, quotaAccounts });
+    expect(groups?.map(({ driver, accounts }) => [driver, accounts.map(({ id }) => id)])).toEqual([
+      [claude, ["b", "a"]],
+      [codex, ["x"]],
+    ]);
+    expect(zipSwapAccountGroups({ id: source.id, quotaAccounts: [account("q")] })).toBeNull();
   });
 
   it("names a failed account of a hub shared by two environments once", () => {

@@ -12,12 +12,16 @@ import {
   LayoutGridIcon,
   MoreHorizontalIcon,
   PencilIcon,
+  PowerOffIcon,
   SquarePenIcon,
   SquareTerminalIcon,
   StarIcon,
   StarOffIcon,
+  Trash2Icon,
+  UserRoundCogIcon,
 } from "lucide-react";
-import type { EnvironmentId } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT, useMessages, plural, part } from "gt-react";
 import { useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 
@@ -26,6 +30,7 @@ import { requestCustomSnooze } from "../customSnoozeDialogStore";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { pickSnoozePreset, resolveSnoozePresets } from "../Sidebar.snooze";
 import { useClientSettings } from "../../hooks/useSettings";
+import { useEnvironmentsWithScope } from "../../state/session";
 import { TopStatusIcon } from "../sidebar/SidebarThreadRow";
 import { WORKING_ICON_MOTION } from "../tabs/threadTabs.logic";
 import { Button } from "../ui/button";
@@ -54,13 +59,12 @@ import {
 } from "./railLayout.logic";
 import {
   railNeedsLabel,
-  railStatusDots,
   summarizeRailCounts,
   summarizeRailFolder,
   type RailCounts,
-  type RailDotState,
   type RailTopStatus,
 } from "./railStatus.logic";
+import { useProjectManager } from "./useProjectManager";
 import type { RailProject } from "./useRailModel";
 
 const NO_FOLDER = "__none__";
@@ -80,6 +84,8 @@ export interface RailRowActions {
   readonly finishProjectRename: (projectKey: string, name: string | null) => void;
   readonly removeFolder: (folderId: string) => void;
   readonly hideProject: (projectKey: string) => void;
+  /** Asks, then deletes the project and its threads. Files on disk stay. */
+  readonly removeProject: (projectKey: string) => void;
   /** Takes the project off the rail until `until`; see the rail store. */
   readonly snoozeProject: (projectKey: string, until: string) => void;
   readonly setFavorite: (projectKey: string, favorite: boolean) => void;
@@ -127,38 +133,36 @@ export function NoProjectChip(props: { className?: string }) {
 
 /**
  * A row's surface, as the classic sidebar draws its rows: the active row filled and the rest
- * filled only on hover. Folder rows are one line, 32px tall; project rows add a detail line.
+ * filled only on hover. Rows are one line, 32px tall, and grow only when a name or its counts need a second.
  */
-function railRowClassName(active: boolean, lines: 1 | 2 = 1) {
+function railRowClassName(active: boolean) {
   return cn(
-    lines === 1 ? "h-8" : "min-h-11 py-1",
-    "flex w-full cursor-pointer items-center gap-2.5 rounded-md pr-(--sidebar-row-content-inset) text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+    "flex min-h-8 w-full py-1 cursor-pointer items-center gap-2.5 rounded-md pr-(--sidebar-row-content-inset) text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
     active
       ? "bg-sidebar-row-active text-sidebar-foreground light:ring-1 light:ring-inset light:ring-sidebar-border/70"
       : "bg-transparent text-sidebar-foreground hover:bg-sidebar-row-hover",
   );
 }
 
-/** Trailing status, hidden under the ⋯ button while the row is hovered or its menu is open. */
 /**
- * The row's right edge: its counts on the first line and, under them, how long ago a thread
- * changed, so every row puts the time in the same place.
+ * The row's right edge: what is going on in it, then how long ago a thread changed. The counts
+ * stay put at all times; only the time gives its place to the ⋯ button.
  */
-function RailTrailing(props: { menuOpen: boolean; age?: string | null; children: ReactNode }) {
+function RailTrailing(props: { menuOpen: boolean; project: RailProject | null }) {
+  const { project } = props;
+  if (project === null) return null;
   return (
-    <span
-      className={cn(
-        "flex shrink-0 flex-col items-end group-hover/rail-item:invisible group-focus-within/rail-item:invisible pointer-coarse:invisible",
-        props.menuOpen && "invisible",
-      )}
-    >
-      <span className="flex h-5 items-center gap-1.5">{props.children}</span>
-      {props.age ? (
+    <span className="flex shrink-0 items-center gap-2">
+      <RailStats counts={project.counts} topStatus={project.topStatus} running={project.running} />
+      {project.age ? (
         <span
           aria-hidden
-          className="text-2xs leading-4 tabular-nums text-sidebar-muted-foreground/70"
+          className={cn(
+            "min-w-5 text-right text-2xs leading-4 tabular-nums text-sidebar-muted-foreground group-hover/rail-item:invisible group-has-[[data-row-menu]:focus-within]/rail-item:invisible pointer-coarse:invisible",
+            props.menuOpen && "invisible",
+          )}
         >
-          {props.age}
+          {project.age}
         </span>
       ) : null}
     </span>
@@ -253,50 +257,27 @@ function RailStats(props: {
   );
 }
 
-const DOT_CLASS_NAME: Record<RailDotState, string> = {
-  needs: "bg-warning",
-  failed: "bg-destructive",
-  working: "bg-info motion-safe:animate-pulse",
-  done: "bg-success",
-  quiet: "bg-sidebar-muted-foreground/35",
-};
-
-/** One small dot per open thread: amber needs you, red failed, blue working, green done. */
-function RailStatusDots(props: { counts: RailCounts }) {
-  const { dots, overflow } = railStatusDots(props.counts);
-  return (
-    <span aria-hidden className="flex shrink-0 items-center gap-0.5">
-      {dots.map((dot) => (
-        <span key={dot.key} className={cn("size-1.5 rounded-full", DOT_CLASS_NAME[dot.state])} />
-      ))}
-      {overflow > 0 ? (
-        <span className="ps-0.5 text-2xs leading-4 tabular-nums text-sidebar-muted-foreground/70">
-          +{overflow}
-        </span>
-      ) : null}
-    </span>
-  );
-}
-
 /**
- * A project row's name and detail line; the name keeps the star of a favorite. The detail line
- * shows each open thread's state as a dot; the time sits at the row's right edge.
+ * A project row's name, with the star of a favorite. The open-thread summary is read out but not
+ * drawn: the counts at the row's right edge show what is going on.
  */
 function RailRowText(props: {
   name: string;
   detail: string;
-  counts: RailCounts | null;
   favorite?: boolean;
+  /** Why the rail does not list the project: beside the name, or below a name it would squeeze. */
+  note?: string | null;
   /** No Project and All Projects: views above the project list, named in a heavier weight. */
   emphasized?: boolean;
+  /** The row's counts. They drop to a second line before they would squeeze the name. */
+  children?: ReactNode;
 }) {
   const gt = useGT();
-  const open = props.counts?.open ?? 0;
   return (
-    <span className="flex min-w-0 flex-1 flex-col">
-      <span className="flex min-w-0 items-center gap-1">
+    <span className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-x-2">
+      <span className="flex min-w-0 flex-auto items-center gap-1">
         <span
-          className={cn("min-w-0 truncate text-sm leading-5", props.emphasized && "font-medium")}
+          className={cn("min-w-0 text-sm leading-5 break-words", props.emphasized && "font-medium")}
         >
           {props.name}
         </span>
@@ -307,17 +288,14 @@ function RailRowText(props: {
             className="size-3 shrink-0 fill-current text-sidebar-muted-foreground"
           />
         ) : null}
+        <span className="sr-only">, {props.detail}</span>
       </span>
-      {open === 0 || props.counts === null ? (
-        <span className="truncate text-2xs leading-4 text-sidebar-muted-foreground/70">
-          {props.detail}
+      {props.note ? (
+        <span className="shrink-0 text-2xs leading-4 text-sidebar-muted-foreground/70">
+          {props.note}
         </span>
-      ) : (
-        <span className="flex h-4 min-w-0 items-center gap-1.5">
-          <span className="sr-only">{props.detail}</span>
-          <RailStatusDots counts={props.counts} />
-        </span>
-      )}
+      ) : null}
+      {props.children}
     </span>
   );
 }
@@ -391,8 +369,9 @@ function RowMenu(props: {
 function RowMenuSlot(props: { open: boolean; children: ReactNode; className?: string }) {
   return (
     <span
+      data-row-menu
       className={cn(
-        "absolute inset-y-0 right-1.5 flex items-center opacity-0 group-hover/rail-item:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100",
+        "absolute inset-y-0 right-1.5 flex items-end pb-1.5 opacity-0 group-hover/rail-item:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100",
         props.open && "opacity-100",
         props.className,
       )}
@@ -437,10 +416,10 @@ function useRailDnd(row: RailDropRow, drag: RailDragItem | null, drop: RailDrop 
 export function RailProjectRow(props: {
   project: RailProject;
   favorite: boolean;
-  /** False in the Favorites view, where the order shown is not the rail's own. */
+  /** False in Favorites and A to Z, where the order shown is not the rail's own. */
   draggable?: boolean;
   folderId: string | null;
-  /** The folder its menu shows selected, when the row is listed outside it (Favorites). */
+  /** The folder its menu shows selected, when the row is listed outside it (Favorites, A to Z). */
   menuFolderId?: string | null;
   lastRowKey: string;
   selected: boolean;
@@ -453,9 +432,13 @@ export function RailProjectRow(props: {
 }) {
   const { project, folderId, actions } = props;
   const gt = useGT();
-  const { group, counts } = project;
+  const { group } = project;
   const projectKey = group.projectKey;
   const menu = useRowMenu();
+  const manager = useProjectManager(group);
+  const operable = useEnvironmentsWithScope(group.memberProjects, AuthOrchestrationOperateScope);
+  const canRemove =
+    !group.isScratch && group.memberProjects.every((member) => operable.has(member.environmentId));
   const { setNodeRef, listeners, isDragging, line } = useRailDnd(
     { kind: "project", projectKey, folderId, lastRowKey: props.lastRowKey },
     props.draggable === false || props.renaming ? null : { kind: "project", projectKey },
@@ -470,7 +453,7 @@ export function RailProjectRow(props: {
       {props.renaming ? (
         <div
           className={cn(
-            "flex h-11 items-center gap-2.5 pr-(--sidebar-row-content-inset)",
+            "flex h-8 items-center gap-2.5 pr-(--sidebar-row-content-inset)",
             folderId === null ? "pl-(--sidebar-row-content-inset)" : "pl-6",
           )}
         >
@@ -491,20 +474,14 @@ export function RailProjectRow(props: {
           }}
           onContextMenu={menu.openAt}
           className={cn(
-            railRowClassName(props.selected, 2),
+            railRowClassName(props.selected),
             folderId === null ? "pl-(--sidebar-row-content-inset)" : "pl-6",
           )}
         >
           <ProjectFavicon project={group} className="size-4 shrink-0" />
-          <RailRowText
-            name={group.displayName}
-            detail={project.detail}
-            counts={project.counts}
-            favorite={props.favorite}
-          />
-          <RailTrailing menuOpen={menu.open} age={project.age}>
-            <RailStats counts={counts} topStatus={project.topStatus} running={project.running} />
-          </RailTrailing>
+          <RailRowText name={group.displayName} detail={project.detail} favorite={props.favorite}>
+            <RailTrailing menuOpen={menu.open} project={project} />
+          </RailRowText>
         </button>
       )}
       {props.renaming ? null : (
@@ -526,6 +503,28 @@ export function RailProjectRow(props: {
               {props.favorite ? <StarOffIcon /> : <StarIcon />}
               {props.favorite ? gt`Remove from Favorites` : gt`Add to Favorites`}
             </MenuItem>
+            {manager.supported ? (
+              <>
+                <MenuSeparator />
+                {manager.enabled ? (
+                  <>
+                    <MenuItem onClick={manager.open}>
+                      <UserRoundCogIcon />
+                      <T>Open Manager</T>
+                    </MenuItem>
+                    <MenuItem onClick={() => manager.setEnabled(false)}>
+                      <PowerOffIcon />
+                      <T>Turn Off Manager</T>
+                    </MenuItem>
+                  </>
+                ) : (
+                  <MenuItem onClick={() => manager.setEnabled(true)}>
+                    <UserRoundCogIcon />
+                    <T>Turn On Manager</T>
+                  </MenuItem>
+                )}
+              </>
+            ) : null}
             <MenuSeparator />
             <MenuItem
               disabled={!props.canMoveUp}
@@ -591,6 +590,12 @@ export function RailProjectRow(props: {
               <EyeOffIcon />
               <T>Hide Project</T>
             </MenuItem>
+            {canRemove ? (
+              <MenuItem variant="destructive" onClick={() => actions.removeProject(projectKey)}>
+                <Trash2Icon />
+                <T>Remove Project…</T>
+              </MenuItem>
+            ) : null}
           </RowMenu>
         </RowMenuSlot>
       )}
@@ -846,24 +851,16 @@ export function RailNoProjectRow(props: {
         aria-current={props.selected ? "true" : undefined}
         onClick={props.onOpen}
         onContextMenu={menu.openAt}
-        className={cn(railRowClassName(props.selected, 2), "pl-(--sidebar-row-content-inset)")}
+        className={cn(railRowClassName(props.selected), "pl-(--sidebar-row-content-inset)")}
       >
         <NoProjectChip className="size-4 rounded-sm text-3xs" />
         <RailRowText
           name={gt`No Project`}
           detail={props.project?.detail ?? gt`No open threads`}
-          counts={props.project?.counts ?? null}
           emphasized
-        />
-        <RailTrailing menuOpen={menu.open} age={props.project?.age ?? null}>
-          {props.project ? (
-            <RailStats
-              counts={props.project.counts}
-              topStatus={props.project.topStatus}
-              running={props.project.running}
-            />
-          ) : null}
-        </RailTrailing>
+        >
+          <RailTrailing menuOpen={menu.open} project={props.project ?? null} />
+        </RailRowText>
       </button>
       <RowMenuSlot open={menu.open}>
         <RowMenu menu={menu} label={gt`Actions for No Project`} restoreFocus={() => true}>
@@ -920,7 +917,7 @@ export function RailViewRow(props: {
       type="button"
       aria-current={props.selected ? "true" : undefined}
       onClick={props.onOpen}
-      className={cn(railRowClassName(props.selected, 2), "pl-(--sidebar-row-content-inset)")}
+      className={cn(railRowClassName(props.selected), "pl-(--sidebar-row-content-inset)")}
     >
       <span
         aria-hidden
@@ -931,12 +928,10 @@ export function RailViewRow(props: {
       <RailRowText
         name={props.view === "all" ? gt`All Projects` : gt`Automations`}
         detail={summarizeRailCounts(props.counts)}
-        counts={props.counts}
         emphasized
-      />
-      <span className="flex shrink-0 items-center gap-1.5">
+      >
         <RailStats counts={props.counts} topStatus={null} running={props.running} />
-      </span>
+      </RailRowText>
     </button>
   );
 }
@@ -948,7 +943,7 @@ const scrollHighlightedResultIntoView = (node: HTMLLIElement | null) => {
 
 /**
  * A project in the rail's search results: the rail row's icon, name, star and counts. A hidden
- * or snoozed project says so on its second line, so it is clear why the rail does not list it.
+ * or snoozed project says so, so it is clear why the rail does not list it.
  */
 export function RailSearchProjectRow(props: {
   project: RailProject;
@@ -980,7 +975,7 @@ export function RailSearchProjectRow(props: {
         onPointerDown={(event) => event.preventDefault()}
         onClick={props.onSelect}
         className={cn(
-          railRowClassName(props.highlighted || props.selected, 2),
+          railRowClassName(props.highlighted || props.selected),
           "pl-(--sidebar-row-content-inset)",
         )}
       >
@@ -988,16 +983,15 @@ export function RailSearchProjectRow(props: {
         <RailRowText
           name={project.group.displayName}
           detail={props.awayLabel ?? project.detail}
-          counts={props.awayLabel === null ? project.counts : null}
+          note={props.awayLabel}
           favorite={props.favorite}
-        />
-        <span className="flex shrink-0 items-center gap-1.5">
+        >
           <RailStats
             counts={project.counts}
             topStatus={project.topStatus}
             running={project.running}
           />
-        </span>
+        </RailRowText>
       </button>
     </li>
   );

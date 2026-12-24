@@ -1,12 +1,26 @@
-import type { ConfirmDialogOptions, ConfirmDialogVariant } from "@t3tools/contracts";
+import type { ConfirmDialogOptions, ConfirmDialogVariant } from "@t3tools/contracts/ipc";
+import type { ReactNode } from "react";
 
 import { useThreadPopoutStore } from "./threadPopoutStore";
+
+/** T3 Zip: `allow` remembers the answer; `isAllowed` drops questions it already answers. */
+type AlwaysAllow = { readonly allow: () => void; readonly isAllowed: () => boolean };
 
 type Confirmation = {
   readonly message: string;
   readonly variant: ConfirmDialogVariant;
   readonly initialFocus: ConfirmDialogOptions["initialFocus"];
   readonly confirmLabel: string | undefined;
+  /** T3 Zip: adds Always Allow, which runs this and then confirms. */
+  readonly alwaysAllow: AlwaysAllow | undefined;
+  readonly details: ReactNode;
+};
+
+/** T3 Zip: what only the themed dialog can offer, on top of what the native one takes. */
+export type ThemedConfirmOptions = ConfirmDialogOptions & {
+  readonly alwaysAllow?: AlwaysAllow;
+  /** Scrolls between the question and the buttons. */
+  readonly details?: ReactNode;
 };
 
 type ConfirmDialogState =
@@ -26,10 +40,20 @@ function createConfirmDialogQueue() {
   }
 
   function showNext() {
+    // An app sends several calls at once; Always Allow on the first answers the rest.
+    while (pending[0]?.alwaysAllow?.isAllowed()) pending.shift()?.resolve(true);
     const next = pending[0];
     if (!next) return publish(idleState);
-    const { message, variant, initialFocus, confirmLabel } = next;
-    publish({ status: "confirming", message, variant, initialFocus, confirmLabel });
+    const { message, variant, initialFocus, confirmLabel, alwaysAllow, details } = next;
+    publish({
+      status: "confirming",
+      message,
+      variant,
+      initialFocus,
+      confirmLabel,
+      alwaysAllow,
+      details,
+    });
   }
 
   function reset() {
@@ -46,7 +70,7 @@ function createConfirmDialogQueue() {
         if (listeners.delete(listener) && listeners.size === 0) reset();
       };
     },
-    request(message: string, options?: ConfirmDialogOptions) {
+    request(message: string, options?: ThemedConfirmOptions) {
       if (listeners.size === 0) return undefined;
       return new Promise<boolean>((resolve) => {
         pending.push({
@@ -54,6 +78,8 @@ function createConfirmDialogQueue() {
           variant: options?.variant ?? "default",
           initialFocus: options?.initialFocus,
           confirmLabel: options?.confirmLabel,
+          alwaysAllow: options?.alwaysAllow,
+          details: options?.details,
           resolve,
         });
         if (state.status === "idle") showNext();
@@ -94,7 +120,7 @@ function workingWindow() {
 /** Undefined means no themed host is available. */
 export function requestConfirmDialog(
   message: string,
-  options?: ConfirmDialogOptions,
+  options?: ThemedConfirmOptions,
   view = workingWindow(),
 ): Promise<boolean> | undefined {
   if (view?.closed) return undefined;

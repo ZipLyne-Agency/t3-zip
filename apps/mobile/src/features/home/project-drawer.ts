@@ -26,9 +26,11 @@ import {
   sameSharedProjectRail,
   searchRailProjects,
   sharedProjectRailContentFromLocal,
+  sortRailEntries,
   type LocalProjectRail,
   type RailProjectAway,
   type RailRowEntry,
+  type RailSort,
   type SharedProjectRail,
 } from "@t3tools/client-runtime/state/project-rail";
 
@@ -72,9 +74,14 @@ export type ProjectDrawerItem =
 export interface ProjectDrawerModel {
   /** False without a shared rail: the recent-order list, and no layout actions. */
   readonly shared: boolean;
+  /** The user's own order, or A to Z, where Move Up and Move Down are off. */
+  readonly sort: RailSort;
   /** No Project, then All Projects. */
   readonly fixed: ReadonlyArray<ProjectSwitcherRow>;
-  /** The rail in order: folders with their projects after them, and loose projects. */
+  /**
+   * The rail in order: folders with their projects after them, and loose projects. A to Z lists
+   * every project by name, with no folder items.
+   */
   readonly items: ReadonlyArray<ProjectDrawerItem>;
   readonly folders: ReadonlyArray<{ readonly folderId: string; readonly name: string }>;
   readonly hidden: ReadonlyArray<ProjectSwitcherRow & { readonly key: string }>;
@@ -109,6 +116,7 @@ export function buildProjectDrawerModel(input: {
   if (input.rail === null) {
     return {
       shared: false,
+      sort: "manual",
       fixed: input.rows.fixed,
       items: projectRows.map((row) => ({
         kind: "project",
@@ -127,22 +135,27 @@ export function buildProjectDrawerModel(input: {
   const rowByKey = new Map(projectRows.map((row) => [row.key, row]));
   const knownKeys = projectRows.map((row) => row.key);
   const snoozedKeys = activeSnoozedProjectKeys(rail.snoozedProjects, input.nowMs);
-  const entries = buildRailEntries(localProjectRailFromShared(rail).layout, knownKeys, [
-    ...rail.hiddenProjects,
-    ...snoozedKeys,
-  ]);
+  const { layout, sort } = localProjectRailFromShared(rail);
+  const ownEntries = buildRailEntries(layout, knownKeys, [...rail.hiddenProjects, ...snoozedKeys]);
+  const entries = sortRailEntries(
+    ownEntries,
+    sort,
+    (projectKey) => rowByKey.get(projectKey)?.title ?? "",
+  );
+  const movable = sort === "manual";
   const favorites = new Set(rail.favoriteProjects);
   const items: ProjectDrawerItem[] = [];
   entries.forEach((entry, index) => {
-    const canMoveUp = index > 0;
-    const canMoveDown = index < entries.length - 1;
+    const canMoveUp = movable && index > 0;
+    const canMoveDown = movable && index < entries.length - 1;
     if (entry.kind === "project") {
       const row = rowByKey.get(entry.projectKey);
       if (!row) return;
       items.push({
         kind: "project",
         row,
-        folderId: null,
+        // In A to Z the project keeps its folder, though the folder is not a row.
+        folderId: folderOf(ownEntries, entry.projectKey)?.folderId ?? null,
         favorite: favorites.has(entry.projectKey),
         canMoveUp,
         canMoveDown,
@@ -173,9 +186,10 @@ export function buildProjectDrawerModel(input: {
   });
   return {
     shared: true,
+    sort,
     fixed: input.rows.fixed,
     items,
-    folders: entries.flatMap((entry) =>
+    folders: ownEntries.flatMap((entry) =>
       entry.kind === "folder" ? [{ folderId: entry.folderId, name: entry.name }] : [],
     ),
     hidden: rail.hiddenProjects.flatMap((key) => rowByKey.get(key) ?? []),
@@ -200,17 +214,24 @@ export function visibleProjectDrawerItems(
 }
 
 /**
- * Favorites Only, as the desktop rail's star shows it: the favorite projects in rail order,
- * folded folders included, without folder headings and without moving.
+ * The desktop rail's star and activity filters: the favorite projects, those with a thread
+ * working or waiting, or both, in rail order, folded folders included, without folder headings
+ * and without moving. The selected project stays in the active list, as on desktop.
  */
-export function favoriteProjectDrawerItems(
+export function filterProjectDrawerItems(
   items: ReadonlyArray<ProjectDrawerItem>,
+  filter: {
+    readonly favoritesOnly: boolean;
+    readonly activeOnly: boolean;
+    readonly selectedKey: string | null;
+  },
 ): ProjectDrawerItem[] {
-  return items.flatMap((item) =>
-    item.kind === "project" && item.favorite
-      ? [{ ...item, canMoveUp: false, canMoveDown: false }]
-      : [],
-  );
+  return items.flatMap((item) => {
+    if (item.kind !== "project") return [];
+    if (filter.favoritesOnly && !item.favorite) return [];
+    if (filter.activeOnly && !item.row.active && item.row.key !== filter.selectedKey) return [];
+    return [{ ...item, canMoveUp: false, canMoveDown: false }];
+  });
 }
 
 /** What a change needs to know about the phone: its projects, and the time. */
@@ -221,6 +242,7 @@ export interface ProjectRailChangeContext {
 }
 
 export type ProjectRailChange =
+  | { readonly kind: "sort"; readonly sort: RailSort }
   | {
       readonly kind: "step-project";
       readonly projectKey: string;
@@ -277,6 +299,8 @@ function applyProjectRailChange(
   const withLayout = (layout: LocalProjectRail["layout"]) =>
     layout === local.layout ? local : { ...local, layout };
   switch (change.kind) {
+    case "sort":
+      return change.sort === local.sort ? local : { ...local, sort: change.sort };
     case "step-project": {
       const entries = railEntries(local, context);
       const folder = folderOf(entries, change.projectKey);
@@ -312,13 +336,16 @@ function applyProjectRailChange(
       );
     }
     case "new-folder":
-      return withLayout(
-        createRailFolder(local.layout, {
+      return {
+        ...local,
+        // A to Z has no folder rows, so the new one shows in the user's own order.
+        sort: "manual",
+        layout: createRailFolder(local.layout, {
           folderId: change.folderId,
           name: change.name,
           ...(change.projectKey === undefined ? {} : { projectKey: change.projectKey }),
         }),
-      );
+      };
     case "rename-folder":
       return withLayout(renameRailFolder(local.layout, change.folderId, change.name));
     case "remove-folder":

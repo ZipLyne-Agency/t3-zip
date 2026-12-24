@@ -1,8 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentPresentation } from "@t3tools/client-runtime/connection";
-import { AuthSettingsWriteScope, type EnvironmentId } from "@t3tools/contracts";
+import * as Atom from "effect/reactivity/Atom";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime";
-import { Atom } from "effect/reactivity";
 import { useGT } from "gt-react-native";
 import { useEffect, useEffectEvent } from "react";
 

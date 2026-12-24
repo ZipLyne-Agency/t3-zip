@@ -26,7 +26,7 @@ function NewThreadLinkRoute() {
       </SidebarInset>
     );
   }
-  return <NewThreadLinkView key={search} link={parsed.value} />;
+  return <NewThreadLinkView key={search} link={parsed.value} search={search} />;
 }
 
 export const Route = createFileRoute("/_chat/new")({

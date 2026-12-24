@@ -164,6 +164,26 @@ export function buildRailEntries(
   });
 }
 
+/** `manual` is the user's own order; `name` is A to Z. */
+export type RailSort = "manual" | "name";
+
+/**
+ * The rows in the chosen order. A to Z is one list of every project by name, whichever folder
+ * holds it, so folders are not rows in it. The stored layout is not touched, so going back to
+ * `manual` brings back the user's order and folders.
+ */
+export function sortRailEntries(
+  entries: readonly RailRowEntry[],
+  sort: RailSort,
+  projectName: (projectKey: string) => string,
+): readonly RailRowEntry[] {
+  if (sort === "manual") return entries;
+  const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+  return railProjectOrder(entries)
+    .sort((left, right) => collator.compare(projectName(left), projectName(right)))
+    .map((projectKey) => ({ kind: "project", projectKey }));
+}
+
 /** Project keys in the order the rail shows them, folded folders included. */
 export function railProjectOrder(entries: readonly RailRowEntry[]): string[] {
   return entries.flatMap((entry) =>

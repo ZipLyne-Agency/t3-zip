@@ -13,7 +13,7 @@ import {
   type PromptStashEntry,
   MAX_STASH_ENTRIES,
 } from "./promptStashStore";
-import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   collectAssistantCitations,
   serializeAssistantCitation,

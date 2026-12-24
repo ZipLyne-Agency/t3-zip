@@ -4,7 +4,7 @@ import {
   buildProjectDrawerModel,
   editSharedProjectRail,
   effectiveProjectRail,
-  favoriteProjectDrawerItems,
+  filterProjectDrawerItems,
   primaryProjectRail,
   projectsToBringBack,
   visibleProjectDrawerItems,
@@ -71,6 +71,30 @@ function shape(model: ReturnType<typeof buildProjectDrawerModel>) {
 }
 
 describe("project drawer rows", () => {
+  it("lists every project A to Z, whatever its folder, without losing the order", () => {
+    const manual = rail({ layout: { ...rail().layout, top: ["p:d", "f:work", "p:a"] } });
+    const context = { knownProjectKeys, nowMs: NOW_MS };
+    const byName = editSharedProjectRail(manual, { kind: "sort", sort: "name" }, context)!;
+    const model = (shared: SharedProjectRail) =>
+      buildProjectDrawerModel({
+        rows: { fixed, recent },
+        rail: shared,
+        collapsedFolders: new Set(),
+        nowMs: NOW_MS,
+      });
+    expect(shape(model(byName))).toEqual(["a", "  b", "  c*", "d", "e"]);
+    expect(model(byName).folders).toEqual([{ folderId: "work", name: "Work" }]);
+    expect(model(byName).items.some((item) => item.canMoveUp || item.canMoveDown)).toBe(false);
+    const back = editSharedProjectRail(byName, { kind: "sort", sort: "manual" }, context)!;
+    expect(shape(model(back))).toEqual(["d", "[Work 2/3]", "  b", "  c*", "a", "e"]);
+    const withFolder = editSharedProjectRail(
+      byName,
+      { kind: "new-folder", folderId: "new", name: "New" },
+      context,
+    )!;
+    expect(withFolder.sort).toBe("manual");
+  });
+
   it("follows the shared order, skips unknown keys and appends new projects", () => {
     const model = buildProjectDrawerModel({
       rows: { fixed, recent },
@@ -119,6 +143,23 @@ describe("project drawer rows", () => {
     ).toEqual(["a", "[Work]", "d", "e"]);
   });
 
+  it("lists only active projects and the selected one, and combines with favorites", () => {
+    const active = new Set(["b", "d"]);
+    const model = buildProjectDrawerModel({
+      rows: { fixed, recent: recent.map((row) => ({ ...row, active: active.has(row.key) })) },
+      rail: rail({ favoriteProjects: ["d", "c"] }),
+      collapsedFolders: new Set(["work"]),
+      nowMs: NOW_MS,
+    });
+    const keys = (favoritesOnly: boolean, selectedKey: string | null) =>
+      filterProjectDrawerItems(model.items, { favoritesOnly, activeOnly: true, selectedKey }).map(
+        (item) => item.kind === "project" && item.row.key,
+      );
+    expect(keys(false, null)).toEqual(["b", "d"]);
+    expect(keys(false, "a")).toEqual(["a", "b", "d"]);
+    expect(keys(true, null)).toEqual(["d"]);
+  });
+
   it("lists only favorites in rail order, folded folders included", () => {
     const model = buildProjectDrawerModel({
       rows: { fixed, recent },
@@ -126,7 +167,11 @@ describe("project drawer rows", () => {
       collapsedFolders: new Set(["work"]),
       nowMs: NOW_MS,
     });
-    const favorites = favoriteProjectDrawerItems(model.items);
+    const favorites = filterProjectDrawerItems(model.items, {
+      favoritesOnly: true,
+      activeOnly: false,
+      selectedKey: null,
+    });
     expect(
       visibleProjectDrawerItems(favorites).map((item) =>
         item.kind === "folder" ? `[${item.name}]` : item.row.key,

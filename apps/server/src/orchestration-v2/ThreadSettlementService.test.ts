@@ -1,11 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
-import {
-  ProjectId,
-  ProviderInstanceId,
-  RuntimeRequestId,
-  ThreadId,
-  type OrchestrationV2ThreadShell,
-} from "@t3tools/contracts";
+import { ProjectId, RunId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 
 import type * as ProjectionStore from "./ProjectionStore.ts";
@@ -178,6 +174,28 @@ describe("isAutoSettlementCandidate", () => {
     ).toBe(true);
     expect(
       ThreadSettlementService.isSnoozed(shell({ ...snoozed, snoozedUntil: at(-1) }), NOW_MS),
+    ).toBe(false);
+  });
+});
+
+describe("quietRunSettles", () => {
+  const runId = RunId.make("run-quiet");
+  const quiet = shell({ latestRunQuiet: true, latestRunId: runId });
+  const off = { sidebarAutoSettleOnMerge: false, sidebarAutoSettleAfterDays: null };
+
+  it("keeps a check that found nothing open while every settle rule is off", () => {
+    expect(ThreadSettlementService.quietRunSettles(quiet, runId, off)).toBe(false);
+    expect(
+      ThreadSettlementService.quietRunSettles(quiet, runId, {
+        ...off,
+        sidebarAutoSettleAfterDays: 7,
+      }),
+    ).toBe(true);
+    expect(
+      ThreadSettlementService.quietRunSettles(quiet, RunId.make("run-other"), {
+        ...off,
+        sidebarAutoSettleOnMerge: true,
+      }),
     ).toBe(false);
   });
 });

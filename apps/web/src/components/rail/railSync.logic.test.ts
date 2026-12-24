@@ -2,7 +2,7 @@ import type {
   SharedProjectRail,
   SharedProjectRailContent,
 } from "@t3tools/client-runtime/state/project-rail";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import { createProjectRailSync, type ServerProjectRail } from "./railSync.logic";

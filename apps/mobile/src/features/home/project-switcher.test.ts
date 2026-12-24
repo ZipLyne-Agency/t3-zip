@@ -1,6 +1,6 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { OpenThreadStatus } from "@t3tools/client-runtime/state/thread-status-filter";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -83,7 +83,11 @@ describe("buildProjectSwitcherRows", () => {
     const rows = buildProjectSwitcherRows({
       scopes,
       noProjectKey: "scratch",
-      entries: [entry(local, "app", "needs"), entry(local, "scratch", "failed")],
+      entries: [
+        entry(local, "app", "needs"),
+        entry(local, "scratch", "failed"),
+        entry(local, "site", "working"),
+      ],
       activityByScope: new Map([
         ["app", 1_000],
         ["site", Number.NEGATIVE_INFINITY],
@@ -107,6 +111,8 @@ describe("buildProjectSwitcherRows", () => {
       ["app", "App", 1, 1_000],
       ["site", "Site", 0, null],
     ]);
+    // Working counts as active, though it does not wait on the user.
+    expect(rows.recent.map((row) => row.active)).toEqual([true, true]);
   });
 
   it("leaves out No Project and Automations when nothing lists there", () => {

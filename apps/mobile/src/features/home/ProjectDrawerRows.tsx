@@ -11,10 +11,8 @@ import { RowPressable } from "../../components/ui/RowPressable";
 import { cn } from "../../lib/cn";
 import { formatCompactRelativeTime } from "@t3tools/client-runtime/relative-time";
 import { CustomSnoozeSheet } from "../threads/CustomSnoozeSheet";
-import {
-  resolveThreadListSnoozeMenuSelection,
-  resolveThreadListSnoozePresets,
-} from "../threads/threadList";
+import { resolveThreadListSnoozeMenuSelection } from "@t3tools/client-runtime/state/thread-list";
+import { resolveThreadListSnoozePresets } from "../threads/threadList";
 import { INDEFINITE_PROJECT_SNOOZE_UNTIL, type ProjectDrawerItem } from "./project-drawer";
 import {
   projectDrawerFolderMenu,
@@ -248,15 +246,13 @@ export function DrawerProjectRow(props: {
         setCustomSnoozeOpen(true);
         return;
       case "snooze-preset": {
-        const selection = resolveThreadListSnoozeMenuSelection(
-          {
-            event: action.event,
-            displayedPresets: snoozePresets,
-            now: new Date(),
-            presets,
-          },
-          m,
-        );
+        const selection = resolveThreadListSnoozeMenuSelection({
+          event: action.event,
+          displayedPresets: snoozePresets,
+          now: new Date(),
+          presets,
+          resolve: m,
+        });
         if (selection._tag === "selected") snooze(selection.preset.snoozedUntil);
         else if (selection._tag === "expired") {
           Dialog.alert(

@@ -14,6 +14,7 @@ import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 export {
   buildHomeProjectScopes,
   findHomeProjectScope,
+  homeProjectDisplayNamesByKey,
   homeProjectIconFallbacksByKey,
   resolveHomeProjectFilterScope,
   sortHomeProjectScopes,

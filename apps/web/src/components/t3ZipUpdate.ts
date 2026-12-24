@@ -1,4 +1,5 @@
-import type { DesktopUpdateState, ServerSettings } from "@t3tools/contracts";
+import type { DesktopUpdateState } from "@t3tools/contracts/ipc";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 
 import { APP_BASE_NAME } from "../branding";
 import { mSource, msg } from "gt-react";

@@ -199,11 +199,12 @@ function QueueRow(props: {
           <span
             className={cn(
               "truncate text-sm",
-              // The Clear and Settle buttons take the title's end on hover; it stops short of them.
+              // The buttons take the title's end on hover; it stops short of however many show.
               onSettle !== null
-                ? "group-hover/queue-row:pe-32 group-focus-within/queue-row:pe-32 pointer-coarse:pe-32"
-                : onClear !== null &&
-                    "group-hover/queue-row:pe-14 group-focus-within/queue-row:pe-14 pointer-coarse:pe-14",
+                ? "group-hover/queue-row:pe-17 group-focus-within/queue-row:pe-17 pointer-coarse:pe-17"
+                : onClear !== null
+                  ? "group-hover/queue-row:pe-12 group-focus-within/queue-row:pe-12 pointer-coarse:pe-12"
+                  : "group-hover/queue-row:pe-6 group-focus-within/queue-row:pe-6 pointer-coarse:pe-6",
             )}
           >
             {item.thread.title}
@@ -220,6 +221,7 @@ function QueueRow(props: {
       <RowHoverActions
         title={item.thread.title}
         active={props.active}
+        threadRef={item.tab.ref}
         revealClassName="group-hover/queue-row:opacity-100 group-focus-within/queue-row:opacity-100"
         onClear={onClear === null ? null : () => onClear(item)}
         onSettle={onSettle === null ? null : () => onSettle(item)}

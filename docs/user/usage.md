@@ -58,6 +58,16 @@ t3 usage cost --since 2026-09-01 --until 2026-09-26
   - Pure API-key accounts generally do not report subscription limits.
 - **Mobile widget**: Add the **Subscription usage** widget on iOS or Android to monitor Codex and Claude quotas from your home screen.
 
+## ZipSwap accounts (T3 Zip)
+
+On a Mac running [ZipSwap](https://github.com/ZipLyne-Agency/zipswap), T3 Zip and ZipSwap work together without setup:
+
+- **Usage → Limits** lists the Claude and Codex accounts saved in ZipSwap, with the one in use and the one ZipSwap would use next. **Switch** makes another account the default sign-in, from the desktop, browser, or phone.
+- When a thread stops at a limit, T3 Zip tells ZipSwap at once, so its auto-switch does not wait for the next reading.
+- After the sign-in changes, threads stopped at the old account's limit continue once the new account has room.
+
+ZipSwap keeps the sign-ins and decides when to switch. The two apps exchange account names, emails, and usage through a folder on that Mac, never tokens.
+
 ## Connect a CLIProxyAPI hub
 
 Open **Settings → Providers → Usage providers → Add hub**, choose the environment, and enter the hub URL and management key. Pools Codex, Claude, and Grok accounts under **Usage → Limits** (including Codex **Use reset**). Configure the provider's endpoint to the same URL if you want threads to display that hub's limits.

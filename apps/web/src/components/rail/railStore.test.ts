@@ -2,7 +2,7 @@ import { railProjectKeysForMembers } from "@t3tools/client-runtime/state/project
 import { describe, expect, it } from "vite-plus/test";
 
 import { setRailFolderCollapsed } from "./railLayout.logic";
-import { bringBackRailProject, useProjectRailStore } from "./railStore";
+import { bringBackRailProject, selectSharedProjectRail, useProjectRailStore } from "./railStore";
 
 describe("useProjectRailStore", () => {
   it("shows No Project at the bottom until the user moves it", () => {
@@ -53,6 +53,16 @@ describe("useProjectRailStore", () => {
     expect(useProjectRailStore.getState().hiddenProjects).not.toContain("b");
     store.setProjectFavorite("b", false);
     expect(useProjectRailStore.getState().favoriteProjects).toEqual([]);
+  });
+
+  it("sends the A to Z choice to the server and keeps the user's own order under it", () => {
+    const layout = { top: ["p:b", "p:a"], folders: {} };
+    useProjectRailStore.getState().replaceLayout(layout);
+    useProjectRailStore.setState({ sharedPendingSince: null });
+    useProjectRailStore.getState().setSort("name");
+    const state = useProjectRailStore.getState();
+    expect(state.sharedPendingSince).not.toBeNull();
+    expect(selectSharedProjectRail(state)).toMatchObject({ sort: "name", layout });
   });
 
   it("starts on All and remembers the chosen filter", () => {

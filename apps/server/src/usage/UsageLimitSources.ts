@@ -1,16 +1,18 @@
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import {
-  DEFAULT_PROVIDER_HEALTH_REFRESH_INTERVAL,
   HttpQuotaResponse,
   UsageLimitSourceError,
   type UsageLimitSourceConsumeResetCreditInput,
   type ProviderConsumeResetCreditResult,
-  type ProviderDriverKind,
-  type ServerSettings,
-  UsageLimitSourceConfig,
-  settingsSecretLiteral,
-  type UsageLimitSourceId,
   type UsageLimitSourceSnapshot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerUsageLimits";
+import {
+  DEFAULT_PROVIDER_HEALTH_REFRESH_INTERVAL,
+  UsageLimitSourceConfig,
+  type ServerSettings,
+} from "@t3tools/contracts/settings";
+import { settingsSecretLiteral } from "@t3tools/contracts/settingsSecretValue";
+import type { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
 import { resolveServerBackgroundActivitySettings } from "@t3tools/shared/backgroundActivitySettings";
 import { hubRoutes, windowLimitsModel } from "@t3tools/shared/usageLimits";
 import * as Context from "effect/Context";
@@ -25,13 +27,17 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as HttpClientError from "effect/http/HttpClientError";
-import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as SecretResolverLayer from "../secrets/SecretResolver.ts";
 import { resolveSettingsSecrets } from "../secrets/settingsSecretValue.ts";
 import * as Settings from "../serverSettings.ts";
+import * as ZipSwapLink from "../zipswap/ZipSwapLink.ts";
 import { makeCliproxyApi } from "./cliproxyApi.ts";
 
 const decodeHttpQuotaJson = Schema.decodeUnknownEffect(Schema.fromJsonString(HttpQuotaResponse));
@@ -416,7 +422,30 @@ export const make = Effect.gen(function* () {
   } satisfies UsageLimitSources["Service"];
 });
 
-export const layer = Layer.effect(UsageLimitSources, make).pipe(
+/** T3 Zip: adds the accounts ZipSwap holds to the sources from settings. */
+export const makeWithZipSwap = Effect.gen(function* () {
+  const sources = yield* make;
+  const link = yield* ZipSwapLink.ZipSwapLink;
+  const current = Effect.zipWith(sources.current, link.current, (fromSettings, status) => {
+    const zipSwap = ZipSwapLink.zipSwapSource(status);
+    return zipSwap === null ? fromSettings : [...fromSettings, zipSwap];
+  });
+  return {
+    ...sources,
+    current,
+    get streamChanges() {
+      return Stream.merge(
+        Stream.map(sources.streamChanges, () => undefined),
+        Stream.map(link.changes, () => undefined),
+      ).pipe(
+        Stream.mapEffect(() => current),
+        Stream.changesWith((previous, next) => samePlainValue(previous, next)),
+      );
+    },
+  } satisfies UsageLimitSources["Service"];
+});
+
+export const layer = Layer.effect(UsageLimitSources, makeWithZipSwap).pipe(
   Layer.provide(SecretResolverLayer.layer),
 );
 

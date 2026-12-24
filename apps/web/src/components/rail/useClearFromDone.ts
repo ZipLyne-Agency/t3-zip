@@ -1,5 +1,5 @@
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg } from "gt-react";
 
 import { showThreadUndoNotice } from "../../hooks/showThreadUndoNotice";

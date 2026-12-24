@@ -9,7 +9,7 @@ import { AppText } from "../../components/ui/AppText";
 import { RowPressable } from "../../components/ui/RowPressable";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../../state/olderSettledShelf";
-import { THREAD_LIST_SETTLED_PAGE_COUNT } from "../threads/threadList";
+import { THREAD_LIST_SETTLED_PAGE_COUNT } from "@t3tools/client-runtime/state/thread-list";
 import type { DrawerShelfKind } from "./drawer-shelves";
 import { isIndefiniteProjectSnooze } from "./project-drawer";
 import type { ProjectSwitcherRow } from "./project-switcher";

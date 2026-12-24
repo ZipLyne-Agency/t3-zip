@@ -18,6 +18,7 @@ import {
   removeRailProjectKey,
   snapshotRailFolder,
   type RailLayoutState,
+  sortRailEntries,
 } from "./projectRailLayout.ts";
 
 // Clients holds shop and crm, Personal holds t3, notes and site, blog sits on its own.
@@ -53,6 +54,38 @@ describe("materializeRailLayout", () => {
       [],
     );
     expect(layout.top).toEqual(["p:blog", "f:clients"]);
+  });
+});
+
+describe("sortRailEntries", () => {
+  const names: Record<string, string> = {
+    p1: "Site 10",
+    p2: "site 2",
+    p3: "Éclair",
+    p4: "zebra",
+    p5: "Apple",
+  };
+  const entries = buildRailEntries(
+    {
+      top: ["p:p4", "f:w", "p:p5", "f:c"],
+      folders: {
+        w: { name: "Work", collapsed: false, projects: ["p1", "p2"] },
+        c: { name: "clients", collapsed: true, projects: ["p3"] },
+      },
+    },
+    Object.keys(names),
+  );
+  const nameOf = (projectKey: string) => names[projectKey]!;
+
+  it("lists every project by name, whichever folder holds it", () => {
+    const sorted = sortRailEntries(entries, "name", nameOf);
+    expect(sorted.every((entry) => entry.kind === "project")).toBe(true);
+    // Apple, Éclair, site 2, Site 10, zebra.
+    expect(railProjectOrder(sorted)).toEqual(["p5", "p3", "p2", "p1", "p4"]);
+  });
+
+  it("leaves the user's own order alone", () => {
+    expect(sortRailEntries(entries, "manual", nameOf)).toEqual(entries);
   });
 });
 

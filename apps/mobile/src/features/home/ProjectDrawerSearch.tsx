@@ -1,6 +1,6 @@
 import type { EnvironmentThreadSearchMatch } from "@t3tools/client-runtime/state/thread-search";
 import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
@@ -54,6 +54,8 @@ export function DrawerSearchResults(props: {
     environmentIds: drawer.searchEnvironmentIds,
     projectRefs: null,
     query,
+    // The drawer ranks its own rows and lists no lead, so no open thread needs excluding.
+    selectedThreadKey: null,
   });
 
   const projects = drawerProjectResults({

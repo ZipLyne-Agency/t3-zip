@@ -1,3 +1,4 @@
+import { ProjectRailSort } from "@t3tools/contracts/settings";
 import * as Schema from "effect/Schema";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
@@ -43,6 +44,8 @@ const PersistedRailSchema = Schema.Struct({
     folders: Schema.Record(Schema.String, RailFolderSchema),
   }),
   noProjectPosition: Schema.Literals(["top", "bottom"]),
+  // The user's own order or A to Z; added after the shared rail.
+  sort: Schema.optionalKey(ProjectRailSort),
   lastThreadByProject: Schema.Record(Schema.String, Schema.String),
   // Added after the first release; older saved state has neither.
   hiddenProjects: Schema.optionalKey(Schema.Array(Schema.String)),
@@ -56,6 +59,7 @@ const PersistedRailSchema = Schema.Struct({
     Schema.Literals(["all", "favorites", "waiting", "working", "done", "workingDone"]),
   ),
   favoritesOnly: Schema.optionalKey(Schema.Boolean),
+  activeOnly: Schema.optionalKey(Schema.Boolean),
   // The thread column beside the rail, added after the folders and filters.
   threadColumnOpen: Schema.optionalKey(Schema.Boolean),
   threadColumnScope: Schema.optionalKey(
@@ -91,6 +95,7 @@ const decodePersistedRail = Schema.decodeUnknownOption(PersistedRailSchema);
 const DEFAULT_RAIL: PersistedRail = {
   layout: EMPTY_RAIL_LAYOUT,
   noProjectPosition: "bottom",
+  sort: "manual",
   lastThreadByProject: {},
   hiddenProjects: [],
   shelvesCollapsed: false,
@@ -98,6 +103,7 @@ const DEFAULT_RAIL: PersistedRail = {
   snoozedProjects: {},
   filter: "all",
   favoritesOnly: false,
+  activeOnly: false,
   threadColumnOpen: true,
   threadColumnScope: null,
   sharedPendingSince: null,
@@ -169,6 +175,7 @@ interface ProjectRailStore extends PersistedRail {
   ) => void;
   readonly replaceLayout: (layout: RailLayoutState) => void;
   readonly setNoProjectPosition: (position: NoProjectPosition) => void;
+  readonly setSort: (sort: ProjectRailSort) => void;
   readonly rememberThread: (projectKey: string, threadKey: string) => void;
   /** Opens the folder holding a project. Call it before jumping into that project. */
   readonly revealProject: (projectKey: string) => void;
@@ -185,6 +192,8 @@ interface ProjectRailStore extends PersistedRail {
   readonly setProjectFavorite: (projectKey: string, favorite: boolean) => void;
   readonly setFilter: (filter: RailFilter) => void;
   readonly setFavoritesOnly: (favoritesOnly: boolean) => void;
+  /** Lists only projects with a thread working or waiting on the user. */
+  readonly setActiveOnly: (activeOnly: boolean) => void;
   readonly setThreadColumnOpen: (open: boolean) => void;
   /** Shows a project's threads (or every project's) in the column; see `resolveThreadColumnScope`. */
   readonly chooseThreadColumnScope: (scope: string, madeUnder: string | null) => void;
@@ -194,7 +203,13 @@ interface ProjectRailStore extends PersistedRail {
   readonly confirmSharedRail: (updatedAt: string) => void;
 }
 
-const SHARED_FIELDS = ["layout", "favoriteProjects", "hiddenProjects", "snoozedProjects"] as const;
+const SHARED_FIELDS = [
+  "sort",
+  "layout",
+  "favoriteProjects",
+  "hiddenProjects",
+  "snoozedProjects",
+] as const;
 
 /**
  * Stamps `sharedPendingSince` on any change to the shared fields' content, so the sync sends it.
@@ -217,7 +232,7 @@ function markSharedEdits(
 }
 
 /**
- * T3 Zip: folders, order, favorites, hidden and snoozed projects are shared with the phone
+ * T3 Zip: folders, order and sort, favorites, hidden and snoozed projects are shared with the phone
  * through the primary server's settings (see `railSync.ts`) and kept here too, so the rail shows
  * at once and works against servers without the field. The rest is device-local.
  */
@@ -254,6 +269,7 @@ export const useProjectRailStore = create<ProjectRailStore>()(
           }),
         replaceLayout: (layout) => set({ layout }),
         setNoProjectPosition: (noProjectPosition) => set({ noProjectPosition }),
+        setSort: (sort) => set({ sort }),
         rememberThread: (projectKey, threadKey) =>
           set((state) =>
             state.lastThreadByProject[projectKey] === threadKey
@@ -301,6 +317,7 @@ export const useProjectRailStore = create<ProjectRailStore>()(
           }),
         setFilter: (filter) => set({ filter }),
         setFavoritesOnly: (favoritesOnly) => set({ favoritesOnly }),
+        setActiveOnly: (activeOnly) => set({ activeOnly }),
         setThreadColumnOpen: (threadColumnOpen) => set({ threadColumnOpen }),
         chooseThreadColumnScope: (scope, madeUnder) =>
           set((state) =>
@@ -338,6 +355,7 @@ export const useProjectRailStore = create<ProjectRailStore>()(
       partialize: ({
         layout,
         noProjectPosition,
+        sort,
         lastThreadByProject,
         hiddenProjects,
         shelvesCollapsed,
@@ -345,6 +363,7 @@ export const useProjectRailStore = create<ProjectRailStore>()(
         snoozedProjects,
         filter,
         favoritesOnly,
+        activeOnly,
         threadColumnOpen,
         threadColumnScope,
         sharedPendingSince,
@@ -352,6 +371,7 @@ export const useProjectRailStore = create<ProjectRailStore>()(
       }) => ({
         layout,
         noProjectPosition,
+        sort,
         lastThreadByProject,
         hiddenProjects,
         shelvesCollapsed,
@@ -359,6 +379,7 @@ export const useProjectRailStore = create<ProjectRailStore>()(
         snoozedProjects,
         filter,
         favoritesOnly,
+        activeOnly,
         threadColumnOpen,
         threadColumnScope,
         sharedPendingSince,

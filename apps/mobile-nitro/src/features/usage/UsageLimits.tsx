@@ -2,7 +2,7 @@ import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { minuteTick } from "@t3tools/client-runtime/clock";
 import { providerClients } from "@t3tools/client-runtime/provider-clients";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   collectHttpQuotaSources,
   collectLimitAccounts,
@@ -14,13 +14,14 @@ import {
   type LimitAccount,
   type LimitPool,
   type LimitPoolWindow,
+  zipSwapAccountGroups,
 } from "@t3tools/shared/usageLimits";
 import {
   collectExternalUsageLinks,
   collectLimitNotices,
   cursorUsageWindowDetails,
 } from "@t3tools/shared/usageLimitsCopy";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 import { memo, type ReactNode, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useNavigation } from "nitro-ui-navigation";
@@ -52,6 +53,7 @@ import {
   limitsRefreshFailuresAtom,
   refreshEnvironmentLimits,
 } from "./usageLimitsRefresh.ts";
+import { ZipSwapAccounts } from "./ZipSwapAccounts.tsx";
 
 const PACE_LABEL = {
   ahead: msg("Ahead of pace"),
@@ -137,22 +139,39 @@ function AccountChip(props: { readonly email: string }) {
 const FILL = { position: "absolute", top: 0, bottom: 0, left: 0, right: 0 } as const;
 
 /** Where the window would be at an even burn rate, with a card-colored gap so it reads on any fill. */
-function PaceTick(props: { readonly timeLeft: number | null }) {
+function PaceTick(props: { readonly timeLeft: number | null; readonly notched?: boolean }) {
   const theme = useTheme();
   const fraction = paceTickFraction(props.timeLeft);
   if (fraction === null) return null;
+  const mark = (
+    <View
+      layout={{ width: 2, flex: 1 }}
+      style={{ background: theme.foreground, cornerRadius: 1 }}
+    />
+  );
   return (
     <View layout={{ ...FILL, flexDirection: "row" }} isUserInteractionEnabled={false}>
       {fraction > 0 ? <View layout={{ flex: fraction }} /> : null}
-      <View
-        layout={{ width: 6, alignItems: "center", paddingTop: 2, paddingBottom: 2 }}
-        style={{ background: theme.groupedCard }}
-      >
+      {props.notched ? (
+        <View layout={{ width: 6, justifyContent: "space-between" }}>
+          {[0, 1].map((edge) => (
+            <View
+              key={edge}
+              layout={{ height: 6, alignItems: "center", paddingTop: 1, paddingBottom: 1 }}
+              style={{ background: theme.groupedCard }}
+            >
+              {mark}
+            </View>
+          ))}
+        </View>
+      ) : (
         <View
-          layout={{ width: 2, flex: 1 }}
-          style={{ background: theme.foreground, cornerRadius: 1 }}
-        />
-      </View>
+          layout={{ width: 6, alignItems: "center", paddingTop: 2, paddingBottom: 2 }}
+          style={{ background: theme.groupedCard }}
+        >
+          {mark}
+        </View>
+      )}
       {fraction < 1 ? <View layout={{ flex: 1 - fraction }} /> : null}
     </View>
   );
@@ -271,6 +290,7 @@ function PoolWindowRow(props: {
               ) : null}
               <PaceTick
                 timeLeft={timeLeft === null ? null : usageLimitDisplayPercent(timeLeft, showUsed)}
+                notched={!single}
               />
             </>
           );
@@ -648,10 +668,22 @@ export function useUsageLimitBlocks(props: {
       return blocks;
     }
     for (const source of quotaSources) {
+      const zipSwapGroups = zipSwapAccountGroups(source);
       blocks.push({
         key: `limits:quota:${source.key}`,
         signature: JSON.stringify([source, now]),
-        node: <QuotaSourceCard source={source} now={now} />,
+        node: zipSwapGroups ? (
+          <View layout={CARD_SLOT_LAYOUT}>
+            <ZipSwapAccounts
+              label={source.label}
+              environmentId={source.environmentId}
+              groups={zipSwapGroups}
+              now={now}
+            />
+          </View>
+        ) : (
+          <QuotaSourceCard source={source} now={now} />
+        ),
       });
     }
     for (const pool of pools) {

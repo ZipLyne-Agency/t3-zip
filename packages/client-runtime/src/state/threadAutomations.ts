@@ -1,16 +1,17 @@
 // oxlint-disable effecttsgo/global-timers -- Settle gates run in web and native event handlers, outside an Effect runtime.
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import {
-  scheduledTaskThreadMode,
-  type EnvironmentId,
   type ScheduledTask,
   type ScheduledTaskListResult,
-  type ThreadId,
-} from "@t3tools/contracts";
+  scheduledTaskThreadMode,
+} from "@t3tools/contracts/scheduledTask";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { isThreadMuted, type ThreadMuteFields } from "@t3tools/shared/threadMute";
 import { mSource, msg, part, plural } from "gt-i18n";
 import type { M } from "gt-i18n";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 
 import { formatConjunctionList } from "../listFormat.ts";
 import type { EnvironmentThreadShell } from "./models.ts";

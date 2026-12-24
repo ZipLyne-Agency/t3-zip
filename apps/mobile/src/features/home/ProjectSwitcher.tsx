@@ -36,7 +36,7 @@ import { cn } from "../../lib/cn";
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import type { DrawerShelfKind } from "./drawer-shelves";
-import { favoriteProjectDrawerItems, visibleProjectDrawerItems } from "./project-drawer";
+import { filterProjectDrawerItems, visibleProjectDrawerItems } from "./project-drawer";
 import {
   CountPill,
   DRAWER_ICON_SIZE,
@@ -264,10 +264,13 @@ function DrawerBody(
   }));
 
   const searching = query.trim() !== "";
-  const { favoritesOnly } = drawer;
-  const listed = favoritesOnly
-    ? favoriteProjectDrawerItems(drawer.model.items)
+  const { favoritesOnly, activeOnly, selectedKey } = drawer;
+  const filtered = favoritesOnly || activeOnly;
+  const listed = filtered
+    ? filterProjectDrawerItems(drawer.model.items, { favoritesOnly, activeOnly, selectedKey })
     : drawer.model.items;
+  const projectItems = drawer.model.items.filter((item) => item.kind === "project");
+  const favoriteCount = projectItems.filter((item) => item.favorite).length;
   const items = visibleProjectDrawerItems(listed);
 
   return (
@@ -332,11 +335,24 @@ function DrawerBody(
                     ? gt({ context: "project switcher drawer title: favorites only" })`Favorites`
                     : gt({ context: "project switcher drawer title" })`Projects`}
               </AppText>
+              {panel === null && drawer.layoutActions ? (
+                <SortByNameButton
+                  on={drawer.model.sort === "name"}
+                  onChange={(on) => drawer.apply({ kind: "sort", sort: on ? "name" : "manual" })}
+                />
+              ) : null}
+              {panel === null ? (
+                <ActiveOnlyButton
+                  on={activeOnly}
+                  activeCount={projectItems.filter((item) => item.row.active).length}
+                  onChange={drawer.setActiveOnly}
+                />
+              ) : null}
               {/* Only a shared layout has favorites; the title takes the space, so nothing moves. */}
               {panel === null && drawer.model.shared ? (
                 <FavoritesOnlyButton
                   on={favoritesOnly}
-                  favoriteCount={favoriteProjectDrawerItems(drawer.model.items).length}
+                  favoriteCount={favoriteCount}
                   onChange={drawer.setFavoritesOnly}
                 />
               ) : null}
@@ -428,7 +444,7 @@ function DrawerBody(
                             <DrawerProjectRow
                               key={`project:${item.row.key}`}
                               item={item}
-                              flat={favoritesOnly}
+                              flat={filtered || drawer.model.sort === "name"}
                               drawer={drawer}
                               selected={item.row.key === drawer.selectedKey}
                               onPick={() => pick(item.row.key)}
@@ -436,9 +452,11 @@ function DrawerBody(
                             />
                           ),
                         )}
-                        {favoritesOnly && items.length === 0 ? (
+                        {filtered && items.length === 0 ? (
                           <AppText textRole="body" className="px-3 py-4 text-foreground-muted">
-                            {gt`No favorites yet. Hold a project and choose Add to Favorites.`}
+                            {favoritesOnly && favoriteCount === 0
+                              ? gt`No favorites yet. Hold a project and choose Add to Favorites.`
+                              : gt`Nothing is working or waiting for you.`}
                           </AppText>
                         ) : null}
                       </>
@@ -471,6 +489,63 @@ function DesktopUpdateLine() {
     <AppText textRole="footnote" className="px-5 pb-2 pt-1 text-foreground-muted">
       {note}
     </AppText>
+  );
+}
+
+/** The desktop rail's A to Z: every project by name, or the user's own order and folders. */
+function SortByNameButton(props: {
+  readonly on: boolean;
+  readonly onChange: (on: boolean) => void;
+}) {
+  const gt = useGT();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: props.on }}
+      accessibilityLabel={props.on ? gt`Back to My Order` : gt`Sort A to Z`}
+      onPress={() => props.onChange(!props.on)}
+      className={cn(
+        "h-11 w-11 items-center justify-center rounded-full active:opacity-60",
+        props.on && "bg-subtle-strong",
+      )}
+    >
+      <SymbolView
+        name="textformat"
+        size={18}
+        tintColorClassName={props.on ? "accent-foreground" : "accent-foreground-muted"}
+      />
+    </Pressable>
+  );
+}
+
+/** The desktop rail's activity button: lists only projects with a thread working or waiting. */
+function ActiveOnlyButton(props: {
+  readonly on: boolean;
+  readonly activeCount: number;
+  readonly onChange: (on: boolean) => void;
+}) {
+  const gt = useGT();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: props.on }}
+      accessibilityLabel={
+        props.on
+          ? gt`Show Quiet Projects`
+          : gt`Show Working or Waiting Only (${{ count: props.activeCount }})`
+      }
+      onPress={() => props.onChange(!props.on)}
+      className={cn(
+        "h-11 w-11 items-center justify-center rounded-full active:opacity-60",
+        props.on && "bg-subtle-strong",
+      )}
+    >
+      <SymbolView
+        name="waveform.path.ecg"
+        size={18}
+        tintColorClassName={props.on ? "accent-foreground" : "accent-foreground-muted"}
+      />
+    </Pressable>
   );
 }
 

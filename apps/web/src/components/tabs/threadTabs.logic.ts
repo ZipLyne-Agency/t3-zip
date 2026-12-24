@@ -1,5 +1,5 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { mSource, msg, plural, part } from "gt-react";
 
 import type { MessageResolver } from "../../i18n/messages";
@@ -12,7 +12,9 @@ import {
   buildRailEntries,
   type NoProjectPosition,
   type RailLayoutState,
+  type RailSort,
   railProjectOrder,
+  sortRailEntries,
 } from "../rail/railLayout.logic";
 import { isRailOpenThread, type OpenThreadStatus } from "../rail/railStatus.logic";
 import type { SidebarTopStatusIcon } from "../sidebar/SidebarThreadRow";
@@ -354,18 +356,27 @@ export function findThreadGroup<G extends Pick<SidebarProjectSnapshot, "memberPr
 }
 
 /**
- * Project groups in the order the rail shows them: the stored rail layout, with No Project at
+ * Project groups in the order the rail shows them: its own order or A to Z, with No Project at
  * the rail's chosen end. Groups the rail does not list yet go after the listed ones.
  */
 export function orderGroupsByRail<
-  G extends Pick<SidebarProjectSnapshot, "projectKey" | "isScratch">,
->(groups: ReadonlyArray<G>, layout: RailLayoutState, noProjectPosition: NoProjectPosition): G[] {
+  G extends Pick<SidebarProjectSnapshot, "projectKey" | "isScratch" | "displayName">,
+>(
+  groups: ReadonlyArray<G>,
+  rail: {
+    readonly layout: RailLayoutState;
+    readonly sort: RailSort;
+    readonly noProjectPosition: NoProjectPosition;
+  },
+): G[] {
   const projects = groups.filter((group) => !group.isScratch);
   const scratch = groups.filter((group) => group.isScratch);
+  const names = new Map(projects.map((group) => [group.projectKey, group.displayName]));
   const order = railProjectOrder(
-    buildRailEntries(
-      layout,
-      projects.map((group) => group.projectKey),
+    sortRailEntries(
+      buildRailEntries(rail.layout, [...names.keys()]),
+      rail.sort,
+      (projectKey) => names.get(projectKey) ?? "",
     ),
   );
   const rank = new Map(order.map((key, index) => [key, index]));
@@ -374,5 +385,5 @@ export function orderGroupsByRail<
       (rank.get(left.projectKey) ?? Number.MAX_SAFE_INTEGER) -
       (rank.get(right.projectKey) ?? Number.MAX_SAFE_INTEGER),
   );
-  return noProjectPosition === "top" ? [...scratch, ...ordered] : [...ordered, ...scratch];
+  return rail.noProjectPosition === "top" ? [...scratch, ...ordered] : [...ordered, ...scratch];
 }

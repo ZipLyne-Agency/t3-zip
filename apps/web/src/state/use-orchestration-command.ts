@@ -6,10 +6,10 @@ import type {
 import {
   AuthOrchestrationOperateScope,
   EnvironmentAuthorizationError,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useMessages, msg } from "gt-react";
 
 import { readEnvironmentScope, readEnvironmentScopeDenied } from "./session";
@@ -25,7 +25,8 @@ function hasLiveOperateGrant(environmentId: EnvironmentId): boolean {
 }
 
 /**
- * The check for settle, snooze and their undo, which queue while the environment is offline:
+ * The check for settle, snooze and their undo, which queue while the environment is offline, and
+ * for a thread a link starts, which can come before the session loads:
  * allowed until the host has answered without the scope. The server checks again when it syncs.
  */
 export function threadTriagePermitted(environmentId: EnvironmentId): boolean {

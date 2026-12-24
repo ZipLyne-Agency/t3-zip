@@ -87,22 +87,22 @@ export type ThreadColumnSectionId =
   | "new"
   | "opened"
   | "needs"
-  | "working"
   | "pinned"
   | "today"
   | "yesterday"
-  | "earlier";
+  | "earlier"
+  | "working";
 
 const SECTION_LABELS: Record<ThreadColumnSectionId, string> = {
   drafts: "Drafts",
   new: "New",
   opened: "Opened",
   needs: "Needs You",
-  working: "Working",
   pinned: "Pinned",
   today: "Today",
   yesterday: "Yesterday",
   earlier: "Earlier",
+  working: "Working",
 };
 
 export interface ThreadColumnSection<T> {
@@ -142,10 +142,9 @@ function startOfLocalDay(ms: number): number {
 }
 
 /**
- * Sections in reading order: drafts, needs you, working, pinned, then by day. Needs You lists
- * the longest waiting first, Working the latest started first, and the rest the newest. Drafts (new threads and threads
- * with unsent text, listed only there) show under every filter. Empty
- * sections are left out.
+ * Sections in reading order, empty ones left out. Working is last: a running thread wants nothing
+ * from you. Needs You lists the longest waiting first, Working the latest started, the rest the
+ * newest. Drafts (new threads and threads with unsent text) show only there, under every filter.
  */
 export function buildThreadColumnSections<T extends ThreadColumnItem>(
   items: readonly T[],
@@ -159,11 +158,11 @@ export function buildThreadColumnSections<T extends ThreadColumnItem>(
     new: [],
     opened: [],
     needs: [],
-    working: [],
     pinned: [],
     today: [],
     yesterday: [],
     earlier: [],
+    working: [],
   };
   for (const item of items) {
     // A thread with unsent text lists once, under Drafts, which every filter shows.
@@ -228,6 +227,20 @@ export function shownWorkingDoneSections<T>(
   workingCollapsed: boolean,
 ): ThreadColumnSection<T>[] {
   return workingCollapsed ? [...halves.done] : [...halves.done, ...halves.working];
+}
+
+/**
+ * The All list's running threads, taken out for the Working bar at the bottom of the column, and
+ * the sections above it.
+ */
+export function splitWorkingSection<T>(sections: readonly ThreadColumnSection<T>[]): {
+  readonly working: readonly T[];
+  readonly rest: ThreadColumnSection<T>[];
+} {
+  return {
+    working: sections.find(({ id }) => id === "working")?.items ?? [],
+    rest: sections.filter(({ id }) => id !== "working"),
+  };
 }
 
 export interface ThreadColumnProjectGroup<T> {

@@ -12,6 +12,7 @@ import {
   resolveThreadColumnFilter,
   resolveThreadColumnScope,
   shownWorkingDoneSections,
+  splitWorkingSection,
   threadColumnFits,
   type ThreadColumnItem,
 } from "./threadColumn.logic";
@@ -131,11 +132,24 @@ describe("buildThreadColumnSections", () => {
     expect(ids(buildThreadColumnSections(items, "all", NOW))).toEqual([
       ["drafts", ["draft"]],
       ["needs", ["ask-old", "ask-new"]],
-      ["working", ["run"]],
       ["pinned", ["pin"]],
       ["today", ["today-late", "seen", "today-early"]],
       ["yesterday", ["yesterday"]],
       ["earlier", ["old"]],
+      ["working", ["run"]],
+    ]);
+  });
+
+  it("takes the running threads out of All for the Working bar", () => {
+    const { working, rest } = splitWorkingSection(buildThreadColumnSections(items, "all", NOW));
+    expect(working.map((entry) => entry.key)).toEqual(["run"]);
+    expect(rest.map((section) => section.id)).toEqual([
+      "drafts",
+      "needs",
+      "pinned",
+      "today",
+      "yesterday",
+      "earlier",
     ]);
   });
 

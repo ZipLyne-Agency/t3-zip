@@ -1,11 +1,10 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type {
-  EnvironmentId,
-  KeybindingCommand,
-  ProjectId,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
-import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import {
+  type KeybindingCommand,
+  THREAD_JUMP_KEYBINDING_COMMANDS,
+} from "@t3tools/contracts/keybindings";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useAtomValue } from "@effect/atom-react";
 import { msg, useMessages } from "gt-react";
 import { useEffect } from "react";
@@ -129,7 +128,7 @@ function ThreadTabs(props: ThreadTabsProps) {
   // Projects in rail order, each project's tabs in tab order; reveals the project in the rail.
   const openNextNeedsYou = () => {
     const rail = useProjectRailStore.getState();
-    const ordered = orderGroupsByRail(source.groups, rail.layout, rail.noProjectPosition);
+    const ordered = orderGroupsByRail(source.groups, rail);
     // Automated threads list apart from their projects, so the jump reaches them last.
     const all = [false, true].flatMap((automated) =>
       ordered.flatMap((projectGroup) => {

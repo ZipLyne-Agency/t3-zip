@@ -4,7 +4,8 @@ import {
   type DoneSection,
   type OpenThreadStatus,
 } from "@t3tools/client-runtime/state/thread-status-filter";
-import type { EnvironmentId, ProjectId, ScopedProjectRef } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 
 import { scopedProjectKey } from "../../lib/scopedEntities";
 
@@ -17,7 +18,8 @@ export interface ProjectSwitcherStatusEntry {
 
 /**
  * How many open threads wait on the user (Needs You: waiting or failed), in all and per project
- * scope, by the same rule as the thread list's Needs You filter.
+ * scope, by the same rule as the thread list's Needs You filter, and the scopes with a thread
+ * waiting or working.
  */
 export function countWaitingThreadsByScope(input: {
   readonly scopes: ReadonlyArray<{
@@ -25,7 +27,11 @@ export function countWaitingThreadsByScope(input: {
     readonly projectRefs: ReadonlyArray<ScopedProjectRef>;
   }>;
   readonly entries: ReadonlyArray<ProjectSwitcherStatusEntry>;
-}): { readonly total: number; readonly byScope: ReadonlyMap<string, number> } {
+}): {
+  readonly total: number;
+  readonly byScope: ReadonlyMap<string, number>;
+  readonly activeScopes: ReadonlySet<string>;
+} {
   const scopeKeyByProject = new Map(
     input.scopes.flatMap((scope) =>
       scope.projectRefs.map(
@@ -34,16 +40,20 @@ export function countWaitingThreadsByScope(input: {
     ),
   );
   const byScope = new Map<string, number>();
+  const activeScopes = new Set<string>();
   let total = 0;
   for (const entry of input.entries) {
-    if (!matchesThreadStatusFilter(entry, "waiting")) continue;
-    total += 1;
+    const waiting = matchesThreadStatusFilter(entry, "waiting");
+    if (waiting) total += 1;
+    else if (!matchesThreadStatusFilter(entry, "working")) continue;
     const scopeKey = scopeKeyByProject.get(
       scopedProjectKey(entry.thread.environmentId, entry.thread.projectId),
     );
-    if (scopeKey !== undefined) byScope.set(scopeKey, (byScope.get(scopeKey) ?? 0) + 1);
+    if (scopeKey === undefined) continue;
+    activeScopes.add(scopeKey);
+    if (waiting) byScope.set(scopeKey, (byScope.get(scopeKey) ?? 0) + 1);
   }
-  return { total, byScope };
+  return { total, byScope, activeScopes };
 }
 
 export interface ProjectSwitcherRow {
@@ -52,6 +62,8 @@ export interface ProjectSwitcherRow {
   readonly kind: "all" | "automations" | "none" | "project";
   readonly title: string;
   readonly waitingCount: number;
+  /** A project row with a thread waiting on the user or working. */
+  readonly active?: boolean;
   /** When the scope was last active, for a project row. */
   readonly lastActiveMs: number | null;
   /** The project whose icon the row shows. */
@@ -122,6 +134,7 @@ export function buildProjectSwitcherRows(input: {
         kind: "project",
         title: scope.title,
         waitingCount: counts.byScope.get(scope.key) ?? 0,
+        active: counts.activeScopes.has(scope.key),
         lastActiveMs: activity !== undefined && Number.isFinite(activity) ? activity : null,
         project: scope.representative,
       };

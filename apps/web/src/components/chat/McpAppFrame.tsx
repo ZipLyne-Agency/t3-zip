@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId, TurnItemId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
 import {
   makeMcpAppHost,
   McpAppHostRefusal,
@@ -30,7 +30,12 @@ import { flushSync } from "react-dom";
 import { useLongLivedAssetUrl } from "~/assets/longLivedAssetUrls";
 import { useOpenLink } from "~/browser/useOpenLink";
 import { APP_BASE_NAME, APP_VERSION } from "~/branding";
-import { isConfirmDialogActive, requestConfirmDialog } from "~/confirmDialog";
+import {
+  isConfirmDialogActive,
+  requestConfirmDialog,
+  type ThemedConfirmOptions,
+} from "~/confirmDialog";
+import { allowMcpAppTool, isMcpAppToolAllowed } from "~/mcpAppApprovals";
 import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { Button } from "~/components/ui/button";
@@ -266,9 +271,9 @@ export function McpAppFrame(props: {
       };
     };
     // Return inline so approvals stay visible above the app.
-    const ask = async (message: string) => {
+    const ask = async (message: string, options?: Pick<ThemedConfirmOptions, "alwaysAllow">) => {
       flushSync(() => setDisplayMode("inline"));
-      const approved = await requestConfirmDialog(message);
+      const approved = await requestConfirmDialog(message, options);
       if (approved === undefined) {
         throw new McpAppHostRefusal({ message: "T3 could not ask for approval here." });
       }
@@ -307,9 +312,22 @@ export function McpAppFrame(props: {
         if (info._tag !== "Success") throw commandFailure(info);
         if (!info.value.callable)
           throw new McpAppHostRefusal({ message: "This app cannot call that tool." });
-        if (!info.value.readOnly) {
+        const approval = { environmentId, server: app.server, tool: name };
+        const { conversationThreadId } = readLive().props;
+        // With full access the agent runs this same tool without asking. An app repeats its
+        // calls each time its thread opens, so asking here would ask on every visit.
+        const fullAccess =
+          readThreadShell(scopeThreadRef(environmentId, conversationThreadId))?.runtimeMode ===
+          "full-access";
+        if (!info.value.readOnly && !fullAccess && !isMcpAppToolAllowed(approval)) {
           const approved = await ask(
             `${m(msg`Allow ${{ server: app.server }} to run ${{ tool: info.value.title ?? name }}?`)}\n${JSON.stringify(args, null, 2)}`,
+            {
+              alwaysAllow: {
+                allow: () => allowMcpAppTool(approval),
+                isAllowed: () => isMcpAppToolAllowed(approval),
+              },
+            },
           );
           if (approved !== true) throw new McpAppHostRefusal({ message: "Declined by the user." });
         }

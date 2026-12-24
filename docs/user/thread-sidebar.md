@@ -51,6 +51,8 @@ Enabled by default (**Settings → General → Working section**, per device). U
 
 On web and desktop, drag a thread in **Active** to change its position. When a thread returns from **Working**, it goes to the top of **Active**. The other threads keep their order.
 
+In T3 Zip's thread column, a project's **All** list keeps running threads in a **Working** bar at the bottom. The bar starts closed, shows how many are running, and stays the way you leave it.
+
 ### Thread groups (beta)
 
 Enable **Settings → Labs → Thread groups** for each machine. The setting belongs to the machine, so web, desktop, and mobile all follow it. A group keeps threads with a shared goal together in the sidebar. Its threads can be in different projects and on different machines.
@@ -74,6 +76,34 @@ While the setting is off for a machine, its threads list as normal threads on ev
 
 Mobile cannot start a thread in a group, drag threads, or add several selected threads to a group; use web or desktop for those. Threads on a machine with an older server cannot join a group until you update it. Rename and ungroup do not reach archived threads, or older settled threads this device has not loaded.
 
+### Sort projects A to Z
+
+In the project rail on web and desktop, the **A to Z** button beside **Projects** shows every project in one list by name, including the ones in folders. Folders are not shown while it is on. New and renamed projects land in the right place on their own.
+
+Select the button again to go back to your own order, with your folders as you left them. While the list is A to Z you can't drag projects, and **Move Up** and **Move Down** are off, but a project's menu still changes its folder. Making a new folder takes you back to your own order. The phone's project drawer has the same button, and the choice applies on both.
+
+### Show only active projects
+
+In the project rail on web and desktop, the activity button beside **Projects** lists only projects with a thread that is working or waiting for you, which includes a failed one. Finished and muted threads don't count. The project you have open stays in the list. The button works together with **A to Z** and the favorites star, and the phone's project drawer has it too. Each device keeps its own choice.
+
+### Copy a thread's link from the list
+
+In the project rail's thread list on web and desktop, hover a thread and select the copy icon. It copies the same thing as **Copy link** in the thread's menu, so pasting it into a chat gives the agent that thread. The check icon beside it settles the thread, and in **Done** the eraser clears it.
+
+### Project managers
+
+In the project rail on web and desktop, open a project's menu and choose **Turn On Manager**. The project's thread list then has a **Manager** row at the top. The first click starts the manager, a pinned thread that keeps the project's other threads moving. It is off for every project until you turn it on.
+
+- **Ask what's going on.** The manager lists what needs your answer, what is stuck or failed, what is running, and what finished. Questions are numbered.
+- **Answer once.** Reply by number or in your own words, and the manager passes each answer to its thread. Only you can approve a permission request, so it links you to that thread.
+- **Give it work.** It sends the work to the thread that owns it, or starts a new one.
+
+While it is on, the manager gets a note when another thread in the project finishes, fails, or waits on you and you have not opened it, and when a working thread does nothing for 30 minutes (2 hours while it waits on a subagent or a background command). When carrying on would fix a stuck or failed thread, the manager sends it one message to carry on and tells you. It asks before it interrupts, restarts, settles, or archives a thread, and before any commit, push, or deploy.
+
+Notes are gathered, and each one runs the manager's model. After several notes in a row, they stop until you write to the manager. Muted, snoozed, and set-aside threads send none. After an update that changes the manager's job, a running manager gets the new instructions as a note.
+
+**Turn Off Manager** stops the notes, turns away messages from other threads, and keeps the thread. You can still write to it yourself. The phone lists the manager as a normal pinned thread. Turning a manager on or off needs web or desktop. When one rail row stands for copies of a project on several machines or folders, the manager covers only the row's main copy.
+
 ### Group threads by project (beta)
 
 Enable **Settings → Labs → Boring sidebar (group by project)** on web, desktop, or mobile (per device) to group active threads into collapsible project folders. Pinned threads stay above; Snoozed and Settled stay below. In this mode, the Working section and active thread reordering are disabled (dragging a thread onto the composer on web/desktop still works). On web and desktop, drop a thread on another project's folder to open **Move to project…** with that project chosen.
@@ -92,7 +122,8 @@ On web and desktop, set **Settings → General → Project order** to **Manual**
 
 ### Settlement rules and hooks
 
-- **Automatic settlement** runs even while your apps are closed. By default, the server settles a thread after 7 days of inactivity or when [its PR](#link-a-pull-request) merges or closes. Active work, pending questions or approvals, and background work the agent is waiting for block automatic settlement. Configure rules in **Settings → Threads** (per environment or **All environments**), including **Keep threads with a PR**.
+- **Automatic settlement** is off in T3 Zip: a thread settles only when you settle it. Turn a rule on in **Settings → Threads** and the server settles threads after some days of inactivity, or when [their PR](#link-a-pull-request) merges or closes, even while your apps are closed. Active work, pending questions or approvals, and background work the agent is waiting for block automatic settlement. Set the rules per environment or for **All environments**, including **Keep threads with a PR**.
+- **Find a project's settled threads (T3 Zip)**: Open the project and click **Settled** at the bottom of its thread list. **Reopen** puts a thread back in the list. **Set Aside → Settled** lists them across every project. On mobile, pick the project in the thread list's filter and expand **Settled**.
 - **Per-thread override**: Click the thread's title above the chat → **Auto-settle behavior → Never** to exempt a single thread.
 - **Drag-to-settle** (web/desktop): Press and drag down/up from a thread's **Settle**, **Un-settle**, or **Wake** button to act on a contiguous range (`Esc` cancels).
 - **Offline settle/snooze**: Queues locally (**Pending** / **Waiting to sync**) and syncs on reconnect; remote changes take precedence if the thread changed in the meantime.

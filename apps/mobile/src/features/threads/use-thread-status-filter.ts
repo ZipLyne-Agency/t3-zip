@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { normalizeThreadStatusFilter } from "@t3tools/client-runtime/state/thread-status-filter";
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useEffect } from "react";
 
 import type { ThreadListStatusFilter } from "../../persistence/mobile-preferences";
