@@ -176,7 +176,7 @@ import {
   taskPrompt,
 } from "./delegatedTaskModes.ts";
 import {
-  assertManagerTakesMessages,
+  assertManagerOn,
   assertSendableThread,
   DEFAULT_WAIT_TIMEOUT_MS,
   MAX_WAIT_TIMEOUT_MS,
@@ -3867,6 +3867,7 @@ const make = Effect.gen(function* () {
     createThreads: Effect.fn("OrchestratorMcpService.createThreads")(
       function* (callerScope, input) {
         const { scope, parent } = yield* loadThreadCaller(callerScope, "create_threads");
+        yield* assertManagerOn(serverSettings, parent.thread, undefined);
         const parentRun = ThreadManagementService.latestActiveRun(parent);
         if (
           parentRun === undefined ||
@@ -4432,7 +4433,7 @@ const make = Effect.gen(function* () {
       yield* assertLiveCallerForOtherThread(scope, parent, target);
       yield* assertTargetWithinLimits(limits, target.thread, scope.client);
       yield* assertSendableThread(target.thread, parent?.thread.id);
-      yield* assertManagerTakesMessages(serverSettings, target.thread.id, parent?.thread.id);
+      yield* assertManagerOn(serverSettings, parent?.thread, target.thread);
 
       const mode = input.mode ?? "auto";
       const key = yield* requestKey(input.clientRequestId);

@@ -5144,6 +5144,98 @@ describe("OrchestratorMcpService sends to a project manager", () => {
   );
 });
 
+describe("OrchestratorMcpService calls from a project manager", () => {
+  const projectId = ProjectId.make("project:managed");
+  const managerId = ThreadId.make("thread:manager");
+  const workerId = ThreadId.make("thread:worker");
+  const instanceId = ProviderInstanceId.make("codex");
+  /** The manager is mid-run, as it is when the user turns it off while it works. */
+  const actAsManager = (enabled: boolean) =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+      for (const threadId of [managerId, workerId]) {
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          commandId: CommandId.make(`create:${threadId}`),
+          threadId,
+          projectId,
+          title: threadId,
+          modelSelection: { instanceId, model: "gpt-5.4" },
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: process.cwd(),
+          createdBy: "user",
+          creationSource: "web",
+        });
+      }
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("start:manager"),
+        threadId: managerId,
+        messageId: MessageId.make("message:manager"),
+        text: "What's going on?",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+        createdBy: "user",
+        creationSource: "web",
+      });
+      const scope: McpInvocationScope = {
+        environmentId: EnvironmentId.make("environment:managed"),
+        requestNamespace: "provider-session:manager",
+        thread: {
+          threadId: managerId,
+          providerSessionId: "provider-session:manager",
+          providerInstanceId: instanceId,
+        },
+        client: undefined,
+        capabilities: new Set(["orchestration"]),
+        issuedAt: 1,
+      };
+      const sent = yield* Effect.result(
+        service.sendToThread(scope, { threadId: workerId, message: "From the Manager thread." }),
+      );
+      const created = yield* Effect.result(
+        service.createThreads(scope, { threads: [{ target: { model: "gpt-5.4" } }] }),
+      );
+      const { messages } = yield* orchestrator.getThreadProjection(workerId);
+      return { sent, created, messages };
+    }).pipe(
+      Effect.provide(
+        layerIsolatedMcpEnvironment({
+          name: `mcp-manager-acts-${enabled}`,
+          adapters: [makeStubAdapter(instanceId)],
+          settings: {
+            projectManagers: {
+              [projectId]: { enabled, threadId: managerId, since: "1970-01-01T00:00:00.000Z" },
+            },
+          },
+        }),
+      ),
+    );
+
+  it.effect("stops a manager that was turned off mid-run from reaching other threads", () =>
+    Effect.gen(function* () {
+      const { sent, created, messages } = yield* actAsManager(false);
+      const refusals = [Result.getFailure(sent), Result.getFailure(created)];
+      for (const refusal of refusals.map(Option.getOrUndefined)) {
+        assert.equal(refusal?.code, "capability_denied");
+        assert.include(refusal?.message, "turned this project manager off");
+      }
+      assert.lengthOf(messages, 0);
+    }),
+  );
+
+  it.effect("lets a manager that is on reach them", () =>
+    Effect.gen(function* () {
+      const { sent, messages } = yield* actAsManager(true);
+      assert.isTrue(Result.isSuccess(sent));
+      assert.lengthOf(messages, 1);
+    }),
+  );
+});
+
 describe("OrchestratorMcpService thread stop", () => {
   const driver = ProviderDriverKind.make("codex");
   const instanceId = ProviderInstanceId.make("codex");

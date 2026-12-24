@@ -16,7 +16,7 @@ import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import { liveThreadShell } from "./McpToolAccess.testkit.ts";
-import { assertTargetWithinLimits, readThread } from "./threadAccess.ts";
+import { assertManagerOn, assertTargetWithinLimits, readThread } from "./threadAccess.ts";
 
 const bareId = ThreadId.make("5d0b4a3e-8c1f-4a52-9d37-2f6c7e1b9a04");
 const claudeCode: McpInvocationContext.McpClientCaller = {
@@ -134,4 +134,45 @@ it.effect("tells callers when an environmentId was passed as threadId", () =>
     expect(error.message).toContain("t3-thread://v2/<environmentId>/<threadId>");
     expect(error.message).not.toContain("t3_environment_links");
   }),
+);
+
+it.effect("cuts a manager that is off away from every thread but its own helpers", () =>
+  Effect.gen(function* () {
+    const settings = yield* ServerSettings.ServerSettingsService;
+    const manager = liveThreadShell(ThreadId.make("thread:manager"));
+    const other = liveThreadShell(ThreadId.make("thread:other"));
+    const related = (relationshipToParent: "fork" | "subagent") => ({
+      ...liveThreadShell(ThreadId.make(`thread:${relationshipToParent}`)),
+      lineage: { parentThreadId: manager.id, relationshipToParent, rootThreadId: manager.id },
+    });
+    const helper = related("subagent");
+    const allowed = (caller: typeof manager, target: typeof manager | undefined) =>
+      assertManagerOn(settings, caller, target).pipe(
+        Effect.as(true),
+        Effect.orElseSucceed(() => false),
+      );
+
+    expect(yield* allowed(manager, other)).toBe(false);
+    expect(yield* allowed(manager, undefined)).toBe(false);
+    expect(yield* allowed(other, manager)).toBe(false);
+    // A fork is a thread of the user's own.
+    expect(yield* allowed(manager, related("fork"))).toBe(false);
+    expect(yield* allowed(manager, helper)).toBe(true);
+    expect(yield* allowed(helper, manager)).toBe(true);
+    // Threads that are not managers are untouched.
+    expect(yield* allowed(other, helper)).toBe(true);
+    expect(yield* allowed(other, undefined)).toBe(true);
+  }).pipe(
+    Effect.provide(
+      ServerSettings.layerTest({
+        projectManagers: {
+          [ProjectId.make("project:managed")]: {
+            enabled: false,
+            threadId: ThreadId.make("thread:manager"),
+            since: "1970-01-01T00:00:00.000Z",
+          },
+        },
+      }),
+    ),
+  ),
 );

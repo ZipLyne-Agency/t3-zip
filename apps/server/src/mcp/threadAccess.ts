@@ -283,29 +283,58 @@ export const assertSendableThread = (
       )
     : Effect.void;
 
-/** T3 Zip: a project manager that is turned off takes no messages from other agents. */
-export const assertManagerTakesMessages = (
+type ThreadInTree = Pick<OrchestrationV2ThreadShell, "id" | "lineage">;
+
+const isHelperOf = (helper: ThreadInTree, parent: ThreadInTree) =>
+  helper.lineage.relationshipToParent === "subagent" && helper.lineage.parentThreadId === parent.id;
+
+/**
+ * T3 Zip: off means off in both directions. A project manager the user turned off takes no
+ * messages from other agents, and its own thread, which may still be mid-run, sends none and
+ * starts no threads. A manager and the helpers it delegated to still talk, as everywhere in T3.
+ */
+export const assertManagerOn = (
   serverSettings: ServerSettings.ServerSettingsService["Service"],
-  targetId: ThreadId,
-  callerId: ThreadId | undefined,
+  caller: ThreadInTree | undefined,
+  /** The thread the call acts on, or undefined when it starts a new one. */
+  target: ThreadInTree | undefined,
 ) =>
   serverSettings.getSettings.pipe(
-    Effect.map((settings) =>
-      Object.values(settings.projectManagers).some(
-        (entry) => entry.threadId === targetId && !entry.enabled,
-      ),
+    Effect.map(
+      (settings) =>
+        new Set(
+          Object.values(settings.projectManagers).flatMap((entry) =>
+            entry.enabled || entry.threadId === null ? [] : [entry.threadId],
+          ),
+        ),
     ),
-    Effect.orElseSucceed(() => false),
-    Effect.flatMap((isOff) =>
-      isOff && callerId !== targetId
+    Effect.orElseSucceed(() => new Set<ThreadId>()),
+    Effect.flatMap((off) => {
+      if (
+        caller !== undefined &&
+        target !== undefined &&
+        (caller.id === target.id || isHelperOf(target, caller) || isHelperOf(caller, target))
+      ) {
+        return Effect.void;
+      }
+      if (caller !== undefined && off.has(caller.id)) {
+        return Effect.fail(
+          new OrchestratorMcpFailure({
+            code: "capability_denied",
+            message:
+              "The user turned this project manager off, so it cannot message, answer, or start other threads. Do not retry or look for another way. Tell the user here what you would have sent; they can turn the manager back on from the project's menu.",
+          }),
+        );
+      }
+      return target !== undefined && off.has(target.id)
         ? Effect.fail(
             new OrchestratorMcpFailure({
               code: "thread_not_sendable",
-              message: `Thread "${targetId}" is a project manager the user turned off, so it takes no messages from other agents. Do not retry. Tell the user in your own thread instead.`,
+              message: `Thread "${target.id}" is a project manager the user turned off, so it takes no messages from other agents. Do not retry. Tell the user in your own thread instead.`,
             }),
           )
-        : Effect.void,
-    ),
+        : Effect.void;
+    }),
   );
 
 /** Background subagents retain credentials until provider exit; archived threads and other instances cannot act. */

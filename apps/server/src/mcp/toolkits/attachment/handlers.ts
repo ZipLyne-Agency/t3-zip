@@ -20,7 +20,7 @@ import {
   threadManagementFailure,
 } from "../../OrchestratorMcpService.ts";
 import {
-  assertManagerTakesMessages,
+  assertManagerOn,
   assertSendableThread,
   dispatchFailure,
   newCommandId,
@@ -131,7 +131,7 @@ export const layer = McpToolAccess.toLayer(
                 : undefined,
             );
             yield* assertSendableThread(projection.thread, caller?.id);
-            yield* assertManagerTakesMessages(serverSettings, projection.thread.id, caller?.id);
+            yield* assertManagerOn(serverSettings, caller, projection.thread);
             if (projection.thread.archivedAt !== null)
               return yield* new OrchestratorMcpFailure({
                 code: "invalid_request",

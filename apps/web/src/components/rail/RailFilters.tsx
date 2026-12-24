@@ -201,10 +201,10 @@ function QueueRow(props: {
               "truncate text-sm",
               // The buttons take the title's end on hover; it stops short of however many show.
               onSettle !== null
-                ? "group-hover/queue-row:pe-17 group-focus-within/queue-row:pe-17 pointer-coarse:pe-17"
+                ? "group-hover/queue-row:pe-21 group-focus-within/queue-row:pe-21 pointer-coarse:pe-21"
                 : onClear !== null
-                  ? "group-hover/queue-row:pe-12 group-focus-within/queue-row:pe-12 pointer-coarse:pe-12"
-                  : "group-hover/queue-row:pe-6 group-focus-within/queue-row:pe-6 pointer-coarse:pe-6",
+                  ? "group-hover/queue-row:pe-14 group-focus-within/queue-row:pe-14 pointer-coarse:pe-14"
+                  : "group-hover/queue-row:pe-7 group-focus-within/queue-row:pe-7 pointer-coarse:pe-7",
             )}
           >
             {item.thread.title}

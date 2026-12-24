@@ -22,6 +22,7 @@ import { topOfPinnedRunOrderKey } from "@t3tools/shared/pinOrderKey";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import {
+  assertManagerOn,
   dispatchFailure,
   newCommandId,
   readCaller,
@@ -34,6 +35,7 @@ import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import type * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ThreadMessageIntake from "../../../orchestration-v2/ThreadMessageIntake.ts";
 import * as ThreadSearch from "../../../orchestration-v2/ThreadSearch.ts";
+import * as ServerSettings from "../../../serverSettings.ts";
 import * as ScheduledTasks from "../../../scheduledTasks/ScheduledTaskService.ts";
 import { queuedRunsInDeliveryOrder } from "../../../orchestration-v2/QueuedRunOrder.ts";
 import { rejectionText } from "../../../orchestration-v2/runOutput.ts";
@@ -362,10 +364,15 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
         const answeredBy = McpInvocationContext.callerThread(
           yield* McpInvocationContext.McpInvocationContext,
         );
-        const { threads, projection, item } = yield* readQuestion({
+        const { caller, threads, projection, item } = yield* readQuestion({
           threadId: input.threadId,
           requestId,
         });
+        yield* assertManagerOn(
+          yield* ServerSettings.ServerSettingsService,
+          caller,
+          projection.thread,
+        );
         const questionIds = new Set(item.questions.map((question) => question.id));
         const result = yield* threads
           .dispatch({

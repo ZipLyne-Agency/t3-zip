@@ -1548,7 +1548,7 @@ export const make = Effect.gen(function* () {
   const retainHeadWatcher = Effect.fn("VcsStatusBroadcaster.retainHeadWatcher")(function* (
     cwd: string,
   ) {
-    const ready = yield* SynchronizedRef.modifyEffect(headWatchersRef, (activeWatchers) => {
+    return yield* SynchronizedRef.modifyEffect(headWatchersRef, (activeWatchers) => {
       const existing = activeWatchers.get(cwd);
       if (existing && existing.fiber.pollUnsafe() === undefined) {
         const nextWatchers = new Map(activeWatchers).set(cwd, {
@@ -1581,7 +1581,6 @@ export const make = Effect.gen(function* () {
         return [ready, nextWatchers] as const;
       });
     });
-    yield* Deferred.await(ready);
   });
 
   const releaseHeadWatcher = Effect.fn("VcsStatusBroadcaster.releaseHeadWatcher")(function* (
@@ -1606,6 +1605,13 @@ export const make = Effect.gen(function* () {
     }
   });
 
+  // Register cleanup before waiting for Git or the filesystem. A disconnect during startup
+  // must release its share even when the watch never signals readiness.
+  const acquireHeadWatcher = (cwd: string) =>
+    Effect.acquireRelease(retainHeadWatcher(cwd), () => releaseHeadWatcher(cwd)).pipe(
+      Effect.flatMap(Deferred.await),
+    );
+
   const streamStatus: VcsStatusBroadcaster["Service"]["streamStatus"] = (input) =>
     Stream.unwrap(
       Effect.gen(function* () {
@@ -1626,7 +1632,7 @@ export const make = Effect.gen(function* () {
         if (input.includeRemote !== false) yield* acquireBranchChangesDemand(cwd);
         const subscription = yield* PubSub.subscribe(changesPubSub);
         // Watch before reading so a checkout in between still publishes.
-        yield* Effect.acquireRelease(retainHeadWatcher(cwd), () => releaseHeadWatcher(cwd));
+        yield* acquireHeadWatcher(cwd);
         // Nothing reconciled index or worktree edits while no subscriber was open, so totals
         // cached here or in GitManager may predate them.
         const loadedLocal = yield* getOrLoadLocalStatus(cwd, { reload: firstSubscriber });
@@ -1642,16 +1648,15 @@ export const make = Effect.gen(function* () {
         const initialLocal = cachedStatus?.local?.value ?? loadedLocal;
         const initialRemote = cachedStatus?.remote?.value ?? null;
         if (input.includeRemote !== false) {
-          yield* retainRemotePoller(
-            cwd,
-            input.cwd,
-            cachedStatus?.remote === null || cachedStatus?.remote === undefined,
+          yield* Effect.acquireRelease(
+            retainRemotePoller(
+              cwd,
+              input.cwd,
+              cachedStatus?.remote === null || cachedStatus?.remote === undefined,
+            ),
+            () => releaseRemotePoller(cwd, input.cwd),
           );
         }
-        const release =
-          input.includeRemote === false
-            ? Effect.void
-            : releaseRemotePoller(cwd, input.cwd).pipe(Effect.ignore, Effect.asVoid);
 
         const omitWorkingTreeFiles = input.omitWorkingTreeFiles === true;
         const initial = { local: initialLocal, remote: initialRemote };
@@ -1678,10 +1683,7 @@ export const make = Effect.gen(function* () {
               ...(remote ? [{ _tag: "remoteUpdated" as const, remote }] : []),
             ],
           },
-        ).pipe(
-          Stream.map((event) => projectStatusEventForSubscriber(event, omitWorkingTreeFiles)),
-          Stream.ensuring(release),
-        );
+        ).pipe(Stream.map((event) => projectStatusEventForSubscriber(event, omitWorkingTreeFiles)));
       }),
     );
 
@@ -1712,7 +1714,7 @@ export const make = Effect.gen(function* () {
       Effect.gen(function* () {
         const cwd = yield* withFileSystem(normalizeCwd(input.cwd));
         const subscription = yield* PubSub.subscribe(branchChangesPubSub);
-        yield* Effect.acquireRelease(retainHeadWatcher(cwd), () => releaseHeadWatcher(cwd));
+        yield* acquireHeadWatcher(cwd);
         const branch = yield* refreshBranchStatusCore(cwd);
         const initial = { refName: branch.refName, isRepo: branch.isRepo };
         return withBoundedBacklog(

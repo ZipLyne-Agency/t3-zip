@@ -11,12 +11,13 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 /**
  * The group owns the actions' visibility, so keyboard focus on one shows them all. It sits over the
  * end of the row's title, so `row-action-backdrop` keeps it solid, gap included, with no hover
- * tint of its own; each button tints only itself.
+ * tint of its own; each button tints only itself. The buttons are 26px, which keeps them
+ * clear of a second line; `RailFilters` leaves room for them at the end of its titles.
  */
 const ROW_ACTIONS_CLASS_NAME =
-  "row-action-backdrop absolute top-1.5 right-1.5 flex items-center gap-0.5 rounded-md opacity-0 transition-opacity duration-100 focus-within:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100";
+  "row-action-backdrop absolute top-0.75 right-0.75 flex items-center gap-0.5 rounded-md opacity-0 transition-opacity duration-100 focus-within:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100";
 const ROW_ACTION_CLASS_NAME =
-  "row-action-opaque inline-flex size-5 cursor-pointer items-center justify-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
+  "row-action-opaque inline-flex size-6.5 cursor-pointer items-center justify-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
 
 /**
  * A thread row's hover actions over its end, as icons named by tooltips. Clear sits at the far
@@ -63,7 +64,7 @@ export function RowHoverActions(props: {
               />
             }
           >
-            <CopyIcon aria-hidden className="size-3.5" />
+            <CopyIcon aria-hidden className="size-4" />
           </TooltipTrigger>
           <TooltipPopup side="top">{gt`Copy Link`}</TooltipPopup>
         </Tooltip>
@@ -84,7 +85,7 @@ export function RowHoverActions(props: {
               />
             }
           >
-            <CheckIcon aria-hidden className="size-3.5" />
+            <CheckIcon aria-hidden className="size-4" />
           </TooltipTrigger>
           <TooltipPopup side="top">{gt`Settle Thread`}</TooltipPopup>
         </Tooltip>
@@ -103,7 +104,7 @@ export function RowHoverActions(props: {
               />
             }
           >
-            <EraserIcon aria-hidden className="size-3.5" />
+            <EraserIcon aria-hidden className="size-4" />
           </TooltipTrigger>
           <TooltipPopup side="top">{gt`Clear from Done`}</TooltipPopup>
         </Tooltip>

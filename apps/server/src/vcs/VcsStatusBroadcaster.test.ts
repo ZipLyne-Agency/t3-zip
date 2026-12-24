@@ -1852,6 +1852,21 @@ describe("VcsStatusBroadcaster", () => {
           return fiber;
         });
 
+        // Disconnect while Git is still locating HEAD. No other subscriber owns this watch.
+        const starting = yield* Deferred.make<void>();
+        const stopped = yield* Deferred.make<void>();
+        state.beforeHeadPath = Deferred.succeed(starting, undefined).pipe(
+          Effect.andThen(Effect.never),
+          Effect.onInterrupt(() => Deferred.succeed(stopped, undefined)),
+        );
+        const pending = yield* broadcaster
+          .streamBranchStatus({ cwd: "/repo" })
+          .pipe(Stream.runDrain, Effect.forkScoped);
+        yield* Deferred.await(starting);
+        yield* Fiber.interrupt(pending);
+        assert.isTrue(yield* Deferred.isDone(stopped));
+        delete state.beforeHeadPath;
+
         const first = yield* subscribe;
         const second = yield* subscribe;
         assert.strictEqual(state.headPathCalls, 1);
