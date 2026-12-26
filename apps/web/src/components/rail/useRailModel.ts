@@ -4,6 +4,7 @@ import { formatCompactRelativeElapsed } from "@t3tools/client-runtime/relative-t
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
+import { recentRailProjectKeys } from "@t3tools/client-runtime/state/project-rail";
 import { listsUnderAutomations } from "@t3tools/client-runtime/state/thread-automations";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import { msg, useMessages } from "gt-react";
@@ -196,6 +197,8 @@ function buildRailProjects(input: {
       counts: countRailStates(automationStates),
       running: railProjectRunningCount(openAutomations, nowMs),
     } satisfies RailAutomations,
+    // Read from every thread, so one the user wrote in and then settled or muted still counts.
+    recentProjectKeys: recentRailProjectKeys(groups, input.threads, nowMs),
     groupByMember,
     visibleThreads: visible,
     // A thread set aside for later lists only on the Later shelf, muted or not.
@@ -289,6 +292,8 @@ export function useRailModel(input: { readonly settledOpen: boolean }) {
     projectKeys: model.projectKeys,
     noProject: model.noProject,
     automations: model.automations,
+    /** Projects the user wrote in during the past 24 hours. */
+    recentProjectKeys: model.recentProjectKeys,
     selectedProjectKey,
     /** The open thread in the route, when it is a saved thread the rail can return to. */
     routeThreadKey: routeThread === undefined ? null : routeThreadKey,

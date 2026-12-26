@@ -18,6 +18,7 @@ import {
   removeRailProjectKey,
   snapshotRailFolder,
   type RailLayoutState,
+  flattenRailEntries,
   sortRailEntries,
 } from "./projectRailLayout.ts";
 
@@ -77,8 +78,17 @@ describe("sortRailEntries", () => {
   );
   const nameOf = (projectKey: string) => names[projectKey]!;
 
-  it("lists every project by name, whichever folder holds it", () => {
+  it("sorts the folders, the projects inside each, then the projects outside them", () => {
     const sorted = sortRailEntries(entries, "name", nameOf);
+    expect(
+      sorted.map((entry) =>
+        entry.kind === "folder" ? [entry.name, ...entry.projectKeys] : entry.projectKey,
+      ),
+    ).toEqual([["clients", "p3"], ["Work", "p2", "p1"], "p5", "p4"]);
+  });
+
+  it("lists every project by name once flattened, whichever folder holds it", () => {
+    const sorted = sortRailEntries(flattenRailEntries(entries), "name", nameOf);
     expect(sorted.every((entry) => entry.kind === "project")).toBe(true);
     // Apple, Éclair, site 2, Site 10, zebra.
     expect(railProjectOrder(sorted)).toEqual(["p5", "p3", "p2", "p1", "p4"]);

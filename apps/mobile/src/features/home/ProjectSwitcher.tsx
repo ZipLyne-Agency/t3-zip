@@ -1,7 +1,7 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { GlassView } from "expo-glass-effect";
 import { useGT } from "gt-react-native";
-import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import { type ComponentProps, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -264,13 +264,22 @@ function DrawerBody(
   }));
 
   const searching = query.trim() !== "";
-  const { favoritesOnly, activeOnly, selectedKey } = drawer;
-  const filtered = favoritesOnly || activeOnly;
+  const { favoritesOnly, activeOnly, recentOnly, withoutFolders, selectedKey } = drawer;
+  const filtered = favoritesOnly || activeOnly || recentOnly;
   const listed = filtered
-    ? filterProjectDrawerItems(drawer.model.items, { favoritesOnly, activeOnly, selectedKey })
+    ? filterProjectDrawerItems(drawer.model.items, {
+        favoritesOnly,
+        activeOnly,
+        recentKeys: recentOnly ? drawer.recentKeys : null,
+        selectedKey,
+      })
     : drawer.model.items;
   const projectItems = drawer.model.items.filter((item) => item.kind === "project");
   const favoriteCount = projectItems.filter((item) => item.favorite).length;
+  const activeCount = projectItems.filter((item) => item.row.active).length;
+  const recentCount = projectItems.filter(
+    (item) => item.row.key !== null && drawer.recentKeys.has(item.row.key),
+  ).length;
   const items = visibleProjectDrawerItems(listed);
 
   return (
@@ -335,27 +344,6 @@ function DrawerBody(
                     ? gt({ context: "project switcher drawer title: favorites only" })`Favorites`
                     : gt({ context: "project switcher drawer title" })`Projects`}
               </AppText>
-              {panel === null && drawer.layoutActions ? (
-                <SortByNameButton
-                  on={drawer.model.sort === "name"}
-                  onChange={(on) => drawer.apply({ kind: "sort", sort: on ? "name" : "manual" })}
-                />
-              ) : null}
-              {panel === null ? (
-                <ActiveOnlyButton
-                  on={activeOnly}
-                  activeCount={projectItems.filter((item) => item.row.active).length}
-                  onChange={drawer.setActiveOnly}
-                />
-              ) : null}
-              {/* Only a shared layout has favorites; the title takes the space, so nothing moves. */}
-              {panel === null && drawer.model.shared ? (
-                <FavoritesOnlyButton
-                  on={favoritesOnly}
-                  favoriteCount={favoriteCount}
-                  onChange={drawer.setFavoritesOnly}
-                />
-              ) : null}
               {panel === null ? (
                 <Pressable
                   accessibilityRole="button"
@@ -378,6 +366,60 @@ function DrawerBody(
               />
             ) : (
               <>
+                <View className="flex-row px-2 pb-1">
+                  {drawer.layoutActions ? (
+                    <DrawerToggle
+                      symbol="textformat"
+                      on={drawer.model.sort === "name"}
+                      label={drawer.model.sort === "name" ? gt`Back to My Order` : gt`Sort A to Z`}
+                      onChange={(on) =>
+                        drawer.apply({ kind: "sort", sort: on ? "name" : "manual" })
+                      }
+                    />
+                  ) : null}
+                  {drawer.model.folders.length > 0 ? (
+                    <DrawerToggle
+                      symbol="list.bullet"
+                      on={withoutFolders}
+                      label={withoutFolders ? gt`Show Folders` : gt`Show Without Folders`}
+                      onChange={drawer.setWithoutFolders}
+                    />
+                  ) : null}
+                  <DrawerToggle
+                    symbol="waveform.path.ecg"
+                    on={activeOnly}
+                    label={
+                      activeOnly
+                        ? gt`Show Quiet Projects`
+                        : gt`Show Working or Waiting Only (${{ count: activeCount }})`
+                    }
+                    onChange={drawer.setActiveOnly}
+                  />
+                  <DrawerToggle
+                    symbol="clock"
+                    on={recentOnly}
+                    label={
+                      recentOnly
+                        ? gt`Show Older Projects`
+                        : gt`Show Past 24 Hours Only (${{ count: recentCount }})`
+                    }
+                    onChange={drawer.setRecentOnly}
+                  />
+                  {/* Only a shared layout has favorites. */}
+                  {drawer.model.shared ? (
+                    <DrawerToggle
+                      symbol={favoritesOnly ? "star.fill" : "star"}
+                      on={favoritesOnly}
+                      tintOnClassName="accent-warning-foreground"
+                      label={
+                        favoritesOnly
+                          ? gt`Show All Projects`
+                          : gt`Show Favorites Only (${{ count: favoriteCount }})`
+                      }
+                      onChange={drawer.setFavoritesOnly}
+                    />
+                  ) : null}
+                </View>
                 <View className="flex-row px-3 pb-2">
                   <SearchField
                     autoFocus={false}
@@ -444,7 +486,7 @@ function DrawerBody(
                             <DrawerProjectRow
                               key={`project:${item.row.key}`}
                               item={item}
-                              flat={filtered || drawer.model.sort === "name"}
+                              flat={filtered || withoutFolders}
                               drawer={drawer}
                               selected={item.row.key === drawer.selectedKey}
                               onPick={() => pick(item.row.key)}
@@ -456,7 +498,11 @@ function DrawerBody(
                           <AppText textRole="body" className="px-3 py-4 text-foreground-muted">
                             {favoritesOnly && favoriteCount === 0
                               ? gt`No favorites yet. Hold a project and choose Add to Favorites.`
-                              : gt`Nothing is working or waiting for you.`}
+                              : !recentOnly
+                                ? gt`Nothing is working or waiting for you.`
+                                : favoritesOnly || activeOnly
+                                  ? gt`No projects match these filters.`
+                                  : gt`You haven't sent a message in the past 24 hours.`}
                           </AppText>
                         ) : null}
                       </>
@@ -492,17 +538,19 @@ function DesktopUpdateLine() {
   );
 }
 
-/** The desktop rail's A to Z: every project by name, or the user's own order and folders. */
-function SortByNameButton(props: {
+/** One of the desktop rail's list buttons: the sort, the folders or a filter, on or off. */
+function DrawerToggle(props: {
+  readonly symbol: ComponentProps<typeof SymbolView>["name"];
+  readonly label: string;
   readonly on: boolean;
+  readonly tintOnClassName?: string;
   readonly onChange: (on: boolean) => void;
 }) {
-  const gt = useGT();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected: props.on }}
-      accessibilityLabel={props.on ? gt`Back to My Order` : gt`Sort A to Z`}
+      accessibilityLabel={props.label}
       onPress={() => props.onChange(!props.on)}
       className={cn(
         "h-11 w-11 items-center justify-center rounded-full active:opacity-60",
@@ -510,71 +558,11 @@ function SortByNameButton(props: {
       )}
     >
       <SymbolView
-        name="textformat"
+        name={props.symbol}
         size={18}
-        tintColorClassName={props.on ? "accent-foreground" : "accent-foreground-muted"}
-      />
-    </Pressable>
-  );
-}
-
-/** The desktop rail's activity button: lists only projects with a thread working or waiting. */
-function ActiveOnlyButton(props: {
-  readonly on: boolean;
-  readonly activeCount: number;
-  readonly onChange: (on: boolean) => void;
-}) {
-  const gt = useGT();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected: props.on }}
-      accessibilityLabel={
-        props.on
-          ? gt`Show Quiet Projects`
-          : gt`Show Working or Waiting Only (${{ count: props.activeCount }})`
-      }
-      onPress={() => props.onChange(!props.on)}
-      className={cn(
-        "h-11 w-11 items-center justify-center rounded-full active:opacity-60",
-        props.on && "bg-subtle-strong",
-      )}
-    >
-      <SymbolView
-        name="waveform.path.ecg"
-        size={18}
-        tintColorClassName={props.on ? "accent-foreground" : "accent-foreground-muted"}
-      />
-    </Pressable>
-  );
-}
-
-/** The desktop rail's star: lists only favorite projects, or every project again. */
-function FavoritesOnlyButton(props: {
-  readonly on: boolean;
-  readonly favoriteCount: number;
-  readonly onChange: (on: boolean) => void;
-}) {
-  const gt = useGT();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected: props.on }}
-      accessibilityLabel={
-        props.on
-          ? gt`Show All Projects`
-          : gt`Show Favorites Only (${{ count: props.favoriteCount }})`
-      }
-      onPress={() => props.onChange(!props.on)}
-      className={cn(
-        "h-11 w-11 items-center justify-center rounded-full active:opacity-60",
-        props.on && "bg-subtle-strong",
-      )}
-    >
-      <SymbolView
-        name={props.on ? "star.fill" : "star"}
-        size={18}
-        tintColorClassName={props.on ? "accent-warning-foreground" : "accent-foreground-muted"}
+        tintColorClassName={
+          props.on ? (props.tintOnClassName ?? "accent-foreground") : "accent-foreground-muted"
+        }
       />
     </Pressable>
   );

@@ -10,6 +10,7 @@ import type { RailFolder, RailLayoutState, RailSort } from "./projectRailLayout.
 import type { SnoozedProjects } from "./projectRailSnooze.ts";
 
 export * from "./projectRailLayout.ts";
+export * from "./projectRailRecent.ts";
 export * from "./projectRailSnooze.ts";
 export * from "./projectRailSearch.ts";
 

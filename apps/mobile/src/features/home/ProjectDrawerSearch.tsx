@@ -14,7 +14,7 @@ import { RowPressable } from "../../components/ui/RowPressable";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { formatCompactRelativeTime } from "@t3tools/client-runtime/relative-time";
 import { ThreadSearchMatchExcerpt } from "../threads/thread-search-match";
-import { requestThreadMessageJump } from "../threads/threadMessageJump";
+import { requestThreadMessageJump } from "@t3tools/client-runtime/thread-message-jump";
 import { useThreadListSearchMatches } from "../threads/useThreadListSearchMatches";
 import {
   drawerProjectResults,

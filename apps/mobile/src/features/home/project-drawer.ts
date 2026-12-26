@@ -26,6 +26,7 @@ import {
   sameSharedProjectRail,
   searchRailProjects,
   sharedProjectRailContentFromLocal,
+  flattenRailEntries,
   sortRailEntries,
   type LocalProjectRail,
   type RailProjectAway,
@@ -110,6 +111,8 @@ export function buildProjectDrawerModel(input: {
   };
   readonly rail: SharedProjectRail | null;
   readonly collapsedFolders: ReadonlySet<string>;
+  /** One list in the chosen order with no folder rows, as every filtered list is. */
+  readonly withoutFolders?: boolean;
   readonly nowMs: number;
 }): ProjectDrawerModel {
   const projectRows = input.rows.recent.filter(keyed);
@@ -138,11 +141,11 @@ export function buildProjectDrawerModel(input: {
   const { layout, sort } = localProjectRailFromShared(rail);
   const ownEntries = buildRailEntries(layout, knownKeys, [...rail.hiddenProjects, ...snoozedKeys]);
   const entries = sortRailEntries(
-    ownEntries,
+    input.withoutFolders ? flattenRailEntries(ownEntries) : ownEntries,
     sort,
     (projectKey) => rowByKey.get(projectKey)?.title ?? "",
   );
-  const movable = sort === "manual";
+  const movable = sort === "manual" && !input.withoutFolders;
   const favorites = new Set(rail.favoriteProjects);
   const items: ProjectDrawerItem[] = [];
   entries.forEach((entry, index) => {
@@ -154,7 +157,7 @@ export function buildProjectDrawerModel(input: {
       items.push({
         kind: "project",
         row,
-        // In A to Z the project keeps its folder, though the folder is not a row.
+        // Without folder rows the project still keeps its folder, for its menu.
         folderId: folderOf(ownEntries, entry.projectKey)?.folderId ?? null,
         favorite: favorites.has(entry.projectKey),
         canMoveUp,
@@ -179,8 +182,8 @@ export function buildProjectDrawerModel(input: {
         row,
         folderId: entry.folderId,
         favorite: favorites.has(row.key),
-        canMoveUp: position > 0,
-        canMoveDown: position < rows.length - 1,
+        canMoveUp: movable && position > 0,
+        canMoveDown: movable && position < rows.length - 1,
       });
     });
   });
@@ -214,15 +217,18 @@ export function visibleProjectDrawerItems(
 }
 
 /**
- * The desktop rail's star and activity filters: the favorite projects, those with a thread
- * working or waiting, or both, in rail order, folded folders included, without folder headings
- * and without moving. The selected project stays in the active list, as on desktop.
+ * The desktop rail's star, activity and past-24-hours filters, together: the favorite projects,
+ * those with a thread working or waiting, and those the user wrote in lately, in the order given,
+ * folded folders included, without folder headings and without moving. The selected project stays
+ * in the active list, as on desktop.
  */
 export function filterProjectDrawerItems(
   items: ReadonlyArray<ProjectDrawerItem>,
   filter: {
     readonly favoritesOnly: boolean;
     readonly activeOnly: boolean;
+    /** The projects the user wrote in lately; null lists the others too. */
+    readonly recentKeys: ReadonlySet<string> | null;
     readonly selectedKey: string | null;
   },
 ): ProjectDrawerItem[] {
@@ -230,6 +236,7 @@ export function filterProjectDrawerItems(
     if (item.kind !== "project") return [];
     if (filter.favoritesOnly && !item.favorite) return [];
     if (filter.activeOnly && !item.row.active && item.row.key !== filter.selectedKey) return [];
+    if (filter.recentKeys !== null && !filter.recentKeys.has(item.row.key)) return [];
     return [{ ...item, canMoveUp: false, canMoveDown: false }];
   });
 }
@@ -338,8 +345,6 @@ function applyProjectRailChange(
     case "new-folder":
       return {
         ...local,
-        // A to Z has no folder rows, so the new one shows in the user's own order.
-        sort: "manual",
         layout: createRailFolder(local.layout, {
           folderId: change.folderId,
           name: change.name,

@@ -1,6 +1,7 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -435,7 +436,7 @@ it("copies the same link from a thread's row as its menu does, beside an icon-on
   expect(fromRow.find(([type]) => type === "text/plain")?.[1]).toContain(thread.id);
 });
 
-it("lists every project A to Z, folders aside, and goes back to the user's order", async () => {
+it("sorts A to Z inside folders, lists projects without them, and goes back to the user's order", async () => {
   const open = threadWithHistory("thread-a", 1);
   using _environment = installFakeEnvironment([open], {
     extraProjects: ["zebra", "yak", "apple"].map((title) => ({
@@ -459,9 +460,38 @@ it("lists every project A to Z, folders aside, and goes back to the user's order
   await vi.waitFor(() => expect(rows()).toEqual(["render", "apple", "yak", "work", "zebra"]));
 
   await userEvent.click(page.getByRole("button", { name: "Sort A to Z" }));
+  await vi.waitFor(() => expect(rows()).toEqual(["work", "zebra", "apple", "render", "yak"]));
+  await userEvent.click(page.getByRole("button", { name: "Show Without Folders" }));
   await vi.waitFor(() => expect(rows()).toEqual(["apple", "render", "yak", "zebra"]));
   await userEvent.click(page.getByRole("button", { name: "Back to My Order" }));
+  await vi.waitFor(() => expect(rows()).toEqual(["render", "apple", "yak", "zebra"]));
+  await userEvent.click(page.getByRole("button", { name: "Show Folders", exact: true }));
   await vi.waitFor(() => expect(rows()).toEqual(["render", "apple", "yak", "work", "zebra"]));
+});
+
+it("lists only the projects the user wrote in during the past 24 hours", async () => {
+  const now = Date.parse("2026-03-18T12:00:00.000Z");
+  vi.setSystemTime(now);
+  using _clock = { [Symbol.dispose]: () => vi.useRealTimers() };
+  const hoursAgo = (hours: number) => DateTime.makeUnsafe(now - hours * 60 * 60 * 1000);
+  const open = { ...threadWithHistory("thread-a", 1), userWroteAt: hoursAgo(23) };
+  const old = {
+    ...threadWithHistory("thread-old", 1),
+    projectId: ProjectId.make("project-old"),
+    userWroteAt: hoursAgo(25),
+  };
+  using _environment = installFakeEnvironment([open, old], {
+    extraProjects: [{ id: ProjectId.make("project-old"), title: "zebra" }],
+  });
+  await using _app = await renderRailOn(open.id);
+
+  const list = page.getByRole("list", { name: "Projects" });
+  await expect.element(list.getByText("zebra")).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: "Show Past 24 Hours Only (1)" }));
+  await expect.element(list.getByText("zebra")).not.toBeInTheDocument();
+  await expect.element(list.getByText("render")).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: "Show Older Projects" }));
+  await expect.element(list.getByText("zebra")).toBeVisible();
 });
 
 it("keeps running threads in a closed Working bar at the bottom of a project's list", async () => {

@@ -79,6 +79,16 @@
     "reviewGuideInstructions": { "value": "", "locked": true },
     "reviewGuideModelSelection": { "value": null, "locked": true },
     "reviewGuidesEnabled": { "value": false, "locked": true },
+    "savedPrompts": {
+      "value": [
+        {
+          "id": "example-prompt",
+          "title": "Example Prompt",
+          "prompt": "Audit this codebase for slow tool calls."
+        }
+      ],
+      "locked": true
+    },
     "secretProviders": { "value": {}, "locked": true },
     "sidebarAutoSettleAfterDays": { "value": 7, "locked": true },
     "sidebarAutoSettleKeepPullRequests": { "value": false, "locked": true },
@@ -170,6 +180,7 @@
         "kiro",
         "pi",
         "muse",
+        "githubCopilot",
         "acpRegistry"
       ],
       "instances": {

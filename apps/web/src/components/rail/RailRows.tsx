@@ -416,10 +416,10 @@ function useRailDnd(row: RailDropRow, drag: RailDragItem | null, drop: RailDrop 
 export function RailProjectRow(props: {
   project: RailProject;
   favorite: boolean;
-  /** False in Favorites and A to Z, where the order shown is not the rail's own. */
+  /** False in a filtered list, A to Z and without folders: the order shown is not the rail's own. */
   draggable?: boolean;
   folderId: string | null;
-  /** The folder its menu shows selected, when the row is listed outside it (Favorites, A to Z). */
+  /** The folder its menu shows selected, when the row is listed outside it (a filtered list, no folders). */
   menuFolderId?: string | null;
   lastRowKey: string;
   selected: boolean;
@@ -690,6 +690,8 @@ export function RailFolderRow(props: {
   projectCount: number;
   counts: RailCounts;
   lastRowKey: string;
+  /** False in A to Z, where the order shown is not the rail's own. */
+  draggable: boolean;
   renaming: boolean;
   canMoveUp: boolean;
   canMoveDown: boolean;
@@ -701,7 +703,7 @@ export function RailFolderRow(props: {
   const menu = useRowMenu();
   const { setNodeRef, listeners, isDragging, line } = useRailDnd(
     { kind: "folder", folderId, lastRowKey: props.lastRowKey },
-    props.renaming ? null : { kind: "folder", folderId },
+    props.renaming || !props.draggable ? null : { kind: "folder", folderId },
     props.drop,
   );
   const dropInto = props.drop?.kind === "into" && props.drop.folderId === folderId;

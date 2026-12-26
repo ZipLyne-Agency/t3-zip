@@ -191,11 +191,16 @@ export interface Preferences {
   readonly projectDrawerFavoritesOnly?: boolean;
   /** The project drawer lists only projects with a thread working or waiting. */
   readonly projectDrawerActiveOnly?: boolean;
+  /** The project drawer lists only projects the user wrote in during the past 24 hours. */
+  readonly projectDrawerRecentOnly?: boolean;
+  /** The project drawer lists every project without folder rows. */
+  readonly projectDrawerWithoutFolders?: boolean;
   /** Per host, when the newest T3 Connect device this phone has announced first signed in. */
   readonly connectDevicesSeenThrough?: Readonly<Record<string, number>>;
   readonly hostPressureDismissals?: HostPressureDismissals;
   /** The store release whose update notice was swiped away. */
   readonly dismissedStoreUpdate?: string;
+  readonly openedWrapped2026?: boolean;
   readonly reviewPrompt?: ReviewPromptHistory;
   /** Hardware-keyboard Return behavior in the composer. */
   readonly composerEnterBehavior?: ComposerEnterBehavior;
@@ -329,9 +334,12 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     projectDrawerCollapsedFolders?: readonly string[];
     projectDrawerFavoritesOnly?: boolean;
     projectDrawerActiveOnly?: boolean;
+    projectDrawerRecentOnly?: boolean;
+    projectDrawerWithoutFolders?: boolean;
     connectDevicesSeenThrough?: Readonly<Record<string, number>>;
     hostPressureDismissals?: HostPressureDismissals;
     dismissedStoreUpdate?: string;
+    openedWrapped2026?: boolean;
     reviewPrompt?: ReviewPromptHistory;
     composerEnterBehavior?: ComposerEnterBehavior;
     followUpBehavior?: FollowUpBehavior;
@@ -491,6 +499,12 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   if (typeof parsed.projectDrawerActiveOnly === "boolean") {
     preferences.projectDrawerActiveOnly = parsed.projectDrawerActiveOnly;
   }
+  if (typeof parsed.projectDrawerRecentOnly === "boolean") {
+    preferences.projectDrawerRecentOnly = parsed.projectDrawerRecentOnly;
+  }
+  if (typeof parsed.projectDrawerWithoutFolders === "boolean") {
+    preferences.projectDrawerWithoutFolders = parsed.projectDrawerWithoutFolders;
+  }
   if (
     typeof parsed.connectDevicesSeenThrough === "object" &&
     parsed.connectDevicesSeenThrough !== null
@@ -507,6 +521,9 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (typeof parsed.dismissedStoreUpdate === "string") {
     preferences.dismissedStoreUpdate = parsed.dismissedStoreUpdate;
+  }
+  if (typeof parsed.openedWrapped2026 === "boolean") {
+    preferences.openedWrapped2026 = parsed.openedWrapped2026;
   }
   if (isReviewPromptHistory(parsed.reviewPrompt)) {
     preferences.reviewPrompt = parsed.reviewPrompt;

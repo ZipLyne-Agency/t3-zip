@@ -258,6 +258,16 @@ export function HomeRouteScreen(props: { readonly headerProjectSwitcher: boolean
         onSelectPendingTask={openPendingTask}
         onDeletePendingTask={confirmDeletePendingTask}
         onNewThreadOnBranch={handleNewThreadOnBranch}
+        onNewThreadInGroup={(group, projectRef) =>
+          selectThreadRoute({
+            draft: {
+              requestId: uuidv4(),
+              environmentId: String(projectRef.environmentId),
+              projectId: String(projectRef.projectId),
+              group,
+            },
+          })
+        }
         onNewThreadInProject={(folderProject) => {
           const project = readNewThreadProject(folderProject);
           selectThreadRoute({

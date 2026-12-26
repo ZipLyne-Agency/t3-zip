@@ -5,6 +5,7 @@ import { applyGitStatusStreamEvent } from "@t3tools/shared/git";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Schedule from "effect/Schedule";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
@@ -52,7 +53,24 @@ interface CheckoutReaders {
   readonly mode: SubscriptionRef.SubscriptionRef<StatusMode>;
 }
 
-/** The server's status stream for a checkout in one mode. */
+const VCS_STATUS_RETRY_ATTEMPTS = 3;
+const VCS_STATUS_RETRY_BASE_DELAY = "1 second";
+
+/** Transient git errors (index.lock, heavy-load timeouts) should self-heal; auth failures should not. */
+export function isRetryableVcsStatusError(error: VcsStatusError): boolean {
+  const tag = (error as { readonly _tag?: string })._tag;
+  if (tag === "EnvironmentAuthorizationError") return false;
+  return true;
+}
+
+const VCS_STATUS_RETRY_SCHEDULE = Schedule.exponential(VCS_STATUS_RETRY_BASE_DELAY).pipe(
+  Schedule.while(
+    ({ attempt, input }: { readonly attempt: number; readonly input: VcsStatusError }) =>
+      attempt <= VCS_STATUS_RETRY_ATTEMPTS && isRetryableVcsStatusError(input),
+  ),
+);
+
+/** The server's status stream for a checkout in one mode, retrying transient VCS failures. */
 const subscribeVcsStatus = (cwd: string, mode: StatusMode) => {
   const { includeRemote, includeFiles } = decodeStatusMode(mode);
   const input: VcsStatusSubscriptionInput = {
@@ -60,7 +78,9 @@ const subscribeVcsStatus = (cwd: string, mode: StatusMode) => {
     ...(includeRemote ? {} : { includeRemote: false }),
     omitWorkingTreeFiles: !includeFiles,
   };
-  return subscribe(WS_METHODS.subscribeVcsStatus, input);
+  return subscribe(WS_METHODS.subscribeVcsStatus, input).pipe(
+    Stream.retry(VCS_STATUS_RETRY_SCHEDULE),
+  );
 };
 
 export class VcsStatuses extends Context.Service<

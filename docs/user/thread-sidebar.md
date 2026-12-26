@@ -62,7 +62,7 @@ Enable **Settings → Labs → Thread groups** for each machine. The setting bel
 - **Add threads** (web/desktop): Open a thread's sidebar menu and choose **Add to group…**. When the menu has more organize actions, it is under **Organize**. In the dialog, pick a group, or type a name and click **Create group**. **Remove from group** takes a thread out.
 - **Add threads** (mobile): Long press a thread and open **More** (iOS) or **More → Organize** (Android). **Add to group** lists the groups to join and **New group…**, which asks for a name. When there is no group to join, **Add to group…** asks for a name right away. For a thread already in a group, **More → Group** (iOS) lists the other groups, **New group…**, and **Remove from group**; on Android, **Move to group** and **Remove from group** show.
 - **Add several threads** (web/desktop): Select the threads and right-click one of them. Choose **Add to group**, then pick a group or **New group…**. When there is no group to join, **Add to group…** opens the same dialog. In both menus, **Add** becomes **Move** when the thread, or any selected thread, is already in a group.
-- **Start a thread in a group** (web/desktop): Choose **New thread in group** in the group's **⋯** menu. It opens a draft that joins the group when you send it. When the group's threads are in more than one project or on more than one machine, pick where the thread starts. The draft is separate from the project's normal new-thread draft.
+- **Start a thread in a group**: Choose **New thread in group** in the group's **⋯** menu. It opens a draft that joins the group when you send it. When the group's threads are in more than one project or on more than one machine, pick where the thread starts. The draft is separate from the project's normal new-thread draft.
 - **Drag** (web/desktop): In **Pinned** and **Active**, drop a thread on a group's heading or between its threads to add it. Drag a thread out of the group to remove it. Drag the heading to move the whole group. In **Active**, groups list above ungrouped threads.
 - **Threads an agent starts**: When a thread starts another thread, the new thread joins its group. If the first thread has no group, both join a new group named after it. This also applies to a thread started on a linked machine when both machines have the setting on. A fork joins the group of the thread you forked, and a thread with no group joins a new group with its first fork. Subagents, side chats, delegated tasks, and workflow steps do not join groups, and a thread one of them starts gets no new group. A thread you take out of a group stays out. If you take the first thread out, the next thread it starts joins a new group with it.
 - **Ask an agent**: Agents can read each thread's group and add or remove threads, on this machine and on linked machines. Ask one to organize your threads, or schedule a task that keeps them organized. Agents can also choose an icon for a group.
@@ -74,13 +74,21 @@ Enable **Settings → Labs → Thread groups** for each machine. The setting bel
 
 While the setting is off for a machine, its threads list as normal threads on every device, and its agents cannot see or change groups. The threads keep their groups, which show again when you turn the setting on. A group with threads on several machines shows only the threads from machines that have it on.
 
-Mobile cannot start a thread in a group, drag threads, or add several selected threads to a group; use web or desktop for those. Threads on a machine with an older server cannot join a group until you update it. Rename and ungroup do not reach archived threads, or older settled threads this device has not loaded.
+Mobile cannot drag threads or add several selected threads to a group; use web or desktop for those. Threads on a machine with an older server cannot join a group until you update it. Rename and ungroup do not reach archived threads, or older settled threads this device has not loaded.
 
 ### Sort projects A to Z
 
-In the project rail on web and desktop, the **A to Z** button beside **Projects** shows every project in one list by name, including the ones in folders. Folders are not shown while it is on. New and renamed projects land in the right place on their own.
+In the project rail on web and desktop, the **A to Z** button beside **Projects** sorts your folders by name and the projects inside each one by name, then lists the projects outside folders by name. New and renamed projects land in the right place on their own.
 
-Select the button again to go back to your own order, with your folders as you left them. While the list is A to Z you can't drag projects, and **Move Up** and **Move Down** are off, but a project's menu still changes its folder. Making a new folder takes you back to your own order. The phone's project drawer has the same button, and the choice applies on both.
+Select the button again to go back to your own order. While the list is A to Z you can't drag projects, and **Move Up** and **Move Down** are off, but a project's menu still changes its folder. The phone's project drawer has the same button, and the choice applies on both.
+
+### Show projects without folders
+
+The list button beside **A to Z** shows every project in one list with no folders, in A to Z or in your own order. Select it again to bring the folders back as you left them. Making a new folder brings them back too. The button shows once you have a folder, on the phone as well, and each device keeps its own choice.
+
+### Show only projects from the past 24 hours
+
+The clock button lists only the projects where you wrote a message in the past 24 hours. Messages from agents and schedules don't count, and threads you have settled or muted since still do. It works together with the other buttons, on the phone too, and each device keeps its own choice.
 
 ### Show only active projects
 
@@ -106,7 +114,7 @@ Notes are gathered, and each one runs the manager's model. After several notes i
 
 ### Group threads by project (beta)
 
-Enable **Settings → Labs → Boring sidebar (group by project)** on web, desktop, or mobile (per device) to group active threads into collapsible project folders. Pinned threads stay above; Snoozed and Settled stay below. In this mode, the Working section and active thread reordering are disabled (dragging a thread onto the composer on web/desktop still works). On web and desktop, drop a thread on another project's folder to open **Move to project…** with that project chosen.
+Enable **Settings → Labs → Boring sidebar (group by project)** on web, desktop, or mobile (per device) to group active threads into collapsible project folders. Pinned threads stay above; Snoozed and Settled stay below. In this mode, the Working section and active thread reordering are disabled (dragging a thread onto the composer on web/desktop still works). On web and desktop, drop a thread on another project's folder to open **Move to project…** with that project first.
 
 On web and desktop, set **Settings → General → Project order** to **Manual**, then drag a project heading onto another heading to move the folder and its threads. Pinned projects stay above unpinned projects.
 
@@ -122,7 +130,7 @@ On web and desktop, set **Settings → General → Project order** to **Manual**
 
 ### Settlement rules and hooks
 
-- **Automatic settlement** is off in T3 Zip: a thread settles only when you settle it. Turn a rule on in **Settings → Threads** and the server settles threads after some days of inactivity, or when [their PR](#link-a-pull-request) merges or closes, even while your apps are closed. Active work, pending questions or approvals, and background work the agent is waiting for block automatic settlement. Set the rules per environment or for **All environments**, including **Keep threads with a PR**.
+- **Automatic settlement** is off in T3 Zip: a thread settles only when you settle it. Turn a rule on in **Settings → Threads** and the server settles threads after some days of inactivity, or when [their PR](#link-a-pull-request) merges or closes, even while your apps are closed. Active work, pending questions or approvals, and background work the agent is waiting for block automatic settlement. Set the rules per environment or for **All environments**, including **Keep threads with a PR**. When an agent merges a PR or is woken by its merge or close, it can keep the thread open if work or a question for you is left.
 - **Find a project's settled threads (T3 Zip)**: Open the project and click **Settled** at the bottom of its thread list. **Reopen** puts a thread back in the list. **Set Aside → Settled** lists them across every project. On mobile, pick the project in the thread list's filter and expand **Settled**.
 - **Per-thread override**: Click the thread's title above the chat → **Auto-settle behavior → Never** to exempt a single thread.
 - **Drag-to-settle** (web/desktop): Press and drag down/up from a thread's **Settle**, **Un-settle**, or **Wake** button to act on a contiguous range (`Esc` cancels).
@@ -203,7 +211,7 @@ In the desktop app, enable **Settings → Labs → Thread pop-out windows**. The
 Ask a quick side question about a thread without polluting its history. A side chat starts with the parent thread's context, folder, model, and permissions while the parent keeps working.
 
 - **Start** (web/desktop): Send `/side <question>` or `/btw <question>`, or choose **Side chat** from the right panel's **+** menu.
-- **Ask about a passage** (web/desktop): Select text in an assistant message and click **Ask in side chat**. A new side chat opens with the selection quoted in its composer. Nothing is sent until you send it, and the parent thread's draft stays as it is. The action shows once the thread's worktree is set up, and needs a server that supports side chats.
+- **Ask about a passage** (web/desktop): Select text in an assistant message or an HTML preview in the chat and click **Ask in side chat**. A new side chat opens with the selection quoted in its composer. Nothing is sent until you send it, and the parent thread's draft stays as it is. The action shows once the thread's worktree is set up, and needs a server that supports side chats.
 - Side chats stay in their original project. To continue in another project, choose **Fork from this response** under a reply, then move the new thread. On web and desktop, **Context from** links back to the thread that supplied the side chat's context.
 - **Find later**: Listed under **Side chats** in thread details (web/desktop) or above the composer (mobile); hidden from the main sidebar.
 - **Bring results back**: Click **Add to chat** in the side chat, or `@`-mention its title in the parent composer (not readable by external OpenCode servers).

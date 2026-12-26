@@ -3,6 +3,7 @@ import type {
   EnvironmentProject,
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
+import { recentRailProjectKeys } from "@t3tools/client-runtime/state/project-rail";
 import type { OlderSettledScope } from "@t3tools/client-runtime/state/threads";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
@@ -76,6 +77,13 @@ export interface ProjectDrawerData {
   /** Only projects with a thread working or waiting, kept on this device. */
   readonly activeOnly: boolean;
   readonly setActiveOnly: (activeOnly: boolean) => void;
+  /** Only projects the user wrote in during the past 24 hours, kept on this device. */
+  readonly recentOnly: boolean;
+  readonly setRecentOnly: (recentOnly: boolean) => void;
+  readonly recentKeys: ReadonlySet<string>;
+  /** One list without folder rows, kept on this device. */
+  readonly withoutFolders: boolean;
+  readonly setWithoutFolders: (withoutFolders: boolean) => void;
   readonly newFolder: (projectKey: string | undefined, name: string) => void;
   readonly newThread: (row: ProjectSwitcherRow) => void;
   readonly renameProject: (row: ProjectSwitcherRow, title: string) => void;
@@ -170,11 +178,25 @@ export function useProjectDrawer(input: {
   const setActiveOnly = (next: boolean) => {
     void savePreferences({ projectDrawerActiveOnly: next });
   };
+  const recentOnly = AsyncResult.isSuccess(preferences)
+    ? preferences.value.projectDrawerRecentOnly === true
+    : false;
+  const setRecentOnly = (next: boolean) => {
+    void savePreferences({ projectDrawerRecentOnly: next });
+  };
+  const withoutFolders = AsyncResult.isSuccess(preferences)
+    ? preferences.value.projectDrawerWithoutFolders === true
+    : false;
+  const setWithoutFolders = (next: boolean) => {
+    void savePreferences({ projectDrawerWithoutFolders: next });
+  };
+  const favoritesOnly = favoritesOnlySaved && rail.rail !== null;
 
   const model = buildProjectDrawerModel({
     rows: input.rows,
     rail: rail.rail,
     collapsedFolders,
+    withoutFolders: withoutFolders || favoritesOnly || activeOnly || recentOnly,
     nowMs,
   });
 
@@ -241,13 +263,23 @@ export function useProjectDrawer(input: {
     projectKeyOfThread: (thread) => projectKeyOf(thread.environmentId, thread.projectId),
     searchEnvironmentIds: input.searchEnvironmentIds,
     toggleFolder,
-    favoritesOnly: favoritesOnlySaved && model.shared,
+    favoritesOnly,
     setFavoritesOnly,
     activeOnly,
     setActiveOnly,
+    recentOnly,
+    setRecentOnly,
+    recentKeys: recentRailProjectKeys(railGroups, input.threads, nowMs),
+    withoutFolders,
+    setWithoutFolders,
     newFolder: (projectKey, name) => {
-      // The filtered lists have no folder rows, so the new one shows in the full list.
-      void savePreferences({ projectDrawerFavoritesOnly: false, projectDrawerActiveOnly: false });
+      // The filtered lists and the one without folders have no row for it.
+      void savePreferences({
+        projectDrawerFavoritesOnly: false,
+        projectDrawerActiveOnly: false,
+        projectDrawerRecentOnly: false,
+        projectDrawerWithoutFolders: false,
+      });
       rail.apply({
         kind: "new-folder",
         folderId: uuidv4(),

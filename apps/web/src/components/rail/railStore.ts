@@ -60,6 +60,8 @@ const PersistedRailSchema = Schema.Struct({
   ),
   favoritesOnly: Schema.optionalKey(Schema.Boolean),
   activeOnly: Schema.optionalKey(Schema.Boolean),
+  recentOnly: Schema.optionalKey(Schema.Boolean),
+  withoutFolders: Schema.optionalKey(Schema.Boolean),
   // The thread column beside the rail, added after the folders and filters.
   threadColumnOpen: Schema.optionalKey(Schema.Boolean),
   threadColumnScope: Schema.optionalKey(
@@ -104,6 +106,8 @@ const DEFAULT_RAIL: PersistedRail = {
   filter: "all",
   favoritesOnly: false,
   activeOnly: false,
+  recentOnly: false,
+  withoutFolders: false,
   threadColumnOpen: true,
   threadColumnScope: null,
   sharedPendingSince: null,
@@ -194,6 +198,10 @@ interface ProjectRailStore extends PersistedRail {
   readonly setFavoritesOnly: (favoritesOnly: boolean) => void;
   /** Lists only projects with a thread working or waiting on the user. */
   readonly setActiveOnly: (activeOnly: boolean) => void;
+  /** Lists only projects the user wrote a message in during the past 24 hours. */
+  readonly setRecentOnly: (recentOnly: boolean) => void;
+  /** Lists every project as one list, in the chosen order, without folder rows. */
+  readonly setWithoutFolders: (withoutFolders: boolean) => void;
   readonly setThreadColumnOpen: (open: boolean) => void;
   /** Shows a project's threads (or every project's) in the column; see `resolveThreadColumnScope`. */
   readonly chooseThreadColumnScope: (scope: string, madeUnder: string | null) => void;
@@ -318,6 +326,8 @@ export const useProjectRailStore = create<ProjectRailStore>()(
         setFilter: (filter) => set({ filter }),
         setFavoritesOnly: (favoritesOnly) => set({ favoritesOnly }),
         setActiveOnly: (activeOnly) => set({ activeOnly }),
+        setRecentOnly: (recentOnly) => set({ recentOnly }),
+        setWithoutFolders: (withoutFolders) => set({ withoutFolders }),
         setThreadColumnOpen: (threadColumnOpen) => set({ threadColumnOpen }),
         chooseThreadColumnScope: (scope, madeUnder) =>
           set((state) =>
@@ -364,6 +374,8 @@ export const useProjectRailStore = create<ProjectRailStore>()(
         filter,
         favoritesOnly,
         activeOnly,
+        recentOnly,
+        withoutFolders,
         threadColumnOpen,
         threadColumnScope,
         sharedPendingSince,
@@ -380,6 +392,8 @@ export const useProjectRailStore = create<ProjectRailStore>()(
         filter,
         favoritesOnly,
         activeOnly,
+        recentOnly,
+        withoutFolders,
         threadColumnOpen,
         threadColumnScope,
         sharedPendingSince,

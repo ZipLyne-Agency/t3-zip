@@ -8,6 +8,7 @@ import IconAlignLeft from "@tabler/icons-react-native/IconAlignLeft";
 import IconAlertCircle from "@tabler/icons-react-native/IconAlertCircle";
 import IconAlertCircleFilled from "@tabler/icons-react-native/IconAlertCircleFilled";
 import IconHelpCircleFilled from "@tabler/icons-react-native/IconHelpCircleFilled";
+import IconShieldCheck from "@tabler/icons-react-native/IconShieldCheck";
 import IconShieldExclamation from "@tabler/icons-react-native/IconShieldExclamation";
 import IconUserFilled from "@tabler/icons-react-native/IconUserFilled";
 import IconAlertTriangle from "@tabler/icons-react-native/IconAlertTriangle";
@@ -34,6 +35,7 @@ import IconBan from "@tabler/icons-react-native/IconBan";
 import IconBellOff from "@tabler/icons-react-native/IconBellOff";
 import IconBellRinging from "@tabler/icons-react-native/IconBellRinging";
 import IconBolt from "@tabler/icons-react-native/IconBolt";
+import IconBook from "@tabler/icons-react-native/IconBook";
 import IconBox from "@tabler/icons-react-native/IconBox";
 import IconBrain from "@tabler/icons-react-native/IconBrain";
 import IconCamera from "@tabler/icons-react-native/IconCamera";
@@ -102,6 +104,7 @@ import IconLayoutSidebarRight from "@tabler/icons-react-native/IconLayoutSidebar
 import IconLetterSpacing from "@tabler/icons-react-native/IconLetterSpacing";
 import IconMicrophone from "@tabler/icons-react-native/IconMicrophone";
 import IconLink from "@tabler/icons-react-native/IconLink";
+import IconList from "@tabler/icons-react-native/IconList";
 import IconListNumbers from "@tabler/icons-react-native/IconListNumbers";
 import IconListTree from "@tabler/icons-react-native/IconListTree";
 import IconMenu2 from "@tabler/icons-react-native/IconMenu2";
@@ -204,6 +207,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   "bell.slash": IconBellOff,
   "bolt.circle": IconBolt,
   "bolt.horizontal.circle": IconBolt,
+  "book.closed": IconBook,
   brain: IconBrain,
   "cable.connector": IconPlug,
   camera: IconCamera,
@@ -264,6 +268,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   laptopcomputer: IconDeviceLaptop,
   link: IconLink,
   lock: IconLock,
+  "list.bullet": IconList,
   "list.number": IconListNumbers,
   "list.bullet.indent": IconListTree,
   "line.3.horizontal": IconMenu2,
@@ -325,6 +330,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   "quote.bubble": IconQuote,
   "questionmark.bubble": IconMessageCircleQuestion,
   "questionmark.circle.fill": IconHelpCircleFilled,
+  "checkmark.shield": IconShieldCheck,
   "exclamationmark.shield": IconShieldQuestion,
   "exclamationmark.shield.fill": IconShieldExclamation,
   "bubble.left.and.bubble.right": IconMessage,

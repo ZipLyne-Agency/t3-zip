@@ -68,6 +68,7 @@ describe("thread details items", () => {
       "workspace",
       "openIn",
       "scripts",
+      "shipActions",
       "branch",
       "git",
       "repositories",

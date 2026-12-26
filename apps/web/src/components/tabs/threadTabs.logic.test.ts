@@ -319,12 +319,17 @@ describe("project groups", () => {
       top: ["p:c", "f:work"],
       folders: { work: { name: "Work", collapsed: true, projects: ["b"] } },
     };
-    const keys = (noProjectPosition: "top" | "bottom", sort: "manual" | "name" = "manual") =>
-      orderGroupsByRail(groups, { layout, sort, noProjectPosition }).map(
+    const keys = (
+      noProjectPosition: "top" | "bottom",
+      sort: "manual" | "name" = "manual",
+      withoutFolders = false,
+    ) =>
+      orderGroupsByRail(groups, { layout, sort, withoutFolders, noProjectPosition }).map(
         (entry) => entry.projectKey,
       );
     expect(keys("bottom")).toEqual(["c", "b", "a", "scratch"]);
     expect(keys("top")).toEqual(["scratch", "c", "b", "a"]);
-    expect(keys("bottom", "name")).toEqual(["a", "b", "c", "scratch"]);
+    expect(keys("bottom", "name")).toEqual(["b", "a", "c", "scratch"]);
+    expect(keys("bottom", "name", true)).toEqual(["a", "b", "c", "scratch"]);
   });
 });

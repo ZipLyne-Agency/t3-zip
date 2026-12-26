@@ -14,6 +14,7 @@ import {
   type RailLayoutState,
   type RailSort,
   railProjectOrder,
+  flattenRailEntries,
   sortRailEntries,
 } from "../rail/railLayout.logic";
 import { isRailOpenThread, type OpenThreadStatus } from "../rail/railStatus.logic";
@@ -356,8 +357,8 @@ export function findThreadGroup<G extends Pick<SidebarProjectSnapshot, "memberPr
 }
 
 /**
- * Project groups in the order the rail shows them: its own order or A to Z, with No Project at
- * the rail's chosen end. Groups the rail does not list yet go after the listed ones.
+ * Project groups in the order the rail shows them: its own order or A to Z, folder by folder or
+ * as one list, with No Project at the rail's chosen end. Groups the rail does not list yet go after the listed ones.
  */
 export function orderGroupsByRail<
   G extends Pick<SidebarProjectSnapshot, "projectKey" | "isScratch" | "displayName">,
@@ -366,15 +367,17 @@ export function orderGroupsByRail<
   rail: {
     readonly layout: RailLayoutState;
     readonly sort: RailSort;
+    readonly withoutFolders: boolean;
     readonly noProjectPosition: NoProjectPosition;
   },
 ): G[] {
   const projects = groups.filter((group) => !group.isScratch);
   const scratch = groups.filter((group) => group.isScratch);
   const names = new Map(projects.map((group) => [group.projectKey, group.displayName]));
+  const entries = buildRailEntries(rail.layout, [...names.keys()]);
   const order = railProjectOrder(
     sortRailEntries(
-      buildRailEntries(rail.layout, [...names.keys()]),
+      rail.withoutFolders ? flattenRailEntries(entries) : entries,
       rail.sort,
       (projectKey) => names.get(projectKey) ?? "",
     ),

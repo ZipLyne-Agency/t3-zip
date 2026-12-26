@@ -479,6 +479,7 @@ function ThreadColumnPanel() {
   const setThreadColumnOpen = useProjectRailStore((store) => store.setThreadColumnOpen);
   const railLayout = useProjectRailStore((store) => store.layout);
   const railSort = useProjectRailStore((store) => store.sort);
+  const withoutFolders = useProjectRailStore((store) => store.withoutFolders);
   const noProjectPosition = useProjectRailStore((store) => store.noProjectPosition);
   const handleNewThread = useNewThreadHandler();
   const { scratchEnvironmentId, startScratchThread } = useScratchProject();
@@ -534,6 +535,7 @@ function ThreadColumnPanel() {
   const projectOrder = orderGroupsByRail(column.groups, {
     layout: railLayout,
     sort: railSort,
+    withoutFolders,
     noProjectPosition,
   }).map((member) => member.projectKey);
   const groupByMember = new Map<string, SidebarProjectSnapshot>();

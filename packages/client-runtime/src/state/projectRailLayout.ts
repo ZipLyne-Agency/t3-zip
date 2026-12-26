@@ -168,9 +168,10 @@ export function buildRailEntries(
 export type RailSort = "manual" | "name";
 
 /**
- * The rows in the chosen order. A to Z is one list of every project by name, whichever folder
- * holds it, so folders are not rows in it. The stored layout is not touched, so going back to
- * `manual` brings back the user's order and folders.
+ * The rows in the chosen order. A to Z lists the folders by name, each with its own projects by
+ * name, then the projects outside folders by name. For one list without folders, flatten the
+ * rows first (`flattenRailEntries`). The stored layout is not touched, so going back to `manual`
+ * brings back the user's order.
  */
 export function sortRailEntries(
   entries: readonly RailRowEntry[],
@@ -179,9 +180,21 @@ export function sortRailEntries(
 ): readonly RailRowEntry[] {
   if (sort === "manual") return entries;
   const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
-  return railProjectOrder(entries)
-    .sort((left, right) => collator.compare(projectName(left), projectName(right)))
-    .map((projectKey) => ({ kind: "project", projectKey }));
+  const byName = (left: string, right: string) =>
+    collator.compare(projectName(left), projectName(right));
+  const folders = entries.flatMap((entry) =>
+    entry.kind === "folder" ? [{ ...entry, projectKeys: [...entry.projectKeys].sort(byName) }] : [],
+  );
+  const projects = entries.flatMap((entry) => (entry.kind === "project" ? [entry] : []));
+  return [
+    ...folders.sort((left, right) => collator.compare(left.name, right.name)),
+    ...projects.sort((left, right) => byName(left.projectKey, right.projectKey)),
+  ];
+}
+
+/** Every project as a row of its own, in rail order, with no folder rows. */
+export function flattenRailEntries(entries: readonly RailRowEntry[]): readonly RailRowEntry[] {
+  return railProjectOrder(entries).map((projectKey) => ({ kind: "project", projectKey }));
 }
 
 /** Project keys in the order the rail shows them, folded folders included. */

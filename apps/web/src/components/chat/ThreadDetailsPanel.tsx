@@ -27,6 +27,7 @@ import {
   type ThreadDetailsUsageInput,
 } from "./ThreadDetailsUsage";
 import { ThreadDetailsTasks } from "./ThreadDetailsTasks";
+import { ThreadDetailsShipActions } from "./ThreadDetailsShipActions";
 import type { TaskListPlan } from "../../session-logic";
 import { ThreadDetailsItemsMenuItems } from "./ThreadDetailsItemsMenu";
 import {
@@ -98,6 +99,8 @@ interface ThreadDetailsPanelProps extends Pick<
   onAddProjectScript: ComponentProps<typeof ProjectScriptsControl>["onAddScript"];
   onUpdateProjectScript: ComponentProps<typeof ProjectScriptsControl>["onUpdateScript"];
   onDeleteProjectScript: (scriptId: string) => Promise<ProjectScriptActionResult>;
+  onSendShipPrompt?: ((prompt: string) => Promise<void>) | undefined;
+  shipDisabledReason?: string | null | undefined;
   usage: ThreadDetailsUsageInput;
   taskList: TaskListPlan | null;
 }
@@ -271,6 +274,13 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
                 onAddScript={props.onAddProjectScript}
                 onUpdateScript={props.onUpdateProjectScript}
                 onDeleteScript={props.onDeleteProjectScript}
+              />
+            ) : null,
+          shipActions:
+            visible.shipActions && props.onSendShipPrompt ? (
+              <ThreadDetailsShipActions
+                onSendPrompt={props.onSendShipPrompt}
+                disabledReason={props.shipDisabledReason}
               />
             ) : null,
           branch:

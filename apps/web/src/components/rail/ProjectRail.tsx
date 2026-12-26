@@ -21,7 +21,9 @@ import { msg, T, useGT, useMessages, getMessages } from "gt-react";
 import {
   ActivityIcon,
   ArrowDownAZIcon,
+  ClockIcon,
   FolderPlusIcon,
+  ListIcon,
   PanelLeftOpenIcon,
   PlusIcon,
   SquarePlusIcon,
@@ -79,6 +81,7 @@ import {
   restoreRailFolder,
   setRailFolderCollapsed,
   snapshotRailFolder,
+  flattenRailEntries,
   sortRailEntries,
   type RailDragItem,
   type RailDrop,
@@ -128,6 +131,13 @@ function ProjectsHeader(props: {
   activeOnly: boolean;
   activeCount: number;
   onActiveOnlyChange: (activeOnly: boolean) => void;
+  recentOnly: boolean;
+  recentCount: number;
+  onRecentOnlyChange: (recentOnly: boolean) => void;
+  /** False with no folder to leave out, where the button would do nothing. */
+  hasFolders: boolean;
+  withoutFolders: boolean;
+  onWithoutFoldersChange: (withoutFolders: boolean) => void;
   sort: RailSort;
   onSortChange: (sort: RailSort) => void;
   /** Set while the thread list is hidden and the window has room to show it. */
@@ -140,100 +150,145 @@ function ProjectsHeader(props: {
   const activeLabel = props.activeOnly
     ? gt`Show Quiet Projects`
     : gt`Show Working or Waiting Only (${{ count: props.activeCount }})`;
+  const recentLabel = props.recentOnly
+    ? gt`Show Older Projects`
+    : gt`Show Past 24 Hours Only (${{ count: props.recentCount }})`;
+  const foldersLabel = props.withoutFolders ? gt`Show Folders` : gt`Show Without Folders`;
   const byName = props.sort === "name";
   const sortLabel = byName ? gt`Back to My Order` : gt`Sort A to Z`;
   return (
-    <div className="flex items-center justify-between gap-1 pt-3 pr-1 pb-1 pl-2">
-      <h2 className="min-w-0 flex-1 truncate text-xs font-medium text-sidebar-muted-foreground">
+    // In a narrow sidebar the buttons drop below the heading instead of cutting it off.
+    <div className="flex flex-wrap items-center gap-x-1 pt-3 pr-1 pb-1 pl-2">
+      <h2 className="text-xs font-medium text-sidebar-muted-foreground">
         {props.favoritesOnly ? gt`Favorites` : gt`Projects`}
       </h2>
-      {props.onShowThreadList ? (
+      <div className="ml-auto flex items-center">
+        {props.onShowThreadList ? (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant="ghost-muted"
+                  size="icon-xs"
+                  aria-label={gt`Show Thread List`}
+                  onClick={props.onShowThreadList}
+                />
+              }
+            >
+              <PanelLeftOpenIcon aria-hidden />
+            </TooltipTrigger>
+            <TooltipPopup side="bottom">{gt`Show Thread List`}</TooltipPopup>
+          </Tooltip>
+        ) : null}
         <Tooltip>
           <TooltipTrigger
             render={
               <Button
                 variant="ghost-muted"
                 size="icon-xs"
-                aria-label={gt`Show Thread List`}
-                onClick={props.onShowThreadList}
+                aria-label={sortLabel}
+                aria-pressed={byName}
+                onClick={() => props.onSortChange(byName ? "manual" : "name")}
               />
             }
           >
-            <PanelLeftOpenIcon aria-hidden />
+            <ArrowDownAZIcon aria-hidden className={cn(byName && "text-primary")} />
           </TooltipTrigger>
-          <TooltipPopup side="bottom">{gt`Show Thread List`}</TooltipPopup>
+          <TooltipPopup side="bottom">{sortLabel}</TooltipPopup>
         </Tooltip>
-      ) : null}
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              variant="ghost-muted"
-              size="icon-xs"
-              aria-label={sortLabel}
-              aria-pressed={byName}
-              onClick={() => props.onSortChange(byName ? "manual" : "name")}
+        {props.hasFolders ? (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant="ghost-muted"
+                  size="icon-xs"
+                  aria-label={foldersLabel}
+                  aria-pressed={props.withoutFolders}
+                  onClick={() => props.onWithoutFoldersChange(!props.withoutFolders)}
+                />
+              }
+            >
+              <ListIcon aria-hidden className={cn(props.withoutFolders && "text-primary")} />
+            </TooltipTrigger>
+            <TooltipPopup side="bottom">{foldersLabel}</TooltipPopup>
+          </Tooltip>
+        ) : null}
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant="ghost-muted"
+                size="icon-xs"
+                aria-label={activeLabel}
+                aria-pressed={props.activeOnly}
+                onClick={() => props.onActiveOnlyChange(!props.activeOnly)}
+              />
+            }
+          >
+            <ActivityIcon aria-hidden className={cn(props.activeOnly && "text-info-foreground")} />
+          </TooltipTrigger>
+          <TooltipPopup side="bottom">{activeLabel}</TooltipPopup>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant="ghost-muted"
+                size="icon-xs"
+                aria-label={recentLabel}
+                aria-pressed={props.recentOnly}
+                onClick={() => props.onRecentOnlyChange(!props.recentOnly)}
+              />
+            }
+          >
+            <ClockIcon aria-hidden className={cn(props.recentOnly && "text-primary")} />
+          </TooltipTrigger>
+          <TooltipPopup side="bottom">{recentLabel}</TooltipPopup>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant="ghost-muted"
+                size="icon-xs"
+                aria-label={starLabel}
+                aria-pressed={props.favoritesOnly}
+                onClick={() => props.onFavoritesOnlyChange(!props.favoritesOnly)}
+              />
+            }
+          >
+            <StarIcon
+              aria-hidden
+              className={cn(props.favoritesOnly && "fill-current text-warning-foreground")}
             />
-          }
-        >
-          <ArrowDownAZIcon aria-hidden className={cn(byName && "text-primary")} />
-        </TooltipTrigger>
-        <TooltipPopup side="bottom">{sortLabel}</TooltipPopup>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              variant="ghost-muted"
-              size="icon-xs"
-              aria-label={activeLabel}
-              aria-pressed={props.activeOnly}
-              onClick={() => props.onActiveOnlyChange(!props.activeOnly)}
-            />
-          }
-        >
-          <ActivityIcon aria-hidden className={cn(props.activeOnly && "text-info-foreground")} />
-        </TooltipTrigger>
-        <TooltipPopup side="bottom">{activeLabel}</TooltipPopup>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              variant="ghost-muted"
-              size="icon-xs"
-              aria-label={starLabel}
-              aria-pressed={props.favoritesOnly}
-              onClick={() => props.onFavoritesOnlyChange(!props.favoritesOnly)}
-            />
-          }
-        >
-          <StarIcon
-            aria-hidden
-            className={cn(props.favoritesOnly && "fill-current text-warning-foreground")}
-          />
-        </TooltipTrigger>
-        <TooltipPopup side="bottom">{starLabel}</TooltipPopup>
-      </Tooltip>
-      <Menu>
-        <MenuTrigger
-          render={
-            <Button variant="ghost-muted" size="icon-xs" aria-label={gt`Add a project or folder`} />
-          }
-        >
-          <PlusIcon aria-hidden />
-        </MenuTrigger>
-        <MenuPopup align="end" side="bottom">
-          <MenuItem onClick={props.onNewProject}>
-            <SquarePlusIcon />
-            <T>New Project…</T>
-          </MenuItem>
-          <MenuItem onClick={props.onNewFolder}>
-            <FolderPlusIcon />
-            <T>New Folder</T>
-          </MenuItem>
-        </MenuPopup>
-      </Menu>
+          </TooltipTrigger>
+          <TooltipPopup side="bottom">{starLabel}</TooltipPopup>
+        </Tooltip>
+        <Menu>
+          <MenuTrigger
+            render={
+              <Button
+                variant="ghost-muted"
+                size="icon-xs"
+                aria-label={gt`Add a project or folder`}
+              />
+            }
+          >
+            <PlusIcon aria-hidden />
+          </MenuTrigger>
+          <MenuPopup align="end" side="bottom">
+            <MenuItem onClick={props.onNewProject}>
+              <SquarePlusIcon />
+              <T>New Project…</T>
+            </MenuItem>
+            <MenuItem onClick={props.onNewFolder}>
+              <FolderPlusIcon />
+              <T>New Folder</T>
+            </MenuItem>
+          </MenuPopup>
+        </Menu>
+      </div>
     </div>
   );
 }
@@ -265,6 +320,10 @@ export function ProjectRail() {
   const setFavoritesOnly = useProjectRailStore((store) => store.setFavoritesOnly);
   const activeOnly = useProjectRailStore((store) => store.activeOnly);
   const setActiveOnly = useProjectRailStore((store) => store.setActiveOnly);
+  const recentOnly = useProjectRailStore((store) => store.recentOnly);
+  const setRecentOnly = useProjectRailStore((store) => store.setRecentOnly);
+  const withoutFolders = useProjectRailStore((store) => store.withoutFolders);
+  const setWithoutFolders = useProjectRailStore((store) => store.setWithoutFolders);
   const sort = useProjectRailStore((store) => store.sort);
   const setSort = useProjectRailStore((store) => store.setSort);
   const setProjectFavorite = useProjectRailStore((store) => store.setProjectFavorite);
@@ -313,10 +372,10 @@ export function ProjectRail() {
   const sorted = (rows: readonly RailRowEntry[]) =>
     sortRailEntries(rows, sort, (key) => projects.get(key)?.group.displayName ?? "");
   const ownEntries = buildRailEntries(layout, projectKeys, [...hiddenProjects, ...snoozedKeys]);
-  const entries = sorted(ownEntries);
-  // A to Z lists every project by name without folders, so nothing in it can be moved. Folders
-  // are read from the user's own order, which each project's menu still files into.
-  const movable = sort === "manual";
+  const entries = sorted(withoutFolders ? flattenRailEntries(ownEntries) : ownEntries);
+  // Only the user's own order with its folders can be moved in. Each project's menu still files
+  // into a folder, which is read from that order.
+  const movable = sort === "manual" && !withoutFolders;
   const hiddenList = hiddenProjects.flatMap((key) => projects.get(key) ?? []);
   const snoozedList = [...snoozedKeys].flatMap((key) => {
     const project = projects.get(key);
@@ -473,11 +532,11 @@ export function ProjectRail() {
 
   const newFolder = (projectKey?: string) => {
     const folderId = randomUUID();
-    // A to Z, Favorites and the active list have no folder rows, so the new one shows in the
-    // user's own order.
-    setSort("manual");
+    // The filtered lists and the one without folders have no row for it.
+    setWithoutFolders(false);
     setFavoritesOnly(false);
     setActiveOnly(false);
+    setRecentOnly(false);
     change((current) =>
       createRailFolder(current, {
         folderId,
@@ -634,9 +693,13 @@ export function ProjectRail() {
     settledThreadKeys: model.settledThreadKeys,
     routeThreadKey,
     navigateToThread,
-    projects: railProjectOrder(sorted(buildRailEntries(layout, projectKeys))).flatMap(
-      (projectKey) => projects.get(projectKey) ?? [],
-    ),
+    projects: railProjectOrder(
+      sorted(
+        withoutFolders
+          ? flattenRailEntries(buildRailEntries(layout, projectKeys))
+          : buildRailEntries(layout, projectKeys),
+      ),
+    ).flatMap((projectKey) => projects.get(projectKey) ?? []),
     favoriteProjectKeys: favoriteProjects,
     selectedProjectKey: highlightKey,
     projectAway: (projectKey) =>
@@ -770,6 +833,7 @@ export function ProjectRail() {
         projectCount={entry.projectKeys.length}
         counts={folderCounts(entry.projectKeys, projects)}
         lastRowKey={lastRowKey}
+        draggable={movable}
         renaming={renamingFolderId === entry.folderId}
         canMoveUp={canMoveUp}
         canMoveDown={canMoveDown}
@@ -792,11 +856,12 @@ export function ProjectRail() {
           key={railProjectEntry(projectKey)}
           project={project}
           favorite={favoriteProjects.includes(projectKey)}
+          draggable={movable}
           folderId={entry.folderId}
           lastRowKey={lastRowKey}
           selected={highlightKey === projectKey}
-          canMoveUp={position > 0}
-          canMoveDown={position < entry.projectKeys.length - 1}
+          canMoveUp={movable && position > 0}
+          canMoveDown={movable && position < entry.projectKeys.length - 1}
           folders={folderChoices}
           drop={drop}
           actions={actions}
@@ -806,14 +871,19 @@ export function ProjectRail() {
     });
   });
 
-  const shownKeys = railProjectOrder(entries);
+  // One list, so a filtered A to Z runs by name throughout instead of folder by folder.
+  const shownKeys = railProjectOrder(sorted(flattenRailEntries(ownEntries)));
   const favoriteKeys = shownKeys.filter((key) => favoriteProjects.includes(key));
   const isActive = (projectKey: string) =>
     hasActiveRailThreads(projects.get(projectKey)?.counts ?? EMPTY_RAIL_COUNTS);
+  const isRecent = (projectKey: string) => model.recentProjectKeys.has(projectKey);
+  const filtering = favoritesOnly || activeOnly || recentOnly;
   // Filtered projects keep the rail's order, without folders; moving and dragging stay in the
-  // full list. The open project stays listed, so it never leaves the moment its agent finishes.
+  // full list. The open project stays in the active list, so it never leaves the moment its
+  // agent finishes.
   const filteredRows = (favoritesOnly ? favoriteKeys : shownKeys)
     .filter((key) => !activeOnly || isActive(key) || key === highlightKey)
+    .filter((key) => !recentOnly || isRecent(key))
     .flatMap((projectKey) => {
       const project = projects.get(projectKey);
       if (!project) return [];
@@ -939,6 +1009,12 @@ export function ProjectRail() {
                   activeOnly={activeOnly}
                   activeCount={shownKeys.filter(isActive).length}
                   onActiveOnlyChange={setActiveOnly}
+                  recentOnly={recentOnly}
+                  recentCount={shownKeys.filter(isRecent).length}
+                  onRecentOnlyChange={setRecentOnly}
+                  hasFolders={folderChoices.length > 0}
+                  withoutFolders={withoutFolders}
+                  onWithoutFoldersChange={setWithoutFolders}
                   onFavoritesOnlyChange={setFavoritesOnly}
                   sort={sort}
                   onSortChange={setSort}
@@ -1002,13 +1078,17 @@ export function ProjectRail() {
             }}
             onDragCancel={resetDrag}
           >
-            {favoritesOnly || activeOnly ? (
+            {filtering ? (
               filteredRows.length === 0 ? (
                 <p className="px-2 py-3 text-xs text-sidebar-muted-foreground">
                   {favoritesOnly && favoriteKeys.length === 0 ? (
                     <T>No favorites yet. Right-click a project and choose Add to Favorites.</T>
-                  ) : (
+                  ) : !recentOnly ? (
                     <T>Nothing is working or waiting for you.</T>
+                  ) : favoritesOnly || activeOnly ? (
+                    <T>No projects match these filters.</T>
+                  ) : (
+                    <T>You haven't sent a message in the past 24 hours.</T>
                   )}
                 </p>
               ) : (
