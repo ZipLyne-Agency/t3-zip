@@ -88,9 +88,13 @@ describe("threadColumnFits", () => {
   it("needs room for the rail, the column and the chat", () => {
     expect(threadColumnFits(1152, false, 16)).toBe(true);
     expect(threadColumnFits(1151, false, 16)).toBe(false);
-    // Folding the rail frees room for the column.
-    expect(threadColumnFits(1008, true, 16)).toBe(true);
-    expect(threadColumnFits(1007, true, 16)).toBe(false);
+    // Folding the rail frees room for the column across supported interface font sizes.
+    expect(threadColumnFits(1024, true, 16)).toBe(true);
+    expect(threadColumnFits(1023, true, 16)).toBe(false);
+    expect(threadColumnFits(1024, true, 12)).toBe(true);
+    expect(threadColumnFits(1023, true, 12)).toBe(false);
+    expect(threadColumnFits(1024, true, 20)).toBe(true);
+    expect(threadColumnFits(1023, true, 20)).toBe(false);
   });
 });
 

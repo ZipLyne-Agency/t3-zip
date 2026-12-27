@@ -504,6 +504,14 @@ export function AppSidebarLayout({
     "--panel-animation-duration": `${panelAnimationDurationMs}ms`,
     ...windowControlsInsetStyle,
     ...(projectRail ? PROJECT_RAIL_PROVIDER_STYLE : {}),
+    // In windowed macOS, pin the folded rail to 80 native px (8/9 of the 90px traffic-light
+    // inset) so its border clears the green button and stays left of the toggle at every zoom
+    // and font size.
+    ...(projectRail && isMacosDesktop && !isWindowFullscreen
+      ? {
+          "--sidebar-width-icon": "calc(var(--desktop-window-controls-inset, 90px) * 8 / 9)",
+        }
+      : {}),
     // With the column beside the folded rail, the column's header clears the window controls,
     // so the page headers keep their usual gutter. Open, the rail's brand keeps the classic inset.
     ...(threadColumnBesideFoldedRail
@@ -521,7 +529,7 @@ export function AppSidebarLayout({
       <SidebarProvider
         className={
           projectRail
-            ? // The folded rail is 64px wide, so page headers pad only past it while folded.
+            ? // Page headers pad only for the part of the floating toggle that reaches past the folded rail.
               cn(
                 // The thread column's header clears the window controls while the rail is folded.
                 "[--thread-column-header-left:0.75rem] data-[sidebar-state=collapsed]:[--thread-column-header-left:max(0.75rem,var(--rail-titlebar-content-left))]",

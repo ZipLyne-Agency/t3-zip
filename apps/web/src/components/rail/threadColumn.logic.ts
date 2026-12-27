@@ -17,7 +17,7 @@ import {
 /** The thread column's width. The rail and the chat keep their own minimums beside it. */
 export const THREAD_COLUMN_WIDTH = 19 * 16;
 /** The folded rail's width, `--sidebar-width-icon` in the Project Rail layout. */
-const FOLDED_RAIL_WIDTH = 4 * 16;
+const FOLDED_RAIL_WIDTH = 5 * 16;
 
 /** What the thread column lists: every project, or one project by its rail key. */
 export const ALL_PROJECTS_SCOPE = "all";

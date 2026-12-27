@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { CalendarClockIcon, SettingsIcon } from "lucide-react";
+import { CalendarClockIcon, FolderIcon, FolderOpenIcon, SettingsIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
@@ -27,6 +27,7 @@ function Badge(props: {
   needs: number;
   working: boolean;
   selected: boolean;
+  expanded?: boolean;
   onClick: () => void;
   children: ReactNode;
 }) {
@@ -45,6 +46,7 @@ function Badge(props: {
             type="button"
             aria-label={accessibleLabel}
             aria-current={props.selected ? "true" : undefined}
+            aria-expanded={props.expanded}
             data-selected={props.selected}
             onClick={props.onClick}
             className="relative mx-auto flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[selected=true]:bg-sidebar-row-selected"
@@ -100,8 +102,8 @@ function Divider() {
 }
 
 /**
- * The folded rail: one badge per project with its needs-you count and a working dot, folder
- * names as small labels, and a divider before loose projects and before No Project.
+ * The folded rail: one badge per project with its needs-you count and a working dot, compact
+ * folder icons instead of truncated labels, and dividers between groups.
  */
 export function RailCollapsed(props: {
   entries: readonly RailRowEntry[];
@@ -138,12 +140,14 @@ export function RailCollapsed(props: {
   ) : null;
 
   const items: ReactNode[] = [];
-  let previous: RailRowEntry["kind"] | null = null;
+  let previous: "project" | "folder-collapsed" | "folder-expanded" | null = null;
   for (const entry of props.entries) {
     if (entry.kind === "project") {
       const project = props.projects.get(entry.projectKey);
       if (!project) continue;
-      if (previous === "folder") items.push(<Divider key={`divider:${entry.projectKey}`} />);
+      if (previous !== null && previous !== "project") {
+        items.push(<Divider key={`divider:${entry.projectKey}`} />);
+      }
       items.push(
         <ProjectBadge
           key={entry.projectKey}
@@ -156,37 +160,40 @@ export function RailCollapsed(props: {
       continue;
     }
     const projects = entry.projectKeys.flatMap((key) => props.projects.get(key) ?? []);
-    items.push(
-      <p
-        key={`label:${entry.folderId}`}
-        className="mt-1.5 truncate px-1 text-center text-3xs font-semibold uppercase tracking-wide text-sidebar-muted-foreground"
-      >
-        {entry.name}
-      </p>,
+    const counts = projects.reduce(
+      (total, project) => addRailCounts(total, project.counts),
+      EMPTY_RAIL_COUNTS,
     );
-    if (entry.collapsed) {
-      const counts = projects.reduce(
-        (total, project) => addRailCounts(total, project.counts),
-        EMPTY_RAIL_COUNTS,
-      );
-      items.push(
-        <Badge
-          key={`folder:${entry.folderId}`}
-          label={entry.name}
-          detail={summarizeRailFolder(projects.length, counts)}
-          needs={counts.needs}
-          working={counts.working > 0}
-          selected={projects.some(
-            (project) => project.group.projectKey === props.selectedProjectKey,
-          )}
-          onClick={() => props.onToggleFolder(entry.folderId)}
-        >
-          <span className="text-xs font-semibold text-sidebar-muted-foreground">
-            {projects.length}
+    if ((!entry.collapsed && items.length > 0) || previous === "folder-expanded") {
+      items.push(<Divider key={`divider-folder:${entry.folderId}`} />);
+    }
+    items.push(
+      <Badge
+        key={`folder:${entry.folderId}`}
+        label={entry.name}
+        detail={summarizeRailFolder(projects.length, counts)}
+        needs={entry.collapsed ? counts.needs : 0}
+        working={entry.collapsed && counts.working > 0}
+        selected={
+          entry.collapsed &&
+          projects.some((project) => project.group.projectKey === props.selectedProjectKey)
+        }
+        expanded={!entry.collapsed}
+        onClick={() => props.onToggleFolder(entry.folderId)}
+      >
+        {entry.collapsed ? (
+          <span
+            aria-hidden
+            className="inline-flex size-6 items-center justify-center rounded-md bg-muted text-muted-foreground"
+          >
+            <FolderIcon className="size-3.5" />
           </span>
-        </Badge>,
-      );
-    } else {
+        ) : (
+          <FolderOpenIcon className="size-3.5 text-sidebar-muted-foreground" />
+        )}
+      </Badge>,
+    );
+    if (!entry.collapsed) {
       for (const project of projects) {
         items.push(
           <ProjectBadge
@@ -198,7 +205,7 @@ export function RailCollapsed(props: {
         );
       }
     }
-    previous = "folder";
+    previous = entry.collapsed ? "folder-collapsed" : "folder-expanded";
   }
 
   return (
