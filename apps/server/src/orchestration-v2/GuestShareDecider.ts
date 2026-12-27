@@ -131,7 +131,9 @@ export function decideGuestShareCommand(input: {
       });
     }
     case "thread.guest-share.close":
-      return share === null ? Result.succeed(thread) : withShare(null);
+      return share === null || (command.shareId !== undefined && command.shareId !== share.id)
+        ? Result.succeed(thread)
+        : withShare(null);
     case "thread.guest-share.auto-send.set": {
       if (share === null || share.id !== command.shareId || isExpired(share, now)) {
         return Result.fail(GUEST_FAILURE.inactive);
