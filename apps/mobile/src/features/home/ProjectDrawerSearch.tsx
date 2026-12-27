@@ -32,6 +32,7 @@ const THREAD_RESULT_LIMIT = 50;
 
 // The drawer matches project names itself, so the thread search only needs thread content.
 const NO_PROJECTS: ReadonlyArray<EnvironmentProject> = [];
+const NO_PROJECT_DISPLAY_NAMES: ReadonlyMap<string, string> = new Map();
 const NO_ENVIRONMENT_LABELS: ReadonlyMap<EnvironmentId, string> = new Map();
 
 /**
@@ -50,6 +51,7 @@ export function DrawerSearchResults(props: {
   const { search: threadSearch, searchMatches: matchByKey } = useThreadListSearchMatches({
     threads,
     projects: NO_PROJECTS,
+    projectDisplayNameByKey: NO_PROJECT_DISPLAY_NAMES,
     environmentLabelsById: NO_ENVIRONMENT_LABELS,
     environmentIds: drawer.searchEnvironmentIds,
     projectRefs: null,
