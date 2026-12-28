@@ -22,8 +22,14 @@ export function workspaceConnectionStatusPresentation(
   state: WorkspaceState,
   resolve = mSource,
   syncingRows = false,
+  quietSync = false,
 ): WorkspaceConnectionStatusPresentation | null {
-  const presentation = Workspace.workspaceConnectionStatusPresentation(state, resolve, syncingRows);
+  const presentation = Workspace.workspaceConnectionStatusPresentation(
+    state,
+    resolve,
+    syncingRows,
+    quietSync,
+  );
   if (presentation === null) return null;
   return {
     ...presentation,
