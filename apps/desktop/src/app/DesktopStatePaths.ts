@@ -18,9 +18,15 @@ export function resolveDesktopBaseDir(input: {
 }): string {
   // T3 Zip ignores T3CODE_HOME: a value set for T3 Code would point both apps at one home.
   if (T3_ZIP) return input.joinPath(input.homeDirectory, T3_ZIP_HOME_DIRECTORY);
-  return Option.getOrElse(normalizeConfiguredBaseDir(input.t3Home), () =>
-    input.joinPath(input.homeDirectory, ".t3"),
-  );
+  const configured = normalizeConfiguredBaseDir(input.t3Home);
+  if (Option.isNone(configured)) return input.joinPath(input.homeDirectory, ".t3");
+  const baseDir = configured.value;
+  // Same rule as the server's resolveBaseDir, or the two would keep their state in different folders.
+  if (baseDir === "~") return input.homeDirectory;
+  if (baseDir.startsWith("~/") || baseDir.startsWith("~\\")) {
+    return input.joinPath(input.homeDirectory, baseDir.slice(2));
+  }
+  return baseDir;
 }
 
 export function resolveDesktopStateDir(input: {

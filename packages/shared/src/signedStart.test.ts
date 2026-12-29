@@ -1,7 +1,7 @@
-import { promptLinkAppPath } from "@t3tools/shared/promptLinks";
+import { promptLinkAppPath } from "./promptLinks.ts";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { claimSignedStart } from "./signedStart";
+import { claimSignedStart } from "./signedStart.ts";
 
 const NOW = 1_800_000_000_000;
 let privateKey: CryptoKey;
@@ -33,8 +33,8 @@ async function link(input: { prompt: string; start?: number }) {
 describe("claimSignedStart", () => {
   it("starts a signed link once", async () => {
     const search = await link({ prompt: "Fix these:\n\n- #1146: a+b & c=d é" });
-    expect(await claimSignedStart(search, publicKey, NOW)).toBe("start");
-    expect(await claimSignedStart(search, publicKey, NOW)).toBe("refused");
+    expect(claimSignedStart(search, publicKey, NOW)).toBe("start");
+    expect(claimSignedStart(search, publicKey, NOW)).toBe("refused");
   });
 
   it("does not start a link that was changed, added to, or signed for another build", async () => {
@@ -44,19 +44,19 @@ describe("claimSignedStart", () => {
       "verify",
     ])) as CryptoKeyPair;
     const otherKey = base64(await crypto.subtle.exportKey("raw", other.publicKey));
-    expect(await claimSignedStart(search.replace("Fix", "Rm"), publicKey, NOW)).toBe("refused");
-    expect(await claimSignedStart(`${search}&provider=codex`, publicKey, NOW)).toBe("refused");
-    expect(await claimSignedStart(`?prompt=rm${search.replace("?", "&")}`, publicKey, NOW)).toBe(
+    expect(claimSignedStart(search.replace("Fix", "Rm"), publicKey, NOW)).toBe("refused");
+    expect(claimSignedStart(`${search}&provider=codex`, publicKey, NOW)).toBe("refused");
+    expect(claimSignedStart(`?prompt=rm${search.replace("?", "&")}`, publicKey, NOW)).toBe(
       "refused",
     );
-    expect(await claimSignedStart(search, otherKey, NOW)).toBe("refused");
-    expect(await claimSignedStart(search, "", NOW)).toBe("refused");
-    expect(await claimSignedStart(search, publicKey, NOW)).toBe("start");
+    expect(claimSignedStart(search, otherKey, NOW)).toBe("refused");
+    expect(claimSignedStart(search, "", NOW)).toBe("refused");
+    expect(claimSignedStart(search, publicKey, NOW)).toBe("start");
   });
 
   it("opens ordinary and expired links as drafts", async () => {
-    expect(await claimSignedStart("?prompt=hi&start=9999999999", publicKey, NOW)).toBe("unsigned");
+    expect(claimSignedStart("?prompt=hi&start=9999999999", publicKey, NOW)).toBe("unsigned");
     const old = await link({ prompt: "Fix it", start: NOW / 1_000 });
-    expect(await claimSignedStart(old, publicKey, NOW)).toBe("expired");
+    expect(claimSignedStart(old, publicKey, NOW)).toBe("expired");
   });
 });

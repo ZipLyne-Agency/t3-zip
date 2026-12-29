@@ -2,7 +2,17 @@ import { msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";
 
-const PROMPT_LINK_PARAM_KEYS = ["prompt", "repo", "pr", "provider", "model"] as const;
+// The router sorts a link's params, and a signature covers their order: `repo`, `prompt`, `start` is
+// the order HotLyne signs. Any other param present breaks the signature, so the link opens a draft.
+const PROMPT_LINK_PARAM_KEYS = [
+  "repo",
+  "prompt",
+  "pr",
+  "provider",
+  "model",
+  "start",
+  "sig",
+] as const;
 
 type RouteParams = Readonly<Record<string, unknown>> | undefined;
 
@@ -32,6 +42,7 @@ export function promptLinkNotice(
     readonly hiddenCharacters: number;
     readonly modelUnavailable?: boolean;
     readonly pullRequestUnavailable?: number | null;
+    readonly notStarted?: "expired" | "refused" | null;
   },
   resolve: MessageResolver,
 ): string {
@@ -51,6 +62,10 @@ export function promptLinkNotice(
           msg`Pull request #${{ number: input.pullRequestUnavailable }} could not be loaded, so this task starts from your default branch.`,
         )
       : null,
+    input.notStarted === "expired"
+      ? resolve(msg("The link expired, so it did not start by itself."))
+      : null,
+    input.notStarted === "refused" ? resolve(msg("T3 Code could not start it by itself.")) : null,
   ]
     .filter((line) => line !== null)
     .join("\n\n");

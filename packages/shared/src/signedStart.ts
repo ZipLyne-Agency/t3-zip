@@ -1,6 +1,9 @@
+import { ed25519 } from "@noble/curves/ed25519";
+
 /**
  * T3 Zip: only a link HotLyne signed starts a thread, since any website can open a link. `sig`
  * covers every other parameter, in order, as JSON; `start` is its expiry in Unix seconds.
+ * Hermes has no WebCrypto, so the check runs in JavaScript on every client.
  */
 export type SignedStart = "start" | "unsigned" | "expired" | "refused";
 
@@ -12,24 +15,22 @@ function bytes(base64: string) {
 }
 
 /** Answers "start" once per link, so a repeated or replayed one opens a draft. */
-export async function claimSignedStart(
+export function claimSignedStart(
   search: string,
-  publicKey: string = import.meta.env.VITE_T3ZIP_LINK_KEY,
+  publicKey: string,
+  // oxlint-disable-next-line effecttsgo/global-date -- Clients call this outside an Effect runtime.
   now: number = Date.now(),
-): Promise<SignedStart> {
+): SignedStart {
   const params = new URLSearchParams(search);
   const signature = params.get("sig");
   if (signature === null) return "unsigned";
   params.delete("sig");
   let verified = false;
   try {
-    const key = await crypto.subtle.importKey("raw", bytes(publicKey), "Ed25519", false, [
-      "verify",
-    ]);
     const signed = new TextEncoder().encode(JSON.stringify([...params]));
-    verified = await crypto.subtle.verify("Ed25519", key, bytes(signature), signed);
+    verified = ed25519.verify(bytes(signature), signed, bytes(publicKey), { zip215: false });
   } catch {
-    // No key in this build, a malformed one, or a browser without Ed25519.
+    // No key in this build, or a malformed key or signature.
   }
   if (!verified) return "refused";
   // Written so a missing or unreadable `start` counts as expired.

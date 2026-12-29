@@ -30,6 +30,8 @@ import {
   type PromptLinkRepository,
   promptLinkRepositoryName,
 } from "@t3tools/shared/promptLinks";
+import { claimSignedStart } from "@t3tools/shared/signedStart";
+import Constants from "expo-constants";
 import * as Atom from "effect/reactivity/Atom";
 import type * as AsyncResult from "effect/reactivity/AsyncResult";
 import { getMessages, msg, type M } from "gt-react-native";
@@ -51,6 +53,7 @@ import {
 } from "../../state/use-composer-drafts";
 import { workspaceConnections, workspaceStateAtom } from "../../state/workspace";
 import { applyLinkedPromptToThreadDraft, showPromptLinkNotice } from "./prompt-link-actions";
+import { startLinkedThread } from "./startLinkedThread";
 import {
   latestThreadEnvironmentIds,
   promptLinkNotice,
@@ -224,7 +227,45 @@ async function findServerPullRequestThread(
   return undefined;
 }
 
-async function openProjectDraft(project: EnvironmentProject, request: LinkedDraftRequest) {
+/** T3 Zip: only a link HotLyne signed starts its thread. Whatever stops that opens the draft. */
+async function startOrOpenDraft(
+  project: EnvironmentProject,
+  request: LinkedDraftRequest,
+  linkSearch: string,
+) {
+  if (!request.prompt || request.prompt.hiddenCharacters > 0) {
+    return openProjectDraft(project, request);
+  }
+  const key: unknown = Constants.expoConfig?.extra?.promptLinkKey;
+  const claim = claimSignedStart(linkSearch, typeof key === "string" ? key : "");
+  if (claim === "unsigned") return openProjectDraft(project, request);
+  if (claim === "start") {
+    const started = await startLinkedThread(project, request.prompt.text);
+    const onNewTask = findStackRoute(rootNavigationRef.getRootState(), NEW_TASK_ROUTE)?.focused;
+    if (started.status === "started") {
+      if (onNewTask)
+        openThread({ environmentId: project.environmentId, id: started.threadId }, null);
+      return;
+    }
+    if (started.status === "unknown") {
+      // It may be running, and a draft would invite a second agent on the same work.
+      const m = await getMessages();
+      Dialog.alert(
+        m(msg("Could not confirm the start")),
+        m(msg("The connection dropped. Check your threads before you send it again.")),
+      );
+      return;
+    }
+    if (!onNewTask) return;
+  }
+  await openProjectDraft(project, request, claim === "expired" ? "expired" : "refused");
+}
+
+async function openProjectDraft(
+  project: EnvironmentProject,
+  request: LinkedDraftRequest,
+  notStarted: "expired" | "refused" | null = null,
+) {
   const m = await getMessages();
   try {
     await waitForComposerDraftsLoaded();
@@ -289,6 +330,7 @@ async function openProjectDraft(project: EnvironmentProject, request: LinkedDraf
           hiddenCharacters: request.prompt?.hiddenCharacters ?? 0,
           modelUnavailable,
           pullRequestUnavailable,
+          notStarted,
         },
         m,
       ),
@@ -433,7 +475,8 @@ async function resolveLink(linkSearch: string) {
     void (async () => {
       const thread = pullRequest && (await findServerPullRequestThread(projects, pullRequest));
       if (thread) openThread(thread, request.prompt);
-      else await openProjectDraft(project, request);
+      else if (pullRequest) await openProjectDraft(project, request);
+      else await startOrOpenDraft(project, request, linkSearch);
     })();
     return;
   }

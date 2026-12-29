@@ -28,6 +28,7 @@ import {
   type PromptLinkRepository,
   promptLinkRepositoryName,
 } from "@t3tools/shared/promptLinks";
+import { claimSignedStart } from "@t3tools/shared/signedStart";
 import { useAtomValue } from "@effect/atom-react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import * as Atom from "effect/reactivity/Atom";
@@ -58,7 +59,6 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { suggestAppAccessForRemote } from "../sourceControlAppAccessToast";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { placeLinkedPrompt, warnAboutHiddenCharacters } from "./linkedPrompt";
-import { claimSignedStart } from "./signedStart";
 import { useStartLinkedThread } from "./useStartLinkedThread";
 
 type LinkState =
@@ -159,7 +159,7 @@ export function NewThreadLinkView({
   // and says why.
   const startOrOpenDraft = async (project: EnvironmentProject) => {
     if (link.kind !== "new" || link.prompt.hiddenCharacters > 0) return openDraft(project);
-    const claim = await claimSignedStart(search);
+    const claim = claimSignedStart(search, import.meta.env.VITE_T3ZIP_LINK_KEY);
     if (claim === "unsigned") return openDraft(project);
     if (claim === "start" && (await startLinkedThread(project, link.prompt.text))) return;
     await openDraft(

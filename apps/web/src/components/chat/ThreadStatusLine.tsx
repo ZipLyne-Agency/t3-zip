@@ -1,10 +1,11 @@
-import { isIndefiniteSnooze, snoozeWakeLabel } from "@t3tools/client-runtime/state/thread-settled";
+import { snoozeRemainingLabel } from "@t3tools/client-runtime/state/thread-settled";
 import { useGT, useMessages } from "gt-react";
 import { AlarmClockIcon, CheckCircle2Icon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
+import { isIndefiniteSnooze } from "../indefiniteSnooze";
 import { InlineButton } from "../ui/button";
 
 export function ThreadStatusLine(props: {
@@ -41,13 +42,9 @@ export function SnoozedThreadStatusLine(props: {
   const messages = useMessages();
   const nowMinute = useNowMinute();
   // Same rounding as the sidebar's snoozed shelf, so both read the same hour.
-  const snoozeNow = `${nowMinute}:00.000Z`;
-  const snoozeWake =
-    props.snoozedUntil &&
-    !isIndefiniteSnooze(props.snoozedUntil) &&
-    Date.parse(props.snoozedUntil) > Date.parse(snoozeNow)
-      ? snoozeWakeLabel(props.snoozedUntil, { now: snoozeNow }, messages)
-      : null;
+  const label =
+    snoozeRemainingLabel(props.snoozedUntil, { now: `${nowMinute}:00.000Z` }, messages) ??
+    gt({ context: "thread status" })`Snoozed`;
   return (
     <ThreadStatusLine
       icon={<AlarmClockIcon />}
@@ -55,9 +52,7 @@ export function SnoozedThreadStatusLine(props: {
         // T3 Zip: an indefinite snooze says how it ends.
         props.snoozedUntil !== null && isIndefiniteSnooze(props.snoozedUntil)
           ? gt`Snoozed until you wake it`
-          : snoozeWake
-            ? gt`Snoozed, ${{ remaining: snoozeWake }} left`
-            : gt({ context: "thread status" })`Snoozed`
+          : label
       }
       clockMinute={nowMinute}
       actionLabel={props.isUnsnoozing ? gt`Waking...` : gt`Wake now`}

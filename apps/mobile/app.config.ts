@@ -528,6 +528,8 @@ const config: ExpoConfig = {
   extra: {
     appVariant: APP_VARIANT,
     iosPersonalTeamBuild: isIosPersonalTeamBuild,
+    // T3 Zip: whose signed prompt links start a thread. Unset, every link opens a draft.
+    promptLinkKey: repoEnv.T3ZIP_LINK_KEY?.trim() || undefined,
     relay: {
       url: repoEnv.T3CODE_RELAY_URL ?? null,
     },
