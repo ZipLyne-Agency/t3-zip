@@ -7,6 +7,7 @@ import {
   type OrchestrationV2ThreadLinkMetadata,
   type OrchestrationV2GetTurnItemInput,
 } from "@t3tools/contracts/orchestrationV2";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
@@ -113,10 +114,10 @@ const lookUpThreads = Effect.fn("orchestration.lookUpThreads")(function* (input:
 export function createOrchestrationEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | HttpClient.HttpClient | R, E>,
   options: {
-    /** Re-checks `threadTitles` when one of their threads leaves the shell, and the archive on any removal. */
+    /** Re-checks `threadTitles` when one of their threads leaves the shell, the archive on any removal, and `threadWebLinks` on the thread's progress. */
     readonly shellState?: (
       environmentId: EnvironmentId,
-    ) => Atom.Atom<Pick<EnvironmentShellState, "removedAt">>;
+    ) => Atom.Atom<Pick<EnvironmentShellState, "removedAt" | "snapshot">>;
     /** Runs on each turn-range and full-thread diff the server answers. */
     readonly onCheckpointDiffAnswer?: QueryAnswerHandler<
       { readonly ignoreWhitespace?: boolean },
@@ -309,6 +310,22 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
         if (shellState === undefined) return undefined;
         const state = shellState(environmentId);
         return Atom.make((get) => get(state).removedAt);
+      },
+    }),
+    threadWebLinks: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:orchestration:thread-web-links",
+      tag: ORCHESTRATION_V2_WS_METHODS.getThreadWebLinks,
+      // A new message or a finished run is when a thread's links can change.
+      refreshTrigger: ({ environmentId, input }) => {
+        if (shellState === undefined) return undefined;
+        const state = shellState(environmentId);
+        return Atom.make((get) => {
+          const thread = Option.getOrNull(get(state).snapshot)?.threads.find(
+            (candidate) => candidate.id === input.threadId,
+          );
+          const completedAt = thread?.latestRunCompletedAt;
+          return `${thread?.latestVisibleMessage?.id ?? ""}:${completedAt ? DateTime.toEpochMillis(completedAt) : ""}`;
+        });
       },
     }),
     threadFamily: createEnvironmentRpcQueryAtomFamily(runtime, {

@@ -16,6 +16,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
@@ -156,6 +157,8 @@ describe("LoginSwitchResume", () => {
     { name: "leaves the new account's own limit", next: "late", room: true, resumes: false },
     { name: "stays stopped with resuming off", next: "off", room: true, resumes: false },
     { name: "waits for a shared process to finish", next: "busy", room: true, resumes: true },
+    { name: "resumes a run started on the old process", next: "stale", room: true, resumes: true },
+    { name: "leaves a new process's own limit", next: "replaced", room: true, resumes: false },
   ] as const)("$name", ({ next, room, resumes }) =>
     Effect.gen(function* () {
       yield* TestClock.setTime(NOW);
@@ -211,13 +214,19 @@ describe("LoginSwitchResume", () => {
         }),
       );
 
-      let shared: "idle" | "busy" | "gone" = next === "busy" ? "busy" : "gone";
+      const startsLate = next === "late" || next === "stale" || next === "replaced";
+      const sharesProcess = next === "busy" || next === "stale" || next === "replaced";
+      let shared: "idle" | "busy" | "gone" = sharesProcess ? "busy" : "gone";
+      // Compared by identity only.
+      const openProcess = () => ({}) as unknown as ProviderAdapter.ProviderAdapterSessionRuntime;
+      let sharedProcess = openProcess();
       const layerSessions = Layer.effect(
         ProviderSessionManager.ProviderSessionManagerV2,
         Effect.map(ProviderSessionManager.ProviderSessionManagerV2, (manager) =>
           ProviderSessionManager.ProviderSessionManagerV2.of({
             ...manager,
-            isLive: () => Effect.sync(() => shared !== "gone"),
+            get: () =>
+              Effect.sync(() => (shared === "gone" ? Option.none() : Option.some(sharedProcess))),
             otherWorkingThreads: () =>
               Effect.sync(() => (shared === "busy" ? [ThreadId.make("other")] : [])),
             releaseUnlessBusy: () =>
@@ -256,10 +265,13 @@ describe("LoginSwitchResume", () => {
           createdBy: "user",
           creationSource: "web",
         });
-        if (next === "late") {
+        if (startsLate) {
           yield* TestClock.adjust("1 second");
           yield* signIn(provider("new@example.com", 5, NOW + 1_000));
           yield* TestClock.adjust("1 second");
+          if (next === "replaced") sharedProcess = openProcess();
+          // Past the next look at the process.
+          yield* TestClock.adjust("70 seconds");
         }
         const running = yield* watch(
           (event) => event.type === "provider-turn.updated" && event.payload.status === "running",
@@ -322,18 +334,22 @@ describe("LoginSwitchResume", () => {
 
         yield* settle;
         assert.lengthOf(yield* runs(), 1);
-        assert.deepEqual(reported, [next === "late" ? "new@example.com" : "old@example.com"]);
+        // A limit of the old process is not the new sign-in's.
+        const limited = startsLate ? "new@example.com" : "old@example.com";
+        assert.deepEqual(reported, next === "stale" ? [] : [limited]);
 
         if (next === "zipswap") {
           yield* SubscriptionRef.set(
             zipSwap,
             status({ active: "new@example.com", switchedAt: NOW + 70_000 }),
           );
-        } else if (next !== "late") {
+        } else if (!startsLate) {
           yield* signIn(provider("new@example.com", room ? 5 : 100, NOW + 71_000));
         }
         yield* settle;
-        if (next === "busy") {
+        if (next === "busy" || next === "stale") {
+          // Longer than a change is kept once its process is gone.
+          yield* TestClock.adjust("40 minutes");
           assert.lengthOf(yield* runs(), 1);
           shared = "idle";
           yield* settle;

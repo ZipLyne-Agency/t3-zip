@@ -20,6 +20,7 @@ import { ThreadDetailsMachineLoad } from "./ThreadDetailsMachineLoad";
 import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
 import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
 import { ThreadRepositorySections } from "./ThreadRepositorySections";
+import { ThreadLinksPanel } from "./ThreadLinksPanel";
 import { ThreadServersPanel } from "./ThreadServersPanel";
 import {
   ThreadDetailsContext,
@@ -332,6 +333,10 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           servers:
             density === "full" && !props.draftId && visible.servers ? (
               <ThreadServersPanel environmentId={props.environmentId} threadId={props.threadId} />
+            ) : null,
+          links:
+            density === "full" && !props.draftId && visible.links ? (
+              <ThreadLinksPanel environmentId={props.environmentId} threadId={props.threadId} />
             ) : null,
           automations:
             density === "full" && !props.draftId && visible.automations ? (

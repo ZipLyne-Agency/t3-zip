@@ -95,8 +95,9 @@ export interface ThreadSwipeAccessibility {
   readonly onAccessibilityAction: (event: AccessibilityActionEvent) => void;
 }
 
-function swipeActionsWidth(hasSecondaryAction: boolean, hasExtraAction = false) {
-  return ACTION_ITEM_WIDTH * (1 + (hasSecondaryAction ? 1 : 0) + (hasExtraAction ? 1 : 0));
+/** The primary action plus the others the row has. */
+function swipeActionsWidth(...others: ReadonlyArray<boolean>) {
+  return ACTION_ITEM_WIDTH * (1 + others.filter(Boolean).length);
 }
 
 /** Where an action fades in as the row opens; `slot` counts from the trailing edge. */
@@ -315,6 +316,8 @@ interface ThreadSwipeableProps {
   readonly secondaryAction?: ThreadSwipeAction | null;
   /** A second tap-only action beside the primary one, such as Clear beside Settle under Done. */
   readonly extraAction?: ThreadSwipeAction | null;
+  /** A third action, at the screen's edge, for what is asked about first. */
+  readonly lastAction?: ThreadSwipeAction;
   readonly resetKey?: string;
   readonly dormant?: boolean;
   readonly simultaneousWith?: ComponentProps<typeof ReanimatedSwipeable>["simultaneousWith"];
@@ -327,7 +330,11 @@ export function ThreadSwipeable(props: ThreadSwipeableProps) {
   const m = useMessages();
   const swipeableRef = useRef<SwipeableMethods | null>(null);
   const hasSecondaryAction = props.secondaryAction !== null;
-  const actionsWidth = swipeActionsWidth(hasSecondaryAction, props.extraAction != null);
+  const actionsWidth = swipeActionsWidth(
+    hasSecondaryAction,
+    props.extraAction != null,
+    props.lastAction !== undefined,
+  );
   const fullSwipeThreshold = Math.max(actionsWidth + 44, props.fullSwipeWidth * 0.58);
   const fullSwipeAction =
     props.fullSwipeAction ?? (props.secondaryAction === undefined ? "delete" : "primary");
@@ -554,7 +561,7 @@ export function ThreadSwipeable(props: ThreadSwipeableProps) {
   const compactActions =
     props.compactActions === true ||
     (measuredRowHeight > 0 && measuredRowHeight < fullActionsHeight);
-  const { extraAction, secondaryAction, threadTitle } = props;
+  const { extraAction, secondaryAction, lastAction, threadTitle } = props;
   /* oxlint-disable react/refs -- The refs are read only when a screen reader runs an action. */
   const swipeAccessibility = useMemo<ThreadSwipeAccessibility>(() => {
     const secondary = resolveSecondaryAction({
@@ -570,6 +577,7 @@ export function ThreadSwipeable(props: ThreadSwipeableProps) {
         { name: "swipePrimary", label: primaryAction.accessibilityLabel },
         ...(extra ? [{ name: "swipeExtra", label: extra.accessibilityLabel }] : []),
         ...(secondary ? [{ name: "swipeSecondary", label: secondary.accessibilityLabel }] : []),
+        ...(lastAction ? [{ name: "swipeLast", label: lastAction.accessibilityLabel }] : []),
       ],
       onAccessibilityAction: ({ nativeEvent }) => {
         // A row on its way out ignores touches, but not screen readers.
@@ -577,12 +585,14 @@ export function ThreadSwipeable(props: ThreadSwipeableProps) {
         if (nativeEvent.actionName === "swipePrimary") commitPrimaryAction();
         if (nativeEvent.actionName === "swipeExtra") extra?.onPress();
         if (nativeEvent.actionName === "swipeSecondary") secondary?.onPress();
+        if (nativeEvent.actionName === "swipeLast") lastAction?.onPress();
       },
     };
   }, [
     close,
     commitPrimaryAction,
     extraAction,
+    lastAction,
     m,
     onDelete,
     primaryAction.accessibilityLabel,
@@ -625,6 +635,17 @@ export function ThreadSwipeable(props: ThreadSwipeableProps) {
                 threadTitle,
                 resolve: m,
               })}
+              {...(lastAction === undefined
+                ? {}
+                : {
+                    lastAction: {
+                      ...lastAction,
+                      onPress: () => {
+                        methods.close();
+                        lastAction.onPress();
+                      },
+                    },
+                  })}
               translation={translation}
             />
           </SwipeActionSlot>
@@ -946,13 +967,27 @@ function ThreadSwipeActions(props: {
   readonly extraAction: ThreadSwipeSecondaryAction | null;
   readonly rowHeight: number;
   readonly secondaryAction: ThreadSwipeSecondaryAction | null;
+  readonly lastAction?: ThreadSwipeAction;
   readonly translation: SharedValue<number>;
 }) {
-  const { extraAction, fullSwipeThreshold, onFullSwipeArmedChange, secondaryAction, translation } =
-    props;
+  const {
+    extraAction,
+    fullSwipeThreshold,
+    onFullSwipeArmedChange,
+    secondaryAction,
+    lastAction,
+    translation,
+  } = props;
   const fullSwipeIsPrimary = props.fullSwipeAction === "primary" || secondaryAction === null;
-  const actionsWidth = swipeActionsWidth(secondaryAction !== null, extraAction !== null);
-  const secondarySlots = (secondaryAction === null ? 0 : 1) + (extraAction === null ? 0 : 1);
+  const actionsWidth = swipeActionsWidth(
+    secondaryAction !== null,
+    extraAction !== null,
+    lastAction !== undefined,
+  );
+  // Slots count from the screen's edge: last, secondary, extra, then primary.
+  const secondarySlot = lastAction === undefined ? 0 : 1;
+  const extraSlot = secondarySlot + (secondaryAction === null ? 0 : 1);
+  const primarySlot = extraSlot + (extraAction === null ? 0 : 1);
   useAnimatedReaction(
     () => -translation.value >= fullSwipeThreshold,
     (armed, previous) => {
@@ -985,7 +1020,7 @@ function ThreadSwipeActions(props: {
                 : "primary"
         }
         compact={props.compact}
-        entryRange={swipeActionEntryRange(secondarySlots)}
+        entryRange={swipeActionEntryRange(primarySlot)}
         fullSwipeThreshold={props.fullSwipeThreshold}
         icon={props.primaryAction.icon}
         label={props.primaryAction.label}
@@ -1001,7 +1036,7 @@ function ThreadSwipeActions(props: {
           actionsWidth={actionsWidth}
           tone={extraAction.tone}
           compact={props.compact}
-          entryRange={swipeActionEntryRange(secondaryAction === null ? 0 : 1)}
+          entryRange={swipeActionEntryRange(extraSlot)}
           fullSwipeThreshold={props.fullSwipeThreshold}
           icon={extraAction.icon}
           label={extraAction.label}
@@ -1018,7 +1053,7 @@ function ThreadSwipeActions(props: {
           actionsWidth={actionsWidth}
           tone={secondaryAction.tone}
           compact={props.compact}
-          entryRange={[8, ACTION_ITEM_WIDTH * 0.72]}
+          entryRange={swipeActionEntryRange(secondarySlot)}
           fullSwipeThreshold={props.fullSwipeThreshold}
           icon={secondaryAction.icon}
           label={secondaryAction.label}
@@ -1027,6 +1062,23 @@ function ThreadSwipeActions(props: {
           rowHeight={props.rowHeight}
           slidesUnderStretch={fullSwipeIsPrimary}
           stretchesOnFullSwipe={!fullSwipeIsPrimary}
+          translation={props.translation}
+        />
+      )}
+      {lastAction === undefined ? null : (
+        <SwipeActionButton
+          accessibilityLabel={lastAction.accessibilityLabel}
+          actionsWidth={actionsWidth}
+          tone={lastAction.destructive === true ? "danger" : "secondary"}
+          compact={props.compact}
+          entryRange={swipeActionEntryRange(0)}
+          fullSwipeThreshold={props.fullSwipeThreshold}
+          icon={lastAction.icon}
+          label={lastAction.label}
+          onPress={lastAction.onPress}
+          rowHeight={props.rowHeight}
+          slidesUnderStretch
+          stretchesOnFullSwipe={false}
           translation={props.translation}
         />
       )}

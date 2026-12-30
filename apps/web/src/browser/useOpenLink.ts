@@ -1,4 +1,5 @@
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { BrowserLinkTarget } from "@t3tools/contracts/settings";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -24,18 +25,22 @@ export function useOpenLink(threadRef: ScopedThreadRef | null | undefined): (
   options?: {
     readonly event?: ResolveLinkTargetInput["event"];
     readonly threadRef?: ScopedThreadRef | undefined;
+    /** Opens there whatever the saved link setting and modifier keys say. */
+    readonly target?: BrowserLinkTarget | undefined;
   },
 ) => Promise<void> {
   const openPreview = useAtomCommand(previewEnvironment.open, { reportFailure: false });
   const openInSystemBrowser = useOpenInSystemBrowser(threadRef?.environmentId ?? null);
   return async (url, options = {}) => {
     const targetThreadRef = options.threadRef ?? threadRef;
-    const target = resolveLinkTarget({
-      url,
-      event: options.event ?? NO_MODIFIER,
-      preference: await resolveBrowserLinkTargetPreference(),
-      canOpenInApp: canOpenLinksInApp(targetThreadRef),
-    });
+    const target =
+      options.target ??
+      resolveLinkTarget({
+        url,
+        event: options.event ?? NO_MODIFIER,
+        preference: await resolveBrowserLinkTargetPreference(),
+        canOpenInApp: canOpenLinksInApp(targetThreadRef),
+      });
     if (target === "app" && targetThreadRef) {
       const result = await openUrlInPreview({ threadRef: targetThreadRef, url, openPreview });
       if (isAtomCommandInterrupted(result)) return;

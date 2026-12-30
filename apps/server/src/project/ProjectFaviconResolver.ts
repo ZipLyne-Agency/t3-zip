@@ -1,3 +1,5 @@
+import * as NodeOS from "node:os";
+
 import { safeDecodeURIComponent } from "@t3tools/shared/markdownLinks";
 import { routineSpan } from "@t3tools/shared/observability";
 import { characterEntities } from "character-entities";
@@ -79,6 +81,77 @@ const FALLBACK_FAVICON_CANDIDATES = [
   "static/favicon.png",
   "src/lib/assets/favicon.svg",
 ] as const;
+
+// Where an app inside the project (`apps/site`, `web`, `dashboard/client`) keeps its icon.
+const NESTED_APP_FAVICON_CANDIDATES = [
+  "public/favicon.svg",
+  "public/favicon.ico",
+  "public/favicon.png",
+  "app/icon.svg",
+  "app/icon.png",
+  "app/favicon.ico",
+  "src/app/icon.svg",
+  "src/app/icon.png",
+  "src/app/favicon.ico",
+  "static/favicon.svg",
+  "static/favicon.png",
+  "favicon.svg",
+  "favicon.ico",
+  "favicon.png",
+  "assets/favicon.svg",
+  "assets/icon.svg",
+  "assets/icon.png",
+  "public/icon.svg",
+  "public/apple-touch-icon.png",
+  "public/icon-192.png",
+  "assets/images/icon.png",
+] as const;
+
+// Icon sets a project keeps in a subfolder of its own `public/`.
+const PUBLIC_ICON_SET_CANDIDATES = [
+  "public/icons/favicon.svg",
+  "public/icons/favicon.ico",
+  "public/icons/favicon.png",
+  "public/icon.svg",
+  "public/apple-touch-icon.png",
+] as const;
+
+// Folders that hold one app per child.
+const APP_CONTAINER_NAMES = new Set(["apps", "sites", "packages"]);
+// The app whose icon best stands for the whole project comes first.
+const APP_NAME_PRIORITY = [
+  "web",
+  "site",
+  "website",
+  "www",
+  "landing",
+  "marketing",
+  "public",
+  "client",
+  "frontend",
+  "app",
+  "dashboard",
+  "portal",
+  "mobile",
+] as const;
+const SKIPPED_APP_DIRECTORIES = new Set([
+  "ai-assets",
+  "archive",
+  "build",
+  "claude_artifacts",
+  "coverage",
+  "dist",
+  "docs",
+  "examples",
+  "fixtures",
+  "node_modules",
+  "out",
+  "target",
+  "test",
+  "tests",
+  "vendor",
+]);
+const MAX_NESTED_APPS = 48;
 
 const ICON_SOURCE_FILES = [
   "index.html",
@@ -580,6 +653,67 @@ const make = Effect.gen(function* () {
     return null;
   });
 
+  // An unreadable folder has no icon to offer, so it reads as empty.
+  const listAppDirectories = Effect.fn("ProjectFaviconResolver.listAppDirectories", {
+    attributes: routineSpan,
+  })(function* (projectCwd: string, relativeDir: string) {
+    const names = yield* WorkspacePaths.projectFileProbe(
+      fileSystem.readDirectory(path.join(projectCwd, relativeDir)),
+    ).pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+    const rank = (name: string) => {
+      const index = (APP_NAME_PRIORITY as ReadonlyArray<string>).indexOf(name.toLowerCase());
+      return index === -1 ? APP_NAME_PRIORITY.length : index;
+    };
+    return names
+      .filter((name) => !name.startsWith(".") && !SKIPPED_APP_DIRECTORIES.has(name.toLowerCase()))
+      .sort((left, right) => rank(left) - rank(right) || (left < right ? -1 : 1));
+  });
+
+  // A monorepo keeps its icon in one of its apps rather than at its root.
+  const findNestedAppIcon = Effect.fn("ProjectFaviconResolver.findNestedAppIcon")(function* (
+    projectCwd: string,
+  ): Effect.fn.Return<string | null, ProjectFaviconResolutionError> {
+    // The home folder holds other projects, and macOS asks for permission to look into some of it.
+    const relativeHome = path.relative(projectCwd, NodeOS.homedir());
+    if (!relativeHome.startsWith("..") && !path.isAbsolute(relativeHome)) return null;
+
+    const isAppContainer = (name: string) => APP_CONTAINER_NAMES.has(name.toLowerCase());
+    // A folder with its own repository is another project.
+    const isOwnDirectory = Effect.fnUntraced(
+      function* (directory: string) {
+        const absolutePath = path.join(projectCwd, directory);
+        const stats = yield* fileSystem.stat(absolutePath);
+        return (
+          stats.type === "Directory" && !(yield* fileSystem.exists(path.join(absolutePath, ".git")))
+        );
+      },
+      Effect.orElseSucceed(() => false),
+    );
+
+    const topLevel = yield* listAppDirectories(projectCwd, ".");
+    const apps: Array<string> = [];
+    for (const container of topLevel.filter(isAppContainer)) {
+      const children = yield* listAppDirectories(projectCwd, container);
+      apps.push(...children.slice(0, MAX_NESTED_APPS).map((child) => path.join(container, child)));
+    }
+    for (const name of topLevel.filter((name) => !isAppContainer(name)).slice(0, MAX_NESTED_APPS)) {
+      if (yield* isOwnDirectory(name)) {
+        apps.push(name, path.join(name, "client"), path.join(name, "web"));
+      }
+    }
+    for (const app of apps) {
+      if (!(yield* isOwnDirectory(app))) continue;
+      const icon =
+        (yield* findExistingFile(
+          projectCwd,
+          NESTED_APP_FAVICON_CANDIDATES.map((candidate) => path.join(app, candidate)),
+          "workspace",
+        )) ?? (yield* findIconFromSource(projectCwd, path.join(app, "index.html")));
+      if (icon) return icon;
+    }
+    return null;
+  });
+
   const resolvePathUncached = Effect.fn("ProjectFaviconResolver.resolvePathUncached")(function* (
     cwd: string,
     faviconPath?: string,
@@ -637,7 +771,12 @@ const make = Effect.gen(function* () {
       return sourceDeclared;
     }
 
-    return yield* findExistingFile(projectCwd, FALLBACK_FAVICON_CANDIDATES, "workspace");
+    const fallback = yield* findExistingFile(
+      projectCwd,
+      [...FALLBACK_FAVICON_CANDIDATES, ...PUBLIC_ICON_SET_CANDIDATES],
+      "workspace",
+    );
+    return fallback ?? (yield* findNestedAppIcon(projectCwd));
   });
 
   const faviconCache = yield* Cache.makeWith<string, string | null, ProjectFaviconResolutionError>(

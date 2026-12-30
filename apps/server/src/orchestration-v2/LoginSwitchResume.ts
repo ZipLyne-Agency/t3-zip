@@ -7,12 +7,14 @@ import { CommandId, MessageId, type RunId, ThreadId } from "@t3tools/contracts/b
 import type { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
 import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
+import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 
@@ -122,20 +124,40 @@ export const make = Effect.gen(function* () {
     { readonly auth: ServerProvider["auth"]; readonly readAt: number }
   >();
   const changes = new Map<ProviderInstanceId, LoginChange>();
-  /** Shared processes still on the previous sign-in. */
-  const staleProcesses = new Set<ProviderInstanceId>();
+  /** The shared process each change found running, which stays on the previous sign-in. */
+  const staleProcesses = new Map<
+    ProviderInstanceId,
+    ProviderAdapter.ProviderAdapterSessionRuntime
+  >();
+  /** When the process holding a change's previous sign-in was seen gone. */
+  const releasedAt = new Map<ProviderInstanceId, number>();
   /** The ZipSwap switch each instance was last checked against. */
   const checkedSwitches = new Map<ProviderInstanceId, string>();
   const attempted = new Set<RunId>();
   const resumedAt = new Map<ThreadId, ReadonlyArray<number>>();
   const wake = yield* Queue.sliding<void>(1);
 
-  const recordChange = (instanceId: ProviderInstanceId, change: LoginChange) =>
-    Effect.suspend(() => {
-      changes.set(instanceId, change);
-      staleProcesses.add(instanceId);
-      return Queue.offer(wake, undefined).pipe(Effect.asVoid);
-    });
+  const sharedProcess = (instanceId: ProviderInstanceId) =>
+    sessions
+      .get(IdAllocator.derive.providerSession({ providerInstanceId: instanceId }), {
+        touchActivity: false,
+      })
+      .pipe(
+        Effect.map(Option.getOrUndefined),
+        Effect.orElseSucceed(() => undefined),
+      );
+
+  const recordChange = Effect.fnUntraced(function* (
+    instanceId: ProviderInstanceId,
+    change: LoginChange,
+  ) {
+    const running = yield* sharedProcess(instanceId);
+    changes.set(instanceId, change);
+    releasedAt.delete(instanceId);
+    if (running === undefined) staleProcesses.delete(instanceId);
+    else staleProcesses.set(instanceId, running);
+    yield* Queue.offer(wake, undefined);
+  });
 
   const noteLogins = Effect.fnUntraced(function* (providers: ReadonlyArray<ServerProvider>) {
     const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
@@ -185,11 +207,13 @@ export const make = Effect.gen(function* () {
    * process is gone; one that still works for another thread is left to finish.
    */
   const releaseStaleProcess = Effect.fnUntraced(function* (instanceId: ProviderInstanceId) {
-    if (!staleProcesses.has(instanceId)) return true;
+    const stale = staleProcesses.get(instanceId);
+    if (stale === undefined) return true;
     const providerSessionId = IdAllocator.derive.providerSession({
       providerInstanceId: instanceId,
     });
-    if (yield* sessions.isLive(providerSessionId)) {
+    // A process opened since then has the new sign-in.
+    if ((yield* sharedProcess(instanceId)) === stale) {
       const working = yield* sessions.otherWorkingThreads({
         providerSessionId,
         // Every thread on it counts.
@@ -206,18 +230,25 @@ export const make = Effect.gen(function* () {
       if (!released) return false;
     }
     staleProcesses.delete(instanceId);
+    releasedAt.set(instanceId, DateTime.toEpochMillis(yield* DateTime.now));
     return true;
   });
 
-  /** Whether the run was asked for before the change; a later one hit the new sign-in's own limit. */
+  /**
+   * Whether the run used the previous sign-in; a later one hit the new sign-in's own limit. Runs
+   * asked for after the change still use the previous one while its shared process lives.
+   */
   const ranBefore = Effect.fnUntraced(function* (
     threadId: ThreadId,
     runId: RunId | undefined,
+    instanceId: ProviderInstanceId,
     change: LoginChange,
   ) {
+    if (staleProcesses.has(instanceId)) return true;
+    const until = Math.max(change.at, releasedAt.get(instanceId) ?? 0);
     const { runs } = yield* projections.getThreadRecords(threadId, ["runs"]);
     const stopped = runs.find((entry) => entry.id === runId);
-    return stopped !== undefined && DateTime.toEpochMillis(stopped.requestedAt) <= change.at;
+    return stopped !== undefined && DateTime.toEpochMillis(stopped.requestedAt) <= until;
   });
 
   const resume = Effect.fnUntraced(function* (thread: Candidate & { readonly latestRunId: RunId }) {
@@ -242,9 +273,13 @@ export const make = Effect.gen(function* () {
     const now = yield* DateTime.now;
     const nowMs = DateTime.toEpochMillis(now);
     for (const [instanceId, change] of changes) {
-      if (nowMs - change.at < Duration.toMillis(CHANGE_LIFETIME)) continue;
+      // Threads can work on the previous sign-in long after the change, so its lifetime starts
+      // once their process is gone.
+      if (staleProcesses.has(instanceId)) continue;
+      const since = Math.max(change.at, releasedAt.get(instanceId) ?? 0);
+      if (nowMs - since < Duration.toMillis(CHANGE_LIFETIME)) continue;
       changes.delete(instanceId);
-      staleProcesses.delete(instanceId);
+      releasedAt.delete(instanceId);
     }
     if (changes.size === 0) return false;
     const { autoResumeLimitedThreads } = yield* settings.getSettings;
@@ -267,7 +302,7 @@ export const make = Effect.gen(function* () {
             !attempted.has(thread.latestRunId) &&
             recentResumes(thread.id, nowMs).length < MAX_EARLY_RESUMES,
         ),
-        (thread) => ranBefore(thread.id, thread.latestRunId, change),
+        (thread) => ranBefore(thread.id, thread.latestRunId, instanceId, change),
       );
       if (!released) {
         waiting ||= stopped.length > 0;
@@ -325,7 +360,10 @@ export const make = Effect.gen(function* () {
     const instanceId = event.providerInstanceId ?? shell?.providerInstanceId;
     if (shell === null || instanceId === undefined) return;
     const change = changes.get(instanceId);
-    if (change !== undefined && (yield* ranBefore(event.threadId, event.runId, change))) {
+    if (
+      change !== undefined &&
+      (yield* ranBefore(event.threadId, event.runId, instanceId, change))
+    ) {
       // The previous sign-in's limit: the thread can continue now, and the new one is not spent.
       yield* Queue.offer(wake, undefined);
       return;

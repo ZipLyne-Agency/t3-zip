@@ -162,6 +162,60 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
       }),
     );
 
+    it.effect("finds the icon of an app inside a monorepo, its website first", () =>
+      Effect.gen(function* () {
+        const resolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;
+        const path = yield* Path.Path;
+
+        const cases = [
+          {
+            files: ["apps/admin/public/favicon.svg", "apps/site/public/favicon.ico"],
+            expected: "apps/site/public/favicon.ico",
+          },
+          { files: ["site/app/icon.svg"], expected: "site/app/icon.svg" },
+          {
+            files: ["dashboard/client/public/favicon.svg"],
+            expected: "dashboard/client/public/favicon.svg",
+          },
+          { files: ["public/icons/favicon.svg"], expected: "public/icons/favicon.svg" },
+          {
+            files: ["apps/web/public/favicon.svg", "static/favicon.png"],
+            expected: "static/favicon.png",
+          },
+        ];
+        for (const { files, expected } of cases) {
+          const cwd = yield* makeTempDir;
+          for (const file of files) yield* writeTextFile(cwd, file, "icon");
+          expect(yield* resolver.resolvePath(cwd)).toBe(path.join(cwd, expected));
+        }
+
+        const declaredCwd = yield* makeTempDir;
+        yield* writeTextFile(
+          declaredCwd,
+          "apps/dashboard/index.html",
+          '<link rel="icon" href="/mark.svg">',
+        );
+        yield* writeTextFile(declaredCwd, "apps/dashboard/public/mark.svg", "<svg>mark</svg>");
+        expect(yield* resolver.resolvePath(declaredCwd)).toBe(
+          path.join(declaredCwd, "apps/dashboard/public/mark.svg"),
+        );
+      }),
+    );
+
+    it.effect("ignores icons of dependencies, build output and nested repositories", () =>
+      Effect.gen(function* () {
+        const resolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;
+        const cwd = yield* makeTempDir;
+        yield* writeTextFile(cwd, "node_modules/public/favicon.svg", "icon");
+        yield* writeTextFile(cwd, "dist/favicon.svg", "icon");
+        yield* writeTextFile(cwd, "other-project/.git/HEAD", "ref: refs/heads/main");
+        yield* writeTextFile(cwd, "other-project/public/favicon.svg", "icon");
+        yield* writeTextFile(cwd, "other-project/web/public/favicon.svg", "icon");
+
+        expect(yield* resolver.resolvePath(cwd)).toBeNull();
+      }),
+    );
+
     it.effect("uses a saved project favicon outside the workspace", () =>
       Effect.gen(function* () {
         const path = yield* Path.Path;
