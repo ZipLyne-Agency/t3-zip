@@ -27,22 +27,42 @@ const environmentId = EnvironmentId.make("environment");
 
 describe("load balancing shared project machines", () => {
   const now = 100_000;
+  const gib = 1024 ** 3;
   const resources = {
     sampledAt: now,
     cpuUtilization: 0.2,
     cpuCount: 8,
-    availableMemoryBytes: 8_000,
-    totalMemoryBytes: 16_000,
+    availableMemoryBytes: 8 * gib,
+    totalMemoryBytes: 16 * gib,
   };
 
   it("compares three machines using free capacity and preference", () => {
-    const candidates = [
-      { environmentId: "busy", resources: { ...resources, cpuUtilization: 0.9 }, weight: 1 },
-      { environmentId: "idle", resources, weight: 1 },
-      { environmentId: "preferred", resources: { ...resources, cpuCount: 4 }, weight: 3 },
-    ];
-    expect(chooseLoadBalancedEnvironment(candidates, now)).toBe("preferred");
-    expect(chooseLoadBalancedEnvironment(candidates.slice(0, 2), now)).toBe("idle");
+    const laptop = {
+      environmentId: "laptop",
+      resources: { ...resources, availableMemoryBytes: 6 * gib },
+      weight: 50,
+    };
+    const large = {
+      ...resources,
+      cpuCount: 16,
+      availableMemoryBytes: 10 * gib,
+      totalMemoryBytes: 128 * gib,
+    };
+    const server = { environmentId: "server", resources: large, weight: 50 };
+    const busy = {
+      environmentId: "busy",
+      resources: { ...large, cpuUtilization: 0.9, availableMemoryBytes: 120 * gib },
+      weight: 50,
+    };
+    const preferred = { ...laptop, weight: 100 };
+    const busyPreferred = {
+      ...preferred,
+      resources: { ...laptop.resources, cpuUtilization: 0.9 },
+    };
+    expect(chooseLoadBalancedEnvironment([laptop, server, busy], now)).toBe("server");
+    expect(chooseLoadBalancedEnvironment([laptop, busy], now)).toBe("laptop");
+    expect(chooseLoadBalancedEnvironment([preferred, server, busy], now)).toBe("laptop");
+    expect(chooseLoadBalancedEnvironment([busyPreferred, server], now)).toBe("server");
   });
 
   it("rejects stale, unknown, excluded and saturated machines", () => {
@@ -287,6 +307,51 @@ describe("buildProjectGroups", () => {
       "remote-root",
     );
     expect(resolveGroupDefaultProject(archivedTool, all, settings("separate")).id).toBe("old-tool");
+  });
+
+  it("starts new threads on the machine chosen for the project, even while it cannot run one", () => {
+    const serverId = EnvironmentId.make("server");
+    const local = makeProject("local", "/work/demo", { repositoryIdentity });
+    const nested = makeProject("nested", "/srv/demo/app", {
+      environmentId: serverId,
+      repositoryIdentity: { ...repositoryIdentity, rootPath: "/srv/demo" },
+    });
+    const root = makeProject("root", "/srv/demo", {
+      environmentId: serverId,
+      repositoryIdentity: { ...repositoryIdentity, rootPath: "/srv/demo" },
+    });
+    const projects = [local, nested, root];
+    const key = buildProjectGroups({ projects, settings: settings("repository") })[0]!.key;
+    const opensOn = (
+      project: EnvironmentProject,
+      choices: Record<string, EnvironmentId>,
+      open: ReadonlyArray<EnvironmentProject> = projects,
+    ) =>
+      resolveNewThreadProject({
+        project,
+        projects: open,
+        settings: settings("repository"),
+        newThreadEnvironments: choices,
+        // The chosen machine is offline: unknown, so nothing says it can start a thread.
+        hasReadyProvider: (candidate) => (candidate.environmentId === serverId ? null : true),
+      }).id;
+
+    expect(opensOn(local, { [key]: serverId })).toBe("root");
+    // A checkout already on the chosen machine stays the one the user is in.
+    expect(opensOn(nested, { [key]: serverId })).toBe("nested");
+    // It works the other way too: a thread open on the server starts the next one here.
+    expect(opensOn(root, { [key]: environmentId })).toBe("local");
+    // No choice, a choice for another project, or no open copy there: as before.
+    expect(opensOn(local, {})).toBe("local");
+    expect(opensOn(local, { other: serverId })).toBe("local");
+    const archivedAt = "2026-04-01T00:00:00.000Z";
+    expect(
+      opensOn(local, { [key]: serverId }, [
+        local,
+        { ...nested, archivedAt },
+        { ...root, archivedAt },
+      ]),
+    ).toBe("local");
   });
 
   it("moves a new thread off a machine only once none of its providers can run it", () => {

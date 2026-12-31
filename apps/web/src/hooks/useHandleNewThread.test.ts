@@ -106,6 +106,7 @@ const testState = vi.hoisted(() => {
     get targetSettings() {
       return targetSettings;
     },
+    chosenMachine: null as string | null,
     reset(
       nextStoredDraft: typeof storedDraft,
       workspaceDefaults = {
@@ -226,6 +227,10 @@ vi.mock("../composerDraftStore", () => {
     useComposerDraftStore,
   };
 });
+vi.mock("../lib/newThreadProject", () => ({
+  isOnChosenNewThreadMachine: (project: { environmentId: string }) =>
+    project.environmentId === testState.chosenMachine,
+}));
 vi.mock("../lib/chatThreadActions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../lib/chatThreadActions")>()),
   hasExplicitComposerModelSelection: () => testState.draftHasExplicitModelPick,
@@ -346,6 +351,24 @@ describe.each([
 });
 
 describe("useNewThreadHandler", () => {
+  it.each([
+    { chosen: "environment-ssh", selection: "manual" },
+    { chosen: null, selection: undefined },
+  ])("keeps Auto routing off a draft when the project's machine is $chosen", async (row) => {
+    testState.reset(null);
+    testState.chosenMachine = row.chosen;
+    try {
+      await useNewThreadHandler()({
+        environmentId: "environment-ssh",
+        projectId: "project-remote",
+      } as never);
+      const written = testState.draftStore.setLogicalProjectDraftThreadId.mock.lastCall?.[3];
+      expect(written?.environmentSelection).toBe(row.selection);
+    } finally {
+      testState.chosenMachine = null;
+    }
+  });
+
   it("leaves a draft with a preparing screenshot on its original machine", async () => {
     const draftId = "draft-image";
     testState.reset({

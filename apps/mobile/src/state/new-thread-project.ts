@@ -5,6 +5,7 @@ import {
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 
+import { readNewThreadEnvironments } from "../features/home/project-rail-state";
 import { appAtomRegistry } from "./atom-registry";
 import { connectedEnvironmentIdsAtom } from "./presentation";
 import { readMobileProjectGroupingSettings } from "./project-grouping";
@@ -20,6 +21,7 @@ export function readNewThreadProject(project: EnvironmentProject): EnvironmentPr
     project,
     projects: appAtomRegistry.get(environmentProjects.projectsAtom),
     settings: readMobileProjectGroupingSettings(),
+    newThreadEnvironments: readNewThreadEnvironments(),
     hasReadyProvider: ({ environmentId, id }) =>
       projectHasReadyProvider(
         connectedIds.includes(environmentId) &&

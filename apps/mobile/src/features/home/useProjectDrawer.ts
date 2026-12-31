@@ -3,6 +3,7 @@ import type {
   EnvironmentProject,
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
+import { isPickableProjectMember } from "@t3tools/client-runtime/state/project-grouping";
 import { recentRailProjectKeys } from "@t3tools/client-runtime/state/project-rail";
 import type { OlderSettledScope } from "@t3tools/client-runtime/state/threads";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -19,6 +20,7 @@ import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/prefer
 import { projectEnvironment } from "../../state/projects";
 import type { SentThreadMessage } from "../../state/project-rail-sends";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useSavedEnvironmentLabels } from "../../state/use-remote-environment-registry";
 import { olderSettledScopes } from "../threads/useThreadList";
 import { buildDrawerThreadShelves } from "./drawer-shelves";
 import {
@@ -28,6 +30,7 @@ import {
   type ProjectRailChange,
   type SharedProjectRail,
 } from "./project-drawer";
+import type { ProjectMachineChoice } from "./project-drawer-menu";
 import type { ProjectSwitcherRow } from "./project-switcher";
 import { useProjectDrawerRail } from "./useProjectDrawerRail";
 
@@ -52,6 +55,8 @@ export interface ProjectDrawerData {
   readonly snoozePresetsOf: (
     row: ProjectSwitcherRow,
   ) => ReadonlyArray<SnoozePresetSetting> | undefined;
+  /** The machines a project is open on, whatever the environment filter. */
+  readonly machinesOf: (projectKey: string) => ReadonlyArray<ProjectMachineChoice>;
   readonly shelves: {
     readonly snoozed: ReadonlyArray<EnvironmentThreadShell>;
     readonly muted: ReadonlyArray<EnvironmentThreadShell>;
@@ -98,6 +103,7 @@ interface DrawerScope {
   readonly key: string;
   readonly representative: EnvironmentProject;
   readonly projectRefs: ReadonlyArray<ScopedProjectRef>;
+  readonly projects: ReadonlyArray<EnvironmentProject>;
 }
 
 export function useProjectDrawer(input: {
@@ -126,6 +132,7 @@ export function useProjectDrawer(input: {
 }): ProjectDrawerData {
   const gt = useGT();
   const nowMs = Date.parse(input.now);
+  const environmentLabels = useSavedEnvironmentLabels();
   const knownProjectKeys = input.rows.recent.flatMap((row) => (row.key === null ? [] : [row.key]));
   const scopeByKey = new Map(input.scopes.map((scope) => [scope.key, scope]));
   const railGroups = input.allScopes.map((scope) => ({
@@ -247,6 +254,14 @@ export function useProjectDrawer(input: {
     now: input.now,
     snoozePresetsOf: (row) =>
       row.project ? input.snoozePresetsByEnvironmentId.get(row.project.environmentId) : undefined,
+    machinesOf: (projectKey) => {
+      const scope = input.allScopes.find((candidate) => candidate.key === projectKey);
+      const open = scope?.projects.filter(isPickableProjectMember) ?? [];
+      return [...new Set(open.map((project) => project.environmentId))].map((environmentId) => ({
+        environmentId,
+        label: environmentLabels.get(environmentId) ?? environmentId,
+      }));
+    },
     shelves: {
       ...threadShelves,
       scopeThreads,

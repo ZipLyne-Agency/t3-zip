@@ -1700,6 +1700,11 @@ export const ProjectRailSettings = Schema.Struct({
   hiddenProjects: Schema.Array(Schema.String),
   /** Project key to the ISO time it comes back. */
   snoozedProjects: Schema.Record(Schema.String, Schema.String),
+  /**
+   * Project key to the machine its new threads start on; a project without one keeps the default.
+   * Absent from a writer older than the choice; the server then keeps the ones it holds.
+   */
+  newThreadEnvironments: Schema.optionalKey(Schema.Record(Schema.String, EnvironmentId)),
   /** ISO time the writer made this value. */
   updatedAt: Schema.String,
 });

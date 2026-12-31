@@ -1,3 +1,5 @@
+import { buildHomeProjectScopes } from "@t3tools/client-runtime/state/home-project-scopes";
+import { resolveNewThreadProject } from "@t3tools/client-runtime/state/new-thread-project";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
@@ -249,5 +251,41 @@ describe("environment grouping", () => {
       environmentId: primaryEnvironmentId,
       id: fallbackPrimary.id,
     });
+
+    // T3 Zip: a machine chosen for a project's new threads wins over the open thread's machine.
+    const [chosen] = buildSidebarProjectPickerEntries({
+      groups: groups.filter(
+        (group) => group.projectKey === destinationRepositoryIdentity.canonicalKey,
+      ),
+      preferredProjectRef: { environmentId: remoteEnvironmentId, projectId: currentRemote.id },
+      newThreadEnvironments: {
+        [destinationRepositoryIdentity.canonicalKey]: primaryEnvironmentId,
+      },
+    });
+    expect(chosen?.targetProject.id).toBe(destinationPrimary.id);
+
+    // The rail saves the choice under its group's key, and the phone under its scope's: a new
+    // thread finds both.
+    const projects = groups.flatMap((group) => group.memberProjects);
+    const scopes = buildHomeProjectScopes({
+      projects,
+      environmentId: null,
+      projectGroupingMode: defaultGroupingSettings.sidebarProjectGroupingMode,
+    });
+    const keys = [groups, scopes].map((list) =>
+      list
+        .map((entry) => ("projectKey" in entry ? entry.projectKey : entry.key))
+        .find((key) => key === destination?.group.projectKey),
+    );
+    for (const key of keys) {
+      const opened = resolveNewThreadProject({
+        project: destinationPrimary,
+        projects,
+        settings: defaultGroupingSettings,
+        newThreadEnvironments: { [key!]: remoteEnvironmentId },
+        hasReadyProvider: () => true,
+      });
+      expect(opened.id).toBe(destinationRemote.id);
+    }
   });
 });

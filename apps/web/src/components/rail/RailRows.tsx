@@ -10,6 +10,7 @@ import {
   FolderMinusIcon,
   FolderPlusIcon,
   LayoutGridIcon,
+  MonitorIcon,
   MoreHorizontalIcon,
   PencilIcon,
   PowerOffIcon,
@@ -22,10 +23,12 @@ import {
 } from "lucide-react";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { isPickableProjectMember } from "@t3tools/client-runtime/state/project-grouping";
 import { T, useGT, useMessages, plural, part } from "gt-react";
 import { useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
+import { textDirection } from "~/textDirection";
 import { requestCustomSnooze } from "../customSnoozeDialogStore";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { pickSnoozePreset, resolveSnoozePresets } from "../Sidebar.snooze";
@@ -64,10 +67,12 @@ import {
   type RailCounts,
   type RailTopStatus,
 } from "./railStatus.logic";
+import { useProjectRailStore } from "./railStore";
 import { useProjectManager } from "./useProjectManager";
 import type { RailProject } from "./useRailModel";
 
 const NO_FOLDER = "__none__";
+const AUTOMATIC_MACHINE = "__automatic__";
 
 /** What the rows ask the rail to do. Moves and folder changes write the stored rail order. */
 export interface RailRowActions {
@@ -89,6 +94,11 @@ export interface RailRowActions {
   /** Takes the project off the rail until `until`; see the rail store. */
   readonly snoozeProject: (projectKey: string, until: string) => void;
   readonly setFavorite: (projectKey: string, favorite: boolean) => void;
+  /** The machine the project's new threads start on; null goes back to the default. */
+  readonly setNewThreadEnvironment: (
+    projectKey: string,
+    environmentId: EnvironmentId | null,
+  ) => void;
   /** False while a menu choice moved focus into a folder name, so closing it leaves focus there. */
   readonly restoreMenuFocus: () => boolean;
   /** True right after a drag, so the click that ends it does not open the project. */
@@ -503,6 +513,12 @@ export function RailProjectRow(props: {
               {props.favorite ? <StarOffIcon /> : <StarIcon />}
               {props.favorite ? gt`Remove from Favorites` : gt`Add to Favorites`}
             </MenuItem>
+            <NewThreadMachineMenu
+              group={group}
+              onChange={(environmentId) =>
+                actions.setNewThreadEnvironment(projectKey, environmentId)
+              }
+            />
             {manager.supported ? (
               <>
                 <MenuSeparator />
@@ -600,6 +616,55 @@ export function RailProjectRow(props: {
         </RowMenuSlot>
       )}
     </li>
+  );
+}
+
+/** Which machine the project's new threads start on. Shown when it is open on more than one. */
+function NewThreadMachineMenu(props: {
+  group: RailProject["group"];
+  onChange: (environmentId: EnvironmentId | null) => void;
+}) {
+  const { group } = props;
+  const chosen = useProjectRailStore((store) => store.newThreadEnvironments[group.projectKey]);
+  const machines = new Map(
+    group.memberProjects
+      .filter(isPickableProjectMember)
+      .map((member) => [member.environmentId, member.environmentLabel ?? member.environmentId]),
+  );
+  if (group.isScratch || machines.size < 2) return null;
+  const value = chosen !== undefined && machines.has(chosen) ? chosen : null;
+  return (
+    <MenuSub>
+      <MenuSubTrigger>
+        <MonitorIcon />
+        <T>New Threads Run On</T>
+      </MenuSubTrigger>
+      <MenuSubPopup>
+        <MenuRadioGroup
+          value={value ?? AUTOMATIC_MACHINE}
+          onValueChange={(next: string) =>
+            props.onChange([...machines.keys()].find((id) => id === next) ?? null)
+          }
+        >
+          <MenuRadioItem value={AUTOMATIC_MACHINE} closeOnClick>
+            <span className="flex items-center justify-between gap-3">
+              <T context="new threads start on the default machine">Automatic</T>
+              <MenuRadioItemIndicator />
+            </span>
+          </MenuRadioItem>
+          {[...machines].map(([environmentId, label]) => (
+            <MenuRadioItem key={environmentId} value={environmentId} closeOnClick>
+              <span className="flex items-center justify-between gap-3">
+                <span className="truncate" dir={textDirection(label)}>
+                  {label}
+                </span>
+                <MenuRadioItemIndicator />
+              </span>
+            </MenuRadioItem>
+          ))}
+        </MenuRadioGroup>
+      </MenuSubPopup>
+    </MenuSub>
   );
 }
 

@@ -1,8 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentPresentation } from "@t3tools/client-runtime/connection";
-import * as Atom from "effect/reactivity/Atom";
 import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime";
 import { useGT } from "gt-react-native";
 import { useEffect, useEffectEvent } from "react";
@@ -20,74 +17,10 @@ import {
 } from "../../state/project-rail-sends";
 import {
   editSharedProjectRail,
-  effectiveProjectRail,
-  primaryProjectRail,
   projectsToBringBack,
-  type EnvironmentProjectRail,
   type ProjectRailChange,
-  type SharedProjectRail,
 } from "./project-drawer";
-
-/**
- * Environments with settings, connected or remembered from the last connection, and the rail
- * those settings hold, in the catalog's order. Reading the remembered rail keeps folders in
- * place while the phone reconnects; writes wait for a live connection.
- */
-function railsFromPresentations(
-  presentations: ReadonlyMap<EnvironmentId, EnvironmentPresentation>,
-): Array<{
-  readonly environmentId: EnvironmentId;
-  readonly rail: SharedProjectRail | undefined;
-  readonly connected: boolean;
-}> {
-  return [...presentations].flatMap(([environmentId, presentation]) =>
-    presentation.serverConfig
-      ? [
-          {
-            environmentId,
-            rail: presentation.serverConfig.settings.projectRail,
-            connected: presentation.connection.phase === "connected",
-          },
-        ]
-      : [],
-  );
-}
-
-type PendingRail = { readonly base: string | null; readonly rail: SharedProjectRail };
-
-/** Writes this device sent and the server has not echoed yet, by environment. */
-const pendingRailsAtom = Atom.make<ReadonlyMap<EnvironmentId, PendingRail>>(new Map()).pipe(
-  Atom.keepAlive,
-);
-
-function setPending(environmentId: EnvironmentId, pending: PendingRail | null) {
-  const next = new Map(appAtomRegistry.get(pendingRailsAtom));
-  if (pending === null) next.delete(environmentId);
-  else next.set(environmentId, pending);
-  appAtomRegistry.set(pendingRailsAtom, next);
-}
-
-/** The primary environment's rail, with this device's unconfirmed write over it. */
-function primaryRail(
-  presentations: ReadonlyMap<EnvironmentId, EnvironmentPresentation>,
-  pending: ReadonlyMap<EnvironmentId, PendingRail>,
-):
-  | (EnvironmentProjectRail<EnvironmentId> & {
-      readonly server: SharedProjectRail;
-      readonly connected: boolean;
-    })
-  | null {
-  const rails = railsFromPresentations(presentations);
-  const primary = primaryProjectRail(rails);
-  if (primary === null) return null;
-  const connected = rails.some(
-    (entry) => entry.environmentId === primary.environmentId && entry.connected,
-  );
-  const rail = effectiveProjectRail(primary.rail, pending.get(primary.environmentId) ?? null);
-  return rail
-    ? { environmentId: primary.environmentId, rail, server: primary.rail, connected }
-    : null;
-}
+import { pendingRailsAtom, primaryRail, setPendingRail } from "./project-rail-state";
 
 // One write at a time, so each builds on the one before it.
 let writeQueue: Promise<void> = Promise.resolve();
@@ -131,7 +64,7 @@ export function useProjectDrawerRail(input: {
       });
       if (next === null) return;
       const write = { base: latest.server.updatedAt, rail: next };
-      setPending(environmentId, write);
+      setPendingRail(environmentId, write);
       const result = await updateSettings({
         environmentId,
         input: { patch: { projectRail: next } },
@@ -139,7 +72,7 @@ export function useProjectDrawerRail(input: {
       if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
       // Restore the server's value unless a later write replaced this one.
       if (appAtomRegistry.get(pendingRailsAtom).get(environmentId) === write) {
-        setPending(environmentId, null);
+        setPendingRail(environmentId, null);
       }
       Dialog.alert(gt`Could not save the project list`, gt`Try again.`);
     });

@@ -28,12 +28,14 @@ import {
   sharedProjectRailContentFromLocal,
   flattenRailEntries,
   sortRailEntries,
+  withNewThreadEnvironment,
   type LocalProjectRail,
   type RailProjectAway,
   type RailRowEntry,
   type RailSort,
   type SharedProjectRail,
 } from "@t3tools/client-runtime/state/project-rail";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 import type { ProjectSwitcherRow } from "./project-switcher";
 
@@ -270,6 +272,11 @@ export type ProjectRailChange =
   | { readonly kind: "remove-folder"; readonly folderId: string }
   | { readonly kind: "step-folder"; readonly folderId: string; readonly direction: "up" | "down" }
   | { readonly kind: "favorite"; readonly projectKey: string; readonly favorite: boolean }
+  | {
+      readonly kind: "new-thread-environment";
+      readonly projectKey: string;
+      readonly environmentId: EnvironmentId | null;
+    }
   | { readonly kind: "hide"; readonly projectKey: string }
   | { readonly kind: "show"; readonly projectKey: string }
   | { readonly kind: "snooze"; readonly projectKey: string; readonly until: string }
@@ -371,6 +378,16 @@ function applyProjectRailChange(
         ? addRailProjectKey(local.favoriteProjects, change.projectKey)
         : removeRailProjectKey(local.favoriteProjects, change.projectKey);
       return favoriteProjects === local.favoriteProjects ? local : { ...local, favoriteProjects };
+    }
+    case "new-thread-environment": {
+      const newThreadEnvironments = withNewThreadEnvironment(
+        local.newThreadEnvironments,
+        change.projectKey,
+        change.environmentId,
+      );
+      return newThreadEnvironments === local.newThreadEnvironments
+        ? local
+        : { ...local, newThreadEnvironments };
     }
     case "hide": {
       const hiddenProjects = addRailProjectKey(local.hiddenProjects, change.projectKey);

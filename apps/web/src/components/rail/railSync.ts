@@ -1,8 +1,7 @@
 /**
- * T3 Zip: keeps the rail's shared fields (folders, order, favorites, hidden and snoozed
- * projects) in step with the primary server's `projectRail` setting, so the phone shows the same
- * rail and the desktop picks up the phone's changes live. The local store stays the source the
- * rail renders from; this only adopts the server's value or sends the device's.
+ * T3 Zip: keeps the rail's shared fields in step with the primary server's `projectRail` setting,
+ * so the phone and the desktop show the same rail. The rail renders from the local store; this
+ * only adopts the server's value or sends the device's.
  */
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
@@ -73,6 +72,7 @@ export function startProjectRailSync(): () => void {
       state.favoriteProjects !== previous.favoriteProjects ||
       state.hiddenProjects !== previous.hiddenProjects ||
       state.snoozedProjects !== previous.snoozedProjects ||
+      state.newThreadEnvironments !== previous.newThreadEnvironments ||
       state.sharedPendingSince !== previous.sharedPendingSince
     ) {
       sync.run();

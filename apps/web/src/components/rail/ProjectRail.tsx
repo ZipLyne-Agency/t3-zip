@@ -37,6 +37,7 @@ import { isElectron } from "../../env";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { useScratchProject } from "../../hooks/useScratchProject";
 import { shortcutLabelForCommand } from "../../keybindings";
+import { readNewThreadProjectRef } from "../../lib/newThreadProject";
 import { cn } from "../../lib/utils";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { buildThreadRouteParams } from "../../threadRoutes";
@@ -451,7 +452,9 @@ export function ProjectRail() {
   };
   const startThreadIn = (project: RailProject) => {
     if (isMobile) setOpenMobile(false);
-    void handleNewThread(scopeProjectRef(project.group.environmentId, project.group.id));
+    void handleNewThread(
+      readNewThreadProjectRef(scopeProjectRef(project.group.environmentId, project.group.id)),
+    );
   };
 
   const openRailProject = (project: RailProject, startNew: () => void) => {
@@ -650,10 +653,11 @@ export function ProjectRail() {
       const isOpen = column.routeProjectKey === projectKey;
       void removeProject(group.memberProjects, group, group.memberProjects).then((removed) => {
         if (!removed) return;
-        // Added again later, the project starts as a new one, not hidden or snoozed.
+        // Added again later, the project starts as a new one, with none of its old choices.
         const store = useProjectRailStore.getState();
         store.showProject(projectKey);
         store.wakeProjects([projectKey]);
+        store.setNewThreadEnvironment(projectKey, null);
         setProjectFavorite(projectKey, false);
         if (isOpen) void router.navigate({ to: "/", replace: true });
       });
@@ -678,6 +682,8 @@ export function ProjectRail() {
       );
     },
     setFavorite: (projectKey, favorite) => setProjectFavorite(projectKey, favorite),
+    setNewThreadEnvironment: (projectKey, environmentId) =>
+      useProjectRailStore.getState().setNewThreadEnvironment(projectKey, environmentId),
     restoreMenuFocus: () => renameFocusRef.current === null,
     suppressClick: () => suppressClickRef.current,
   };

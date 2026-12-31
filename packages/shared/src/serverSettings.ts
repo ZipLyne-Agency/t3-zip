@@ -623,13 +623,16 @@ export function applyServerSettingsPatch(
     ...(patch.providerInstances !== undefined
       ? { providerInstances: patch.providerInstances }
       : {}),
-    // An app from before the A to Z choice sends no `sort`; its edit must not undo the choice.
+    // An app from before a choice existed sends no key for it; its edit must not undo the choice.
     ...(projectRailPatch !== undefined
       ? {
-          projectRail:
-            projectRailPatch.sort === undefined && current.projectRail?.sort !== undefined
-              ? { ...projectRailPatch, sort: current.projectRail.sort }
-              : projectRailPatch,
+          projectRail: {
+            ...(current.projectRail?.sort !== undefined ? { sort: current.projectRail.sort } : {}),
+            ...(current.projectRail?.newThreadEnvironments !== undefined
+              ? { newThreadEnvironments: current.projectRail.newThreadEnvironments }
+              : {}),
+            ...projectRailPatch,
+          },
         }
       : {}),
     ...(projectManagersPatch !== undefined

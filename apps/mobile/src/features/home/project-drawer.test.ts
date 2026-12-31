@@ -1,3 +1,4 @@
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -99,6 +100,21 @@ describe("project drawer rows", () => {
       context,
     )!;
     expect(withFolder.sort).toBe("name");
+  });
+
+  it("saves the machine for a project's new threads, and Automatic removes it", () => {
+    const context = { knownProjectKeys, nowMs: NOW_MS };
+    const environmentId = EnvironmentId.make("agent-server");
+    const choose = (shared: SharedProjectRail, next: EnvironmentId | null) =>
+      editSharedProjectRail(
+        shared,
+        { kind: "new-thread-environment", projectKey: "a", environmentId: next },
+        context,
+      );
+    const chosen = choose(rail(), environmentId)!;
+    expect(chosen.newThreadEnvironments).toEqual({ a: environmentId });
+    expect(choose(chosen, environmentId)).toBeNull();
+    expect(choose(chosen, null)!.newThreadEnvironments).toEqual({});
   });
 
   it("follows the shared order, skips unknown keys and appends new projects", () => {

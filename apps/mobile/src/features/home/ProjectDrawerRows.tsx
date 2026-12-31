@@ -203,6 +203,8 @@ export function DrawerProjectRow(props: {
       canMoveDown: item.canMoveDown,
       folders: drawer.model.folders,
       folderId: item.folderId,
+      machines: drawer.machinesOf(projectKey),
+      newThreadEnvironmentId: drawer.rail?.newThreadEnvironments?.[projectKey] ?? null,
       snoozePresets,
     },
     m,
@@ -227,6 +229,13 @@ export function DrawerProjectRow(props: {
         return;
       case "favorite":
         drawer.apply({ kind: "favorite", projectKey, favorite: action.favorite });
+        return;
+      case "new-thread-environment":
+        drawer.apply({
+          kind: "new-thread-environment",
+          projectKey,
+          environmentId: action.environmentId,
+        });
         return;
       case "move":
         drawer.apply({ kind: "step-project", projectKey, direction: action.direction });

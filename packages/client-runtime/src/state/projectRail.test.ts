@@ -1,3 +1,4 @@
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -9,6 +10,7 @@ import {
   sameSharedProjectRail,
   sharedProjectRailContentFromLocal,
   sharedProjectRailFromLocal,
+  withNewThreadEnvironment,
   type LocalProjectRail,
   type SharedProjectRail,
 } from "./projectRail.ts";
@@ -24,6 +26,7 @@ const LOCAL: LocalProjectRail = {
   favoriteProjects: ["blog"],
   hiddenProjects: ["crm"],
   snoozedProjects: { shop: "2026-11-23T09:00:00.000Z" },
+  newThreadEnvironments: { shop: EnvironmentId.make("server") },
 };
 
 const SHARED: SharedProjectRail = {
@@ -35,6 +38,7 @@ const SHARED: SharedProjectRail = {
   favoriteProjects: ["blog"],
   hiddenProjects: ["crm"],
   snoozedProjects: { shop: "2026-11-23T09:00:00.000Z" },
+  newThreadEnvironments: { shop: EnvironmentId.make("server") },
   updatedAt: "2026-11-22T10:00:00.000Z",
 };
 
@@ -170,5 +174,33 @@ describe("nextProjectRailEditTime", () => {
         pendingSince: nextProjectRailEditTime(now, server.updatedAt),
       }),
     ).toEqual({ kind: "push" });
+  });
+});
+
+describe("the machine for a project's new threads", () => {
+  const server = EnvironmentId.make("server");
+
+  it("counts as a change to sync and as something arranged", () => {
+    const { newThreadEnvironments: _choices, ...before } = SHARED;
+    expect(sameSharedProjectRail(SHARED, before)).toBe(false);
+    expect(sameSharedProjectRail(before, { ...before, newThreadEnvironments: {} })).toBe(true);
+    expect(isEmptySharedProjectRail({ ...EMPTY, newThreadEnvironments: { shop: server } })).toBe(
+      false,
+    );
+  });
+
+  it("loads as no choice from a rail saved before it existed", () => {
+    const { newThreadEnvironments: _choices, ...before } = SHARED;
+    const local = localProjectRailFromShared(before, { top: [], folders: {} });
+    expect(local.newThreadEnvironments).toEqual({});
+    expect(local.favoriteProjects).toEqual(SHARED.favoriteProjects);
+  });
+
+  it("is set, replaced and removed per project, and unchanged by the same choice", () => {
+    const chosen = withNewThreadEnvironment({}, "shop", server);
+    expect(chosen).toEqual({ shop: "server" });
+    expect(withNewThreadEnvironment(chosen, "shop", server)).toBe(chosen);
+    expect(withNewThreadEnvironment(chosen, "blog", null)).toBe(chosen);
+    expect(withNewThreadEnvironment(chosen, "shop", null)).toEqual({});
   });
 });

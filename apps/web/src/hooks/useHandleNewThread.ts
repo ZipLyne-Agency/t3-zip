@@ -18,6 +18,7 @@ import {
   useComposerDraftStore,
 } from "../composerDraftStore";
 import { hasPendingKeys } from "../components/chat/pendingKeys";
+import { isOnChosenNewThreadMachine } from "../lib/newThreadProject";
 import { countPreparingComposerImages } from "../components/chat/preparingComposerImages";
 import { newDraftId, newThreadId } from "../lib/utils";
 import { orderItemsByPreferredIds } from "../components/Sidebar.logic";
@@ -280,9 +281,11 @@ export function createNewThreadHandler(router: AnyRouter) {
     const hasEnvModeOption = options?.envMode !== undefined;
     const hasStartFromOriginOption = options?.startFromOrigin !== undefined;
     const group = options?.group;
-    const environmentOverride = options?.environmentSelection
-      ? { environmentSelection: options.environmentSelection }
-      : {};
+    // T3 Zip: Auto routing also leaves a draft on the machine chosen for the project's new threads.
+    const environmentSelection =
+      options?.environmentSelection ??
+      (project && isOnChosenNewThreadMachine(project) ? "manual" : undefined);
+    const environmentOverride = environmentSelection ? { environmentSelection } : {};
     const storedDraftThread = getDraftSessionByLogicalProjectKey(logicalProjectKey, group?.id);
     const storedDraftThreadRef = storedDraftThread
       ? scopeThreadRef(storedDraftThread.environmentId, storedDraftThread.threadId)

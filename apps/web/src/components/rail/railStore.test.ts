@@ -1,4 +1,5 @@
 import { railProjectKeysForMembers } from "@t3tools/client-runtime/state/project-rail";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import { setRailFolderCollapsed } from "./railLayout.logic";
@@ -65,10 +66,34 @@ describe("useProjectRailStore", () => {
     expect(selectSharedProjectRail(state)).toMatchObject({ sort: "name", layout });
   });
 
+  it("sends the machine chosen for a project's new threads to the server, and its removal", () => {
+    const server = EnvironmentId.make("agent-server");
+    const { setNewThreadEnvironment } = useProjectRailStore.getState();
+    useProjectRailStore.setState({ sharedPendingSince: null });
+    setNewThreadEnvironment("a", server);
+    let state = useProjectRailStore.getState();
+    expect(state.sharedPendingSince).not.toBeNull();
+    expect(selectSharedProjectRail(state).newThreadEnvironments).toEqual({ a: server });
+    setNewThreadEnvironment("a", null);
+    state = useProjectRailStore.getState();
+    expect(selectSharedProjectRail(state).newThreadEnvironments).toEqual({});
+  });
+
   it("starts on All and remembers the chosen filter", () => {
     expect(useProjectRailStore.getState().filter).toBe("all");
     useProjectRailStore.getState().setFilter("working");
     expect(useProjectRailStore.getState().filter).toBe("working");
+  });
+
+  it("keeps the folders of a rail saved before the machine choice, with none chosen", () => {
+    const merge = useProjectRailStore.persist.getOptions().merge!;
+    const layout = { top: ["project:a"], folders: {} };
+    const merged = merge(
+      { layout, noProjectPosition: "top", lastThreadByProject: {} },
+      useProjectRailStore.getInitialState(),
+    );
+    expect(merged.layout).toEqual(layout);
+    expect(merged.newThreadEnvironments).toEqual({});
   });
 
   it("loads the old Favorites filter as All with Favorites Only on", () => {

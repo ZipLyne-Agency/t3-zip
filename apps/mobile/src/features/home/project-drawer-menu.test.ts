@@ -1,4 +1,5 @@
 import type { MenuAction } from "@react-native-menu/menu";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -18,6 +19,8 @@ const base = {
     { folderId: "f2", name: "Play" },
   ],
   folderId: "f2",
+  machines: [],
+  newThreadEnvironmentId: null,
   snoozePresets: [{ id: "later", label: "Later Today", whenLabel: "6:00 PM" }],
 } as const;
 
@@ -63,6 +66,31 @@ describe("project drawer menus", () => {
       "New Folder…",
       { "Snooze Project": ["Until I Wake It", "Later Today", "Custom…"] },
       "Hide Project",
+    ]);
+  });
+
+  it("offers the machine for new threads only when the project is on more than one", () => {
+    const mac = { environmentId: EnvironmentId.make("mac"), label: "MacBook" };
+    const server = { environmentId: EnvironmentId.make("server"), label: "Agent server" };
+    const runOn = (machines: Array<typeof mac>, chosen: EnvironmentId | null) =>
+      projectDrawerProjectMenu({
+        ...base,
+        platform: "android",
+        machines,
+        newThreadEnvironmentId: chosen,
+      }).filter((action) => action.id === "run-on");
+    expect(runOn([mac], null)).toEqual([]);
+    expect(outline(runOn([mac, server], null))).toEqual([
+      { "New Threads Run On": ["Automatic ✓", "MacBook", "Agent server"] },
+    ]);
+    const [menu] = runOn([mac, server], server.environmentId);
+    expect(outline([menu!])).toEqual([
+      { "New Threads Run On": ["Automatic", "MacBook", "Agent server ✓"] },
+    ]);
+    expect(menu!.subactions!.map((action) => readProjectMenuEvent(action.id!))).toEqual([
+      { kind: "new-thread-environment", environmentId: null },
+      { kind: "new-thread-environment", environmentId: "mac" },
+      { kind: "new-thread-environment", environmentId: "server" },
     ]);
   });
 

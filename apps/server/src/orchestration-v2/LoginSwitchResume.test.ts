@@ -132,6 +132,11 @@ describe("waitingOnLimit", () => {
     pendingRuntimeRequest: null,
     limitRecovery: null,
     snoozedUntil: null,
+    lineage: {
+      parentThreadId: null,
+      relationshipToParent: null,
+      rootThreadId: ThreadId.make("thread"),
+    },
   };
   const stopped = (overrides: Partial<typeof thread> | Record<string, unknown>) =>
     LoginSwitchResume.waitingOnLimit([{ ...thread, ...overrides }], instanceId, NOW + 5_000)

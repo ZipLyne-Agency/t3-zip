@@ -3,6 +3,7 @@
  * logic, the shape the server keeps in its settings (`projectRail`), and the conversions and
  * sync decision both apps use. Folder folding stays on each device and is not shared.
  */
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ProjectRailSettings } from "@t3tools/contracts/settings";
 import * as DateTime from "effect/DateTime";
 
@@ -21,6 +22,20 @@ export type SharedProjectRailLayout = SharedProjectRail["layout"];
 /** The shared fields without the time they were written. */
 export type SharedProjectRailContent = Omit<SharedProjectRail, "updatedAt">;
 
+/** The machine each project's new threads start on, by project key; see `ProjectRailSettings`. */
+export type NewThreadEnvironments = Readonly<Record<string, EnvironmentId>>;
+
+/** The choices with `projectKey` starting on `environmentId`; null goes back to the default. */
+export function withNewThreadEnvironment(
+  environments: NewThreadEnvironments,
+  projectKey: string,
+  environmentId: EnvironmentId | null,
+): NewThreadEnvironments {
+  if ((environments[projectKey] ?? null) === environmentId) return environments;
+  const { [projectKey]: _previous, ...others } = environments;
+  return environmentId === null ? others : { ...others, [projectKey]: environmentId };
+}
+
 /** The shared fields as a device holds them: its layout carries its own folder folding. */
 export interface LocalProjectRail {
   readonly sort: RailSort;
@@ -28,6 +43,7 @@ export interface LocalProjectRail {
   readonly favoriteProjects: readonly string[];
   readonly hiddenProjects: readonly string[];
   readonly snoozedProjects: SnoozedProjects;
+  readonly newThreadEnvironments: NewThreadEnvironments;
 }
 
 /** A device layout without folder folding. */
@@ -67,6 +83,7 @@ export function sharedProjectRailContentFromLocal(
     favoriteProjects: [...local.favoriteProjects],
     hiddenProjects: [...local.hiddenProjects],
     snoozedProjects: { ...local.snoozedProjects },
+    newThreadEnvironments: { ...local.newThreadEnvironments },
   };
 }
 
@@ -89,11 +106,16 @@ export function localProjectRailFromShared(
     favoriteProjects: [...shared.favoriteProjects],
     hiddenProjects: [...shared.hiddenProjects],
     snoozedProjects: { ...shared.snoozedProjects },
+    newThreadEnvironments: { ...newThreadEnvironmentsOf(shared) },
   };
 }
 
 /** A value written before the choice existed is in the user's own order. */
 const sortOf = (rail: SharedProjectRailContent): RailSort => rail.sort ?? "manual";
+
+const NO_NEW_THREAD_ENVIRONMENTS: NewThreadEnvironments = {};
+const newThreadEnvironmentsOf = (rail: SharedProjectRailContent): NewThreadEnvironments =>
+  rail.newThreadEnvironments ?? NO_NEW_THREAD_ENVIRONMENTS;
 
 const sameList = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((item, index) => item === b[index]);
@@ -123,11 +145,12 @@ export function sameSharedProjectRail(
     ) &&
     sameList(a.favoriteProjects, b.favoriteProjects) &&
     sameList(a.hiddenProjects, b.hiddenProjects) &&
-    sameRecord(a.snoozedProjects, b.snoozedProjects, (x, y) => x === y)
+    sameRecord(a.snoozedProjects, b.snoozedProjects, (x, y) => x === y) &&
+    sameRecord(newThreadEnvironmentsOf(a), newThreadEnvironmentsOf(b), (x, y) => x === y)
   );
 }
 
-/** Nothing arranged: no order, sort, folders, favorites, hidden or snoozed projects. */
+/** Nothing arranged: no order, sort, folders, favorites, hidden, snoozed or machine choices. */
 export function isEmptySharedProjectRail(rail: SharedProjectRailContent): boolean {
   return (
     sortOf(rail) === "manual" &&
@@ -135,7 +158,8 @@ export function isEmptySharedProjectRail(rail: SharedProjectRailContent): boolea
     Object.keys(rail.layout.folders).length === 0 &&
     rail.favoriteProjects.length === 0 &&
     rail.hiddenProjects.length === 0 &&
-    Object.keys(rail.snoozedProjects).length === 0
+    Object.keys(rail.snoozedProjects).length === 0 &&
+    Object.keys(newThreadEnvironmentsOf(rail)).length === 0
   );
 }
 

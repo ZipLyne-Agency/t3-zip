@@ -1,3 +1,4 @@
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { ProjectRailSort } from "@t3tools/contracts/settings";
 import * as Schema from "effect/Schema";
 import { create } from "zustand";
@@ -10,6 +11,7 @@ import {
   railProjectReturn,
   sameSharedProjectRail,
   sharedProjectRailContentFromLocal,
+  withNewThreadEnvironment,
   type LocalProjectRail,
   type SharedProjectRail,
   type SharedProjectRailContent,
@@ -53,6 +55,8 @@ const PersistedRailSchema = Schema.Struct({
   favoriteProjects: Schema.optionalKey(Schema.Array(Schema.String)),
   // Project rail key to the time it comes back; added after hidden projects.
   snoozedProjects: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+  // Project rail key to the machine its new threads start on.
+  newThreadEnvironments: Schema.optionalKey(Schema.Record(Schema.String, EnvironmentId)),
   // "favorites" is from before Favorites became its own toggle; it loads as favoritesOnly.
   // "workingDone" is the thread list's tab; it decodes so it can be moved onto a tab the rail shows.
   filter: Schema.optionalKey(
@@ -103,6 +107,7 @@ const DEFAULT_RAIL: PersistedRail = {
   shelvesCollapsed: false,
   favoriteProjects: [],
   snoozedProjects: {},
+  newThreadEnvironments: {},
   filter: "all",
   favoritesOnly: false,
   activeOnly: false,
@@ -192,6 +197,11 @@ interface ProjectRailStore extends PersistedRail {
   readonly wakeProjects: (projectKeys: readonly string[]) => void;
   /** Puts back a snooze Undo replaces; undefined removes it. */
   readonly restoreProjectSnooze: (projectKey: string, until: string | undefined) => void;
+  /** The machine a project's new threads start on; null goes back to the default. */
+  readonly setNewThreadEnvironment: (
+    projectKey: string,
+    environmentId: EnvironmentId | null,
+  ) => void;
   readonly setShelvesCollapsed: (collapsed: boolean) => void;
   readonly setProjectFavorite: (projectKey: string, favorite: boolean) => void;
   readonly setFilter: (filter: RailFilter) => void;
@@ -217,6 +227,7 @@ const SHARED_FIELDS = [
   "favoriteProjects",
   "hiddenProjects",
   "snoozedProjects",
+  "newThreadEnvironments",
 ] as const;
 
 /**
@@ -240,7 +251,8 @@ function markSharedEdits(
 }
 
 /**
- * T3 Zip: folders, order and sort, favorites, hidden and snoozed projects are shared with the phone
+ * T3 Zip: folders, order and sort, favorites, hidden and snoozed projects, and the machine each
+ * project's new threads start on are shared with the phone
  * through the primary server's settings (see `railSync.ts`) and kept here too, so the rail shows
  * at once and works against servers without the field. The rest is device-local.
  */
@@ -315,6 +327,17 @@ export const useProjectRailStore = create<ProjectRailStore>()(
             else snoozedProjects[projectKey] = until;
             return { snoozedProjects };
           }),
+        setNewThreadEnvironment: (projectKey, environmentId) =>
+          set((state) => {
+            const newThreadEnvironments = withNewThreadEnvironment(
+              state.newThreadEnvironments,
+              projectKey,
+              environmentId,
+            );
+            return newThreadEnvironments === state.newThreadEnvironments
+              ? state
+              : { newThreadEnvironments };
+          }),
         setShelvesCollapsed: (shelvesCollapsed) => set({ shelvesCollapsed }),
         setProjectFavorite: (projectKey, favorite) =>
           set((state) => {
@@ -371,6 +394,7 @@ export const useProjectRailStore = create<ProjectRailStore>()(
         shelvesCollapsed,
         favoriteProjects,
         snoozedProjects,
+        newThreadEnvironments,
         filter,
         favoritesOnly,
         activeOnly,
@@ -389,6 +413,7 @@ export const useProjectRailStore = create<ProjectRailStore>()(
         shelvesCollapsed,
         favoriteProjects,
         snoozedProjects,
+        newThreadEnvironments,
         filter,
         favoritesOnly,
         activeOnly,

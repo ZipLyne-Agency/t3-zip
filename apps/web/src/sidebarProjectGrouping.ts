@@ -10,7 +10,11 @@ import {
   selectGroupDefaultProject,
   type ProjectGroupingSettings,
 } from "@t3tools/client-runtime/state/project-grouping";
-import { selectProjectWithProvider } from "@t3tools/client-runtime/state/new-thread-project";
+import {
+  selectProjectOnEnvironment,
+  selectProjectWithProvider,
+} from "@t3tools/client-runtime/state/new-thread-project";
+import type { NewThreadEnvironments } from "@t3tools/client-runtime/state/project-rail";
 import { msg, mSource, type Msg } from "gt-react";
 
 import type { MessageResolver } from "./i18n/messages";
@@ -295,6 +299,8 @@ export function buildSidebarProjectPickerEntries(input: {
   preferredProjectRef: ScopedProjectRef | null;
   /** Moves an entry off a machine that has no provider when another of its machines has one. */
   hasReadyProvider?: (project: SidebarProjectGroupMember) => boolean | null;
+  /** T3 Zip: the machine chosen for each project's new threads; it wins over the other rules. */
+  newThreadEnvironments?: NewThreadEnvironments;
 }) {
   const preferredProjectRef = input.preferredProjectRef;
   const entries = input.groups.flatMap((group): SidebarProjectPickerEntry[] => {
@@ -323,9 +329,15 @@ export function buildSidebarProjectPickerEntries(input: {
       ) ??
       members[0];
     if (!defaultProject) return [];
-    const targetProject = input.hasReadyProvider
-      ? selectProjectWithProvider(defaultProject, members, input.hasReadyProvider)
-      : defaultProject;
+    const chosenEnvironmentId = input.newThreadEnvironments?.[group.projectKey];
+    const chosenProject = chosenEnvironmentId
+      ? selectProjectOnEnvironment(defaultProject, members, chosenEnvironmentId)
+      : null;
+    const targetProject =
+      chosenProject ??
+      (input.hasReadyProvider
+        ? selectProjectWithProvider(defaultProject, members, input.hasReadyProvider)
+        : defaultProject);
 
     return [{ group, targetProject, isPreferred }];
   });

@@ -1,4 +1,5 @@
 import type { MenuAction } from "@react-native-menu/menu";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { mSource, msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";
@@ -12,11 +13,20 @@ import type { MessageResolver } from "../../i18n/messages";
 type Platform = "ios" | "android";
 
 const NO_FOLDER = "folder:none";
+const RUN_ON = "run-on:";
+const RUN_ON_AUTOMATIC = "run-on:automatic";
+
+/** A machine the project is open on, where its new threads can start. */
+export interface ProjectMachineChoice {
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+}
 
 export type ProjectMenuEvent =
   | { readonly kind: "new-thread" }
   | { readonly kind: "rename" }
   | { readonly kind: "favorite"; readonly favorite: boolean }
+  | { readonly kind: "new-thread-environment"; readonly environmentId: EnvironmentId | null }
   | { readonly kind: "move"; readonly direction: "up" | "down" }
   | { readonly kind: "folder"; readonly folderId: string | null }
   | { readonly kind: "new-folder" }
@@ -72,6 +82,9 @@ export function projectDrawerProjectMenu(
     readonly canMoveDown: boolean;
     readonly folders: ReadonlyArray<{ readonly folderId: string; readonly name: string }>;
     readonly folderId: string | null;
+    /** The choice of machine shows when the project is open on more than one. */
+    readonly machines: ReadonlyArray<ProjectMachineChoice>;
+    readonly newThreadEnvironmentId: EnvironmentId | null;
     readonly snoozePresets: ReadonlyArray<{
       readonly id: string;
       readonly label: string;
@@ -90,6 +103,30 @@ export function projectDrawerProjectMenu(
       ? { id: "favorite:off", title: resolve(msg("Remove from Favorites")), image: "star.slash" }
       : { id: "favorite:on", title: resolve(msg("Add to Favorites")), image: "star" },
   );
+  if (input.machines.length > 1) {
+    const chosen = input.machines.some(
+      (machine) => machine.environmentId === input.newThreadEnvironmentId,
+    )
+      ? input.newThreadEnvironmentId
+      : null;
+    top.push({
+      id: "run-on",
+      title: resolve(msg("New Threads Run On")),
+      image: "desktopcomputer",
+      subactions: [
+        {
+          id: RUN_ON_AUTOMATIC,
+          title: resolve(msg({ context: "new threads start on the default machine" })`Automatic`),
+          state: chosen === null ? "on" : "off",
+        },
+        ...input.machines.map((machine): MenuAction => ({
+          id: `${RUN_ON}${machine.environmentId}`,
+          title: machine.label,
+          state: machine.environmentId === chosen ? "on" : "off",
+        })),
+      ],
+    });
+  }
   const folderChoices: MenuAction[] = [
     ...input.folders.map((folder): MenuAction => ({
       id: `folder:${folder.folderId}`,
@@ -178,6 +215,8 @@ export function readProjectMenuEvent(event: string): ProjectMenuEvent | null {
       return { kind: "move", direction: "down" };
     case "new-folder":
       return { kind: "new-folder" };
+    case RUN_ON_AUTOMATIC:
+      return { kind: "new-thread-environment", environmentId: null };
     case NO_FOLDER:
       return { kind: "folder", folderId: null };
     case "snooze:forever":
@@ -186,6 +225,12 @@ export function readProjectMenuEvent(event: string): ProjectMenuEvent | null {
       return { kind: "snooze-custom" };
     case "hide":
       return { kind: "hide" };
+  }
+  if (event.startsWith(RUN_ON)) {
+    return {
+      kind: "new-thread-environment",
+      environmentId: EnvironmentId.make(event.slice(RUN_ON.length)),
+    };
   }
   if (event.startsWith("folder:"))
     return { kind: "folder", folderId: event.slice("folder:".length) };

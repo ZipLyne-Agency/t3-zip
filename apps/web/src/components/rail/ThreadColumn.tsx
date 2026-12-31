@@ -30,6 +30,7 @@ import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { useScratchProject } from "../../hooks/useScratchProject";
 import { shortcutLabelForCommand } from "../../keybindings";
+import { readNewThreadProjectRef } from "../../lib/newThreadProject";
 import { cn } from "../../lib/utils";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
@@ -730,7 +731,8 @@ function ThreadColumnPanel() {
     }
     const scratchEnvironment = group.isScratch ? scratchEnvironmentId(group.environmentId) : null;
     if (scratchEnvironment !== null) void startScratchThread(scratchEnvironment);
-    else void handleNewThread(scopeProjectRef(group.environmentId, group.id));
+    else
+      void handleNewThread(readNewThreadProjectRef(scopeProjectRef(group.environmentId, group.id)));
   };
 
   const open = (entry: ColumnEntry) => {

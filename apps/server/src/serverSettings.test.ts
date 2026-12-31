@@ -1,7 +1,7 @@
 import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { SimlockDeviceHostConfig } from "@t3tools/contracts/device";
 import type { ManagedPolicyDocument } from "@t3tools/contracts/managedPolicy";
 import { ModelSelection } from "@t3tools/contracts/modelSelection";
@@ -249,6 +249,15 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         assert.strictEqual(older.projectRail?.sort, "name");
         const back = yield* service.updateSettings({ projectRail: { ...second, sort: "manual" } });
         assert.strictEqual(back.projectRail?.sort, "manual");
+        // The same holds for the machine chosen for a project's new threads.
+        const newThreadEnvironments = { shop: EnvironmentId.make("agent-server") };
+        yield* service.updateSettings({ projectRail: { ...second, newThreadEnvironments } });
+        const kept = yield* service.updateSettings({ projectRail: second });
+        assert.deepEqual(kept.projectRail?.newThreadEnvironments, newThreadEnvironments);
+        const cleared = yield* service.updateSettings({
+          projectRail: { ...second, newThreadEnvironments: {} },
+        });
+        assert.deepEqual(cleared.projectRail?.newThreadEnvironments, {});
         assert.deepEqual(requiredScopesForServerSettingsPatch({ projectRail: second }), [
           AuthSettingsWriteScope,
         ]);
