@@ -144,6 +144,15 @@ const make = Effect.gen(function* () {
     return { accepted: true, completed: false, failed: false, state };
   });
 
+  // Nothing is downloaded: the script builds ahead of time.
+  const download = Ref.get(stateRef).pipe(
+    Effect.map((state) => ({
+      accepted: false,
+      completed: state.status === "downloaded",
+      state,
+    })),
+  );
+
   return DesktopUpdates.DesktopUpdates.of({
     getState: Ref.get(stateRef),
     isActionActive: Effect.zipWith(
@@ -198,14 +207,8 @@ const make = Effect.gen(function* () {
       if (current.status !== "downloaded" && SYNC_REASONS.has(reason)) yield* startSync;
       return { checked: true, state: yield* refresh };
     }),
-    // Nothing is downloaded: the script builds ahead of time.
-    download: Ref.get(stateRef).pipe(
-      Effect.map((state) => ({
-        accepted: false,
-        completed: state.status === "downloaded",
-        state,
-      })),
-    ),
+    download,
+    downloadAccepted: Effect.fn("desktop.t3zipUpdates.downloadAccepted")(() => download),
     install: install.pipe(
       Effect.map(({ accepted, completed, state }) => ({ accepted, completed, state })),
       Effect.withSpan("desktop.t3zipUpdates.install"),

@@ -516,6 +516,13 @@ describe("remote thread lifecycle commands", () => {
                 ? { pinnedAt: NOW, pinOrderKey: "a" }
                 : {}),
               ...("muted" in input && !input.muted ? { mutedAt: NOW } : {}),
+              // A captain settles while it works.
+              ...(action === "settle"
+                ? {
+                    captain: { promotedAt: "2026-09-12T12:00:00.000Z" },
+                    status: "running" as const,
+                  }
+                : {}),
             },
           ],
         };

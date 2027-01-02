@@ -6,21 +6,29 @@ import { useThreadPopoutStore } from "./threadPopoutStore";
 /** T3 Zip: `allow` remembers the answer; `isAllowed` drops questions it already answers. */
 type AlwaysAllow = { readonly allow: () => void; readonly isAllowed: () => boolean };
 
+type ConfirmDialogRequestOptions = ConfirmDialogOptions & {
+  /** Scrolls between the question and the buttons. */
+  readonly details?: ReactNode;
+  /** Replaces "Confirm". */
+  readonly confirmLabel?: string;
+  /** A second answer beside Confirm. Choosing it runs `onSelect`, then resolves to false. */
+  readonly alternative?: { readonly label: string; readonly onSelect: () => void };
+};
+
 type Confirmation = {
   readonly message: string;
   readonly variant: ConfirmDialogVariant;
   readonly initialFocus: ConfirmDialogOptions["initialFocus"];
-  readonly confirmLabel: string | undefined;
   /** T3 Zip: adds Always Allow, which runs this and then confirms. */
   readonly alwaysAllow: AlwaysAllow | undefined;
   readonly details: ReactNode;
+  readonly confirmLabel: string | undefined;
+  readonly alternative: ConfirmDialogRequestOptions["alternative"];
 };
 
 /** T3 Zip: what only the themed dialog can offer, on top of what the native one takes. */
-export type ThemedConfirmOptions = ConfirmDialogOptions & {
+export type ThemedConfirmOptions = ConfirmDialogRequestOptions & {
   readonly alwaysAllow?: AlwaysAllow;
-  /** Scrolls between the question and the buttons. */
-  readonly details?: ReactNode;
 };
 
 type ConfirmDialogState =
@@ -44,16 +52,8 @@ function createConfirmDialogQueue() {
     while (pending[0]?.alwaysAllow?.isAllowed()) pending.shift()?.resolve(true);
     const next = pending[0];
     if (!next) return publish(idleState);
-    const { message, variant, initialFocus, confirmLabel, alwaysAllow, details } = next;
-    publish({
-      status: "confirming",
-      message,
-      variant,
-      initialFocus,
-      confirmLabel,
-      alwaysAllow,
-      details,
-    });
+    const { resolve: _resolve, ...confirmation } = next;
+    publish({ status: "confirming", ...confirmation });
   }
 
   function reset() {
@@ -77,9 +77,10 @@ function createConfirmDialogQueue() {
           message,
           variant: options?.variant ?? "default",
           initialFocus: options?.initialFocus,
-          confirmLabel: options?.confirmLabel,
           alwaysAllow: options?.alwaysAllow,
           details: options?.details,
+          confirmLabel: options?.confirmLabel,
+          alternative: options?.alternative,
           resolve,
         });
         if (state.status === "idle") showNext();

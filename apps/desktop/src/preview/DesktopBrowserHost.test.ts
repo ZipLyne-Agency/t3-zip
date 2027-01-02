@@ -382,6 +382,100 @@ describe("DesktopBrowserHost", () => {
     }),
   );
 
+  it.effect("resets the debugger when the server drops a relay", () =>
+    Effect.gen(function* () {
+      const host = yield* makeDrawnHost;
+      const debuggee = makeDebuggee();
+      host.attach(key, debuggee.tab);
+      const raw = (message: Record<string, unknown>) =>
+        host.handleCommandLine(encodeJson({ type: "cdp", ...key, message: encodeJson(message) }));
+
+      yield* raw({
+        id: 1,
+        method: "Browser.setDownloadBehavior",
+        params: { behavior: "allowAndName", downloadPath: "/srv/downloads" },
+      });
+      yield* raw({ id: 2, method: "Page.startScreencast", sessionId: "t3-preview-page" });
+      yield* raw({ id: 3, method: "Page.reload", params: {}, sessionId: "t3-preview-page" });
+      yield* settle;
+      debuggee.release();
+      yield* settle;
+      debuggee.emit("Page.downloadWillBegin", { guid: "guid-1" });
+      const before = debuggee.methods.length;
+
+      yield* host.handleCommandLine(encodeJson({ type: "release", ...key }));
+
+      expect(debuggee.methods.slice(before)).toEqual([
+        "Target.setAutoAttach",
+        "Page.stopScreencast",
+        "Page.setDownloadBehavior",
+        "Fetch.disable",
+      ]);
+      const item = { setSavePath: vi.fn() } as unknown as Electron.DownloadItem;
+      expect(host.placeDownload(debuggee.tab.webContents, item)).toBe(false);
+    }),
+  );
+
+  it.effect(
+    "does not restore a released relay's download directory after its command settles",
+    () =>
+      Effect.gen(function* () {
+        const host = yield* makeDrawnHost;
+        const debuggee = makeDebuggee();
+        host.attach(key, debuggee.tab);
+        const raw = (message: Record<string, unknown>) =>
+          host.handleCommandLine(encodeJson({ type: "cdp", ...key, message: encodeJson(message) }));
+        const pending = debuggee.nextSend();
+
+        yield* raw({
+          id: 1,
+          method: "Browser.setDownloadBehavior",
+          params: { behavior: "allowAndName", downloadPath: "/srv/old-downloads" },
+        });
+        yield* Effect.promise(() => pending);
+        yield* host.handleCommandLine(encodeJson({ type: "release", ...key }));
+        debuggee.release();
+        yield* settle;
+
+        const item = { setSavePath: vi.fn() } as unknown as Electron.DownloadItem;
+        debuggee.emit("Page.downloadWillBegin", { guid: "released-guid" });
+        expect(host.placeDownload(debuggee.tab.webContents, item)).toBe(false);
+      }),
+  );
+
+  it.effect("resets the debugger when its backend ends, but not one a newer backend drives", () =>
+    Effect.gen(function* () {
+      const host = yield* makeDrawnHost;
+      const debuggee = makeDebuggee({ answer: () => ({}) });
+      host.attach(key, debuggee.tab);
+      const first = yield* host.events.pipe(Stream.runDrain, Effect.forkScoped);
+      yield* Effect.yieldNow;
+      const second = yield* host.events.pipe(Stream.runDrain, Effect.forkScoped);
+      yield* Effect.yieldNow;
+      yield* host.handleCommandLine(
+        encodeJson({
+          type: "cdp",
+          ...key,
+          message: encodeJson({
+            id: 1,
+            method: "Browser.setDownloadBehavior",
+            params: { behavior: "allowAndName", downloadPath: "/srv/downloads" },
+          }),
+        }),
+      );
+      yield* settle;
+      const item = { setSavePath: vi.fn() } as unknown as Electron.DownloadItem;
+
+      yield* Fiber.interrupt(first);
+      debuggee.emit("Page.downloadWillBegin", { guid: "guid-1" });
+      expect(host.placeDownload(debuggee.tab.webContents, item)).toBe(true);
+
+      yield* Fiber.interrupt(second);
+      debuggee.emit("Page.downloadWillBegin", { guid: "guid-2" });
+      expect(host.placeDownload(debuggee.tab.webContents, item)).toBe(false);
+    }),
+  );
+
   it.effect("flattens PNG screenshots onto white and leaves JPEG ones alone", () =>
     Effect.gen(function* () {
       const host = yield* makeDrawnHost;
@@ -1331,5 +1425,63 @@ describe("DesktopBrowserHost", () => {
         expect(dialogEvents.slice(4)).toEqual(["Opening", "Closed"]);
         expect(debuggee.methods).not.toContain("Page.handleJavaScriptDialog");
       }).pipe(Effect.scoped),
+  );
+
+  it.effect("keeps a page's dialog off the window while an agent can answer it", () =>
+    Effect.gen(function* () {
+      const host = yield* DesktopBrowserHost.make;
+      const debuggee = makeDebuggee();
+      const page = debuggee.tab.webContents as unknown as NodeJS.EventEmitter;
+      const shown: Array<string> = [];
+      const native = (dialog: string) => shown.push(dialog);
+      page.on("-run-dialog", native);
+      host.attach(key, debuggee.tab);
+      const ask = (dialog: string) => page.emit("-run-dialog", dialog);
+      const answered = () => debuggee.emit("Page.javascriptDialogClosed", { result: true });
+      const turn = (active: boolean) =>
+        host.handleCommandLine(encodeJson({ type: "turn", threadId: key.threadId, active }));
+
+      // Nobody sees a hidden page, so its dialog waits, and an answered one never appears.
+      ask("hidden, answered");
+      answered();
+      ask("hidden, then opened");
+      expect(shown).toEqual([]);
+      host.setShown(key, true);
+      expect(shown).toEqual(["hidden, then opened"]);
+      answered();
+
+      host.setShown(key, false);
+      ask("hidden, then navigated away");
+      debuggee.navigate();
+      host.setShown(key, true);
+      expect(shown).toEqual(["hidden, then opened"]);
+
+      // A person's own page asks at once.
+      ask("person");
+      expect(shown.splice(0)).toEqual(["hidden, then opened", "person"]);
+      answered();
+
+      // The agent's page stays quiet on screen, until its turn ends or a person presses it.
+      yield* turn(true);
+      yield* command(host, 1, "Runtime.evaluate");
+      yield* settle;
+      debuggee.release();
+      yield* settle;
+      ask("agent, answered");
+      answered();
+      ask("agent, left open");
+      expect(shown).toEqual([]);
+      yield* turn(false);
+      expect(shown.splice(0)).toEqual(["agent, left open"]);
+      answered();
+      yield* turn(true);
+      ask("agent, pressed");
+      expect(shown).toEqual([]);
+      page.emit("before-mouse-event", {}, { type: "mouseDown" });
+      expect(shown).toEqual(["agent, pressed"]);
+
+      host.detach(key);
+      expect(page.listeners("-run-dialog")).toEqual([native]);
+    }).pipe(Effect.scoped),
   );
 });

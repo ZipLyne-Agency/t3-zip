@@ -285,6 +285,7 @@ export function HomeRouteScreen(props: { readonly headerProjectSwitcher: boolean
         pendingTasks={pendingTasks}
         projectGroupingMode={listOptions.projectGroupingMode}
         projects={projects}
+        projectScopes={projectScopes}
         projectSortOrder={listOptions.projectSortOrder}
         headerProjectSwitcher={props.headerProjectSwitcher}
         searchActive={searchActive}

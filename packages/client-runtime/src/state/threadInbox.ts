@@ -2,6 +2,7 @@
 import { threadRuntimeIsActive, type EnvironmentThreadShell } from "./models.ts";
 import {
   activeOrderKeyAt,
+  activeThreadAnchorTimestampMs,
   sortActiveThreadsByOrderKey,
   type ActiveOrder,
   toSortableTimestamp,
@@ -20,6 +21,7 @@ type WorkingThreadInput = Pick<
   | "latestRun"
   | "runtime"
   | "remoteWorking"
+  | "hasWorkingSideChat"
 > &
   Partial<Pick<EnvironmentThreadShell, "mutedAt" | "mutedUntil">>;
 
@@ -35,15 +37,28 @@ const wallClockNow = () => {
 export function isThreadWorking(thread: WorkingThreadInput, nowMs = wallClockNow()): boolean {
   if (isThreadMuted(thread, nowMs)) return false;
   if ((thread.pendingGuestMessageCount ?? 0) > 0) return false;
-  return isThreadRunWorking(thread);
+  return threadIsWorking(thread, thread.hasWorkingSideChat === true);
 }
 
-/** Like `isThreadWorking`, but a pending guest request does not pause the run itself, and mutes do not apply. */
+/**
+ * Like `isThreadWorking`, but a pending guest request does not pause the run itself, and
+ * a working side chat does not hold the thread. Mutes do not apply either.
+ */
 export function isThreadRunWorking(thread: WorkingThreadInput): boolean {
+  return threadIsWorking(thread, false);
+}
+
+function threadIsWorking(thread: WorkingThreadInput, heldBySideChat: boolean): boolean {
   if (thread.hasPendingApprovals || thread.hasPendingUserInput) return false;
   if (thread.pendingSubagentRequest != null) return false;
   if (thread.remoteWorking) return true;
-  if (!threadRuntimeIsActive(thread.runtime) && thread.runtime?.status !== "idle") return false;
+  if (
+    !heldBySideChat &&
+    !threadRuntimeIsActive(thread.runtime) &&
+    thread.runtime?.status !== "idle"
+  ) {
+    return false;
+  }
   const run = thread.latestRun;
   const runSettled =
     run !== null &&
@@ -88,6 +103,7 @@ type InboxThreadInput = Pick<
       | "activeOrderKey"
       | "activeOrderAt"
       | "archivedAt"
+      | "captain"
       | "group"
     >
   >;
@@ -106,9 +122,13 @@ function inboxThreadSortKey(thread: InboxThreadInput, observedReturnAt?: number)
 }
 
 function computeInboxThreadSortKey(thread: InboxThreadInput, observedReturnAt?: number): string {
+  // Every report from its threads wakes a captain, so its runs are not returns and never move it.
+  if (thread.captain) {
+    const placedAt = activeThreadAnchorTimestampMs(thread);
+    return arrangedInboxKey(thread, placedAt) ?? activeOrderKeyAt(placedAt);
+  }
   const returnedAt = Math.max(
-    toSortableTimestamp(thread.createdAt) ?? 0,
-    toSortableTimestamp(thread.unsettledAt ?? undefined) ?? 0,
+    activeThreadAnchorTimestampMs(thread),
     // A run started or finished while muted does not move its thread up the list.
     latestUnmutedRunAt(thread, [thread.latestRun?.requestedAt, thread.latestRun?.completedAt]) ?? 0,
   );
@@ -149,6 +169,7 @@ const originReturns = new Map<string, number>();
 // This client then uses the return it saw before. A client that never saw it uses the formation
 // time: the latest place the thread could have had, and exact when it opened the child mid-run.
 function inboxOriginAt(thread: InboxThreadInput, formedAt: number): number {
+  if (thread.captain) return 0;
   const requestedAt = toSortableTimestamp(thread.latestRun?.requestedAt ?? undefined) ?? 0;
   const completedAt = toSortableTimestamp(thread.latestRun?.completedAt ?? undefined) ?? 0;
   const key = `${thread.environmentId}:${thread.id}:${formedAt}`;

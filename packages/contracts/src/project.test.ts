@@ -19,6 +19,9 @@ import {
   ProjectReadFileError,
   ProjectReadFileInput,
   ProjectReadFileResult,
+  ProjectListIgnoredFilesInput,
+  ProjectSearchContentsInput,
+  ProjectSearchEntriesInput,
   ProjectCreatePayload,
   ProjectUpdatePayload,
   ProjectMutation,
@@ -249,6 +252,27 @@ describe("shared project payloads", () => {
       decodeProjectMutation({ type: "project.update", ...envelope, title: undefined }),
     ).toHaveProperty("title", undefined);
   });
+});
+
+effectIt("file and search requests keep the exact folder listed by the client", () => {
+  const cwd = "/workspace/subrepo ";
+  const file = { cwd, relativePath: "shared.txt" };
+  const search = { cwd, query: "shared", limit: 10 };
+  for (const [schema, input] of [
+    [ProjectReadFileInput, file],
+    [ProjectWriteFileInput, { ...file, contents: "edited" }],
+    [ProjectSearchEntriesInput, search],
+    [
+      ProjectSearchContentsInput,
+      { ...search, caseSensitive: false, wholeWord: false, useRegex: false },
+    ],
+    [ProjectListIgnoredFilesInput, { cwd }],
+  ] as const) {
+    const codec = Schema.toCodecJson(schema);
+    const wire = Schema.encodeSync(codec)(input);
+    assert.strictEqual(Schema.decodeSync(codec)(wire).cwd, cwd);
+    assert.throws(() => Schema.decodeSync(codec)({ ...input, cwd: "   " }));
+  }
 });
 
 const decodeFaviconPath = Schema.decodeUnknownEffect(ProjectFaviconPath);

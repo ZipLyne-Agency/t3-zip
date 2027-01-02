@@ -961,7 +961,7 @@ export function ProjectRail() {
                 searchHighlight={search.highlight}
                 onClearSearch={search.clear}
                 // T3 Zip: the rail search has no recent-searches dropdown yet.
-                onSearchFocus={() => undefined}
+                onSearchClick={() => undefined}
                 searchLabel={gt`Search projects and threads`}
               />
             </SidebarGroup>
